@@ -859,25 +859,31 @@ def reads_code(tokens, cwd=None):
     return not sbatch_script_named(tokens, cwd)
 
 
+COMPOUND_OPEN = ("if", "while", "until", "for", "select", "case")
+COMPOUND_CLOSE = ("fi", "done", "esac")
+
+
 def fed_segments(parts, index):
     """The indexes of the segments (of `scoped_segments`) that read the output of parts[index]: the next one
-    after a pipe, and every segment of a subshell or `{ ...; }` group that opens right there, so
-    `echo cmd | (cd D; bash)` feeds `bash` too."""
+    after a pipe, and every segment of a subshell, `{ ...; }` group or `if`/`while`/`for`/`case` command that
+    opens right there, so `echo cmd | (cd D; bash)` feeds `bash` too."""
     nxt = index + 1
-    if nxt >= len(parts) or parts[nxt][4] not in ("|", "|&"):
+    if nxt >= len(parts) or parts[nxt][4] not in PIPES:
         return []
-    found, depth, braces = [], 0, 0
+    found, depth, braces, keywords = [], 0, 0, 0
     for k in range(nxt, len(parts)):
         tokens, opened, closed = parts[k][0], parts[k][1], parts[k][2]
         if k > nxt:
             depth -= closed
-            if depth <= 0 and braces <= 0:
+            if depth <= 0 and braces <= 0 and keywords <= 0:
                 break
         depth += opened
         braces += tokens[:1] == ["{"]
         braces -= tokens[:1] == ["}"]
+        keywords += sum(t in COMPOUND_OPEN for t in tokens[:lead_end(tokens) + 1])  # `then if b`, `do while c`
+        keywords -= tokens[0] in COMPOUND_CLOSE
         found.append(k)
-        if k == nxt and depth <= 0 and braces <= 0:
+        if k == nxt and depth <= 0 and braces <= 0 and keywords <= 0:
             break
     return found
 

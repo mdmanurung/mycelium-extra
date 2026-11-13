@@ -376,6 +376,18 @@ class ProgramWords(unittest.TestCase):
         self.assertEqual(sw.fed_segments(parts, 0), [1, 2, 3])
         self.assertEqual(sw.fed_segments(list(sw.scoped_segments("echo x | bash; ls")), 0), [1])
 
+    def test_a_pipe_feeds_the_commands_inside_an_if_or_a_loop(self):
+        for command, fed in (("echo x | if true; then bash; fi; ls", [1, 2, 3]),
+                             ("echo x | while true; do bash; break; done; ls", [1, 2, 3, 4]),
+                             ("echo x | for i in 1; do bash; done; ls", [1, 2, 3]),
+                             ("echo x | if a; then if b; then bash; fi; fi; ls", [1, 2, 3, 4, 5]),
+                             ("echo x | if a; then for i in 1; do bash; done; fi; ls", [1, 2, 3, 4, 5]),
+                             ("echo x | case y in y) bash;; esac; ls", [1, 2, 3])):
+            with self.subTest(command=command):
+                self.assertEqual(sw.fed_segments(list(sw.scoped_segments(command)), 0), fed)
+        # a compound command that does not open right after the pipe is not fed
+        self.assertEqual(sw.fed_segments(list(sw.scoped_segments("echo x | cat; if a; then bash; fi")), 0), [1])
+
     def test_sbatch_names_a_script_only_by_an_operand_that_exists(self):
         import tempfile
         with tempfile.TemporaryDirectory() as folder:

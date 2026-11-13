@@ -5104,6 +5104,14 @@ class ClassifierStressTest(unittest.TestCase):
         self.assertDenied("cd analysis; python x.py | tee log", "{ cd analysis; }; python x.py",
                           "echo 'python x.py' | (cd analysis; bash)", "echo 'python x.py' | { cd analysis; bash; }")
 
+    def test_a_pipe_feeds_a_compound_command_it_opens(self):
+        self.assertDenied(
+            "echo 'python analysis/x.py' | if true; then bash; fi", "echo 'python analysis/x.py' | while true; do bash; break; done",
+            "echo 'python analysis/x.py' | for i in 1; do bash; done", "echo 'python analysis/x.py' | if a; then if b; then bash; fi; fi",
+            "echo 'rm " + self.STATE + "' | if true; then bash; fi", "echo 'python analysis/x.py' | case x in x) bash;; esac")
+        self.assertAllowed("echo 'python analysis/x.py' | if true; then cat; fi; ls", "ls | if true; then wc -l; fi",
+                           "echo hi | while read l; do echo $l; done")
+
     def test_a_cd_in_a_function_body_moves_the_folder_only_for_the_body_and_its_calls(self):
         # the body runs when the function is called, not where it is defined
         self.assertDenied(

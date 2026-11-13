@@ -40,7 +40,7 @@ if _HERE not in sys.path:
 # The shell tokenizer and the plan-table reader live in their own modules; every public name is re-exported
 # here, so `gate.tokenize`, `gate.plan_table` and the rest keep working for tests and other modules.
 from shellwords import (  # noqa: F401
-    CD_LEAD, CONTAINERS, DURATION, HEAD_SKIP, LAUNCHERS, LOADS_FOLDER, MYCELIUM_SEES, PATHLIKE,
+    CD_LEAD, COMPOUND_CLOSE, COMPOUND_OPEN, CONTAINERS, DURATION, HEAD_SKIP, LAUNCHERS, LOADS_FOLDER, MYCELIUM_SEES, PATHLIKE,
     PIPES, PLUGIN_ROOT_VAR, RUNNERS,
     SBATCH_FLAGS, SCRIPT_EXT, SHELL_C, SHELLS, VALUE_FLAGS, WRAPPER_FLAGS, WRAPPER_OPERANDS, WRAPPER_OPTIONS, WRAPPER_PAIRS,
     WRAPPERS,
