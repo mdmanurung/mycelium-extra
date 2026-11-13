@@ -659,6 +659,39 @@ class GateTest(unittest.TestCase):
         self.written("analysis/a/02_fit.py")
         self.assertNotIn("decision", stop(), "fixed")
 
+    def test_lint_before_stop_cap_starts_over_after_a_clean_stop(self):
+        self.config({"lint_before_stop": True})
+        stop = lambda: self.hook("stop", {"last_assistant_message": "done"}) or {}
+        for turn in range(1, 5):
+            rel = "analysis/a/0{}_fit.py".format(turn)
+            self.write_file(rel, "print(1)\n")
+            self.fake_linter("{}:1:1: [broad-exception] x".format(rel), 1)
+            self.written(rel)
+            self.assertEqual(stop().get("decision"), "block", "turn {}: new findings block once".format(turn))
+            self.fake_linter()
+            self.written(rel)
+            self.assertNotIn("decision", stop(), "turn {}: fixed".format(turn))
+
+    def test_lint_before_stop_blocks_a_finding_that_comes_back_after_a_clean_stop(self):
+        self.config({"lint_before_stop": True})
+        stop = lambda: self.hook("stop", {"last_assistant_message": "done"}) or {}
+        self.write_file("analysis/a/02_fit.py", "print(1)\n")
+        for turn in (1, 2):
+            self.fake_linter("analysis/a/02_fit.py:1:1: [broad-exception] x", 1)
+            self.written("analysis/a/02_fit.py")
+            self.assertEqual(stop().get("decision"), "block", "turn {}".format(turn))
+            self.fake_linter()
+            self.written("analysis/a/02_fit.py")
+            self.assertNotIn("decision", stop())
+        self.fake_linter("analysis/a/02_fit.py:1:1: [broad-exception] x", 1)  # fixed and broken again in one turn
+        self.written("analysis/a/02_fit.py")
+        self.assertEqual(stop().get("decision"), "block")
+        self.fake_linter()
+        self.written("analysis/a/02_fit.py")
+        self.fake_linter("analysis/a/02_fit.py:1:1: [broad-exception] x", 1)
+        self.written("analysis/a/02_fit.py")
+        self.assertEqual(stop().get("decision"), "block", "a clean write between two stops also starts over")
+
     def test_lint_before_stop_needs_lint_on_write(self):
         self.config({"lint_before_stop": True, "lint_on_write": False})
         self.write_file("analysis/a/02_fit.py", "print(1)\n")

@@ -4581,10 +4581,11 @@ def lint_on_write(event, root, config):
             os.remove(path)
         shown = state_path(root, "pending", safe_session(session) + ".lint-shown")
         if rows != previous:
-            try:
-                os.remove(shown)
-            except FileNotFoundError:
-                pass
+            for marker in (shown, state_path(root, "pending", safe_session(session) + ".lint-stop-blocked")):
+                try:
+                    os.remove(marker)
+                except FileNotFoundError:
+                    pass
         if rows and rows != previous:
             lines.append("{} open finding(s) in `{}`:\n{}".format(
                 len(rows), rel, "\n".join("  " + r for r in rows[:8]) + ("\n  ..." if len(rows) > 8 else "")))
@@ -4660,13 +4661,18 @@ def lint_stop_block(root, event, config):
     if config.get("lint_before_stop") is not True or config.get("lint_on_write", True) is False:
         return None
     counter = state_path(root, "pending", safe_session(event.get("session_id")) + ".lint-stop-count")
+    still = open_lint_scripts(root, event.get("session_id"))
+    if not still:  # a clean stop: the next findings are a new change, so the cap and the same-text marker start over
+        for stale in (counter, state_path(root, "pending", safe_session(event.get("session_id")) + ".lint-stop-blocked")):
+            try:
+                os.remove(stale)
+            except FileNotFoundError:
+                pass
+        return None
     if event.get("stop_hook_active"):  # the host is already continuing because of a Stop hook
         return None
     streak = read_json(counter, {})  # hosts that send no stop_hook_active: cap blocks in a row
     if isinstance(streak, dict) and streak.get("n", 0) >= 2 and time.time() - streak.get("ts", 0) < 600:
-        return None
-    still = open_lint_scripts(root, event.get("session_id"))
-    if not still:
         return None
     lines = []
     for rel, rows in sorted(still.items())[:5]:
