@@ -141,8 +141,8 @@ ENV_LINE = re.compile(
     r"|export\s+(PATH|PYTHONPATH|R_LIBS\w*|CONDA_\w+)=)")
 HOOK_ENV = ("CONDA_DEFAULT_ENV", "CONDA_PREFIX", "VIRTUAL_ENV", "PIXI_ENVIRONMENT_NAME")
 JOB_ID = re.compile(r"Submitted batch job (\d+)")
-PARSABLE_ID = re.compile(r"^\s*(\d+)(?:;[\w.-]+)?\s*$", re.MULTILINE)
-NF_RUN_NAME = re.compile(r"Launching .*?\[([a-z]+_[a-z]+)\]")
+PARSABLE_ID = re.compile(r"^[ \t]*(\d+)(?:;[\w.-]+)?[ \t\r]*$", re.MULTILINE)  # never `\s`: a run of newlines is quadratic
+NF_RUN_NAME = re.compile(r"Launching [^\n]{0,300}?\[([a-z]+_[a-z]+)\]")  # bounded: a long line of `Launching` is quadratic
 GIT_TIMEOUT = 3
 # ---------------------------------------------------------------- setup
 
@@ -226,9 +226,13 @@ def lint_tools(root):
 def write_json(path, data):
     os.makedirs(os.path.dirname(path), exist_ok=True)
     tmp = "{}.{}.tmp".format(path, os.getpid())  # parallel hooks never share a temp file
-    with open(tmp, "w", encoding="utf-8") as handle:
-        json.dump(data, handle, indent=1)
-    os.replace(tmp, path)
+    try:
+        with open(tmp, "w", encoding="utf-8") as handle:
+            json.dump(data, handle, indent=1)
+        os.replace(tmp, path)
+    finally:
+        if os.path.exists(tmp):  # a failed write leaves no partial temp file
+            os.unlink(tmp)
 
 
 def emit(payload):
@@ -314,7 +318,10 @@ def fingerprint(path, budget, pin=None):
     record = {"size": info.st_size, "mtime": int(info.st_mtime)}
     wanted = pin is None or ("sha256" in pin and pin.get("size") == info.st_size)
     if wanted and info.st_size <= budget["bytes"] and time.time() < budget["deadline"]:
-        digest = sha256_file(path, budget["deadline"])
+        try:
+            digest = sha256_file(path, budget["deadline"])
+        except OSError:  # no read permission: the file is real, its content is not pinned
+            return {"skipped": "unreadable"}
         if digest:
             record["sha256"] = digest
             budget["bytes"] -= info.st_size
@@ -770,6 +777,11 @@ def single_shell_command(command, root, cwd, config):
         tokenize(command, operators=operators)
         parts = list(segments(command))
         if len(parts) != 1 or "&" in operators:
+            return False
+        lead = 0
+        while lead < len(parts[0]) and (parts[0][lead] in HEAD_SKIP or is_assignment(parts[0][lead])):
+            lead += 1
+        if {"!", "coproc"} & set(parts[0][:lead]):  # `! cmd` inverts the status, `coproc cmd` returns at once
             return False
         _, label, paths, _ = classify(parts[0], root, cwd, config)
         if label != "recurse":
@@ -1456,8 +1468,13 @@ def stat_pair(path):
 
 def folder_files(folder, room, deadline):
     """(files under `folder`, recursively, None), or (None, reason) when there are more than `room` or time ran out."""
-    files = []
-    for here, dirs, names in os.walk(folder):
+    files, seen = [], set()
+    for here, dirs, names in os.walk(folder, followlinks=True):  # a symlinked sub-folder holds output files too
+        real = os.path.realpath(here)
+        if real in seen:  # a link back into a folder already listed
+            dirs[:] = []
+            continue
+        seen.add(real)
         dirs.sort()
         files += [os.path.join(here, name) for name in sorted(names)]
         if len(files) > room:
@@ -4774,6 +4791,8 @@ def on_post(event, root, config):
             receipt["outputs_observation"] = "skipped: compound shell command"
         elif label == "sbatch":
             receipt["outputs_observation"] = "skipped: job submission (outputs are written after the call returns)"
+        elif is_background(event):
+            receipt["outputs_observation"] = "skipped: background run (still running when the call returned)"
         else:
             changed, receipt["outputs_observation"] = observe_outputs(root, launch, budget)
             if changed is not None:
@@ -4888,6 +4907,13 @@ def exit_status(event):
             return int(match.group(1)), "error", extra
         return "failed", "event", extra
     return "unknown", None, {}
+
+
+def is_background(event):
+    """Whether the Bash call only started its command: it runs on after the tool call returns."""
+    tool_input, response = event.get("tool_input"), event.get("tool_response")
+    return bool((isinstance(tool_input, dict) and tool_input.get("run_in_background") is True)
+                or (isinstance(response, dict) and response.get("backgroundTaskId")))
 
 
 def exit_code_in(response):

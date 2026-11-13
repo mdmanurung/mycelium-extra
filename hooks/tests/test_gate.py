@@ -3743,6 +3743,99 @@ class AttemptEvidenceTest(unittest.TestCase):
         for receipt in self.receipts()[1:]:
             self.assertEqual(receipt["outputs_observation"], "skipped: compound shell command")
 
+    # stress findings 17, 18, 39, 41, 42: what the post hook does with odd runs and odd output
+
+    def test_a_background_run_does_not_claim_observed_outputs(self):
+        self.write(self.OUT, "a\n")
+        self.approve(self.with_outputs(self.OUT))
+        self.assertIsNone(self.tool(tool_use_id="t1"))
+        self.post(tool_use_id="t1", hook_event_name="PostToolUse",
+                  tool_input={"command": "python analysis/x.py", "run_in_background": True},
+                  tool_response={"backgroundTaskId": "b1"})
+        receipt, = self.receipts()
+        self.assertTrue(receipt["outputs_observation"].startswith("skipped: background run"), receipt)
+        self.assertNotIn("outputs_changed", receipt)
+
+    def test_a_foreground_run_is_still_observed(self):  # control for the background guard
+        self.write(self.OUT, "a\n")
+        self.approve(self.with_outputs(self.OUT))
+        receipt = self.out_receipt()
+        self.assertEqual(receipt["outputs_observation"], "observed")
+
+    def test_a_leading_bang_makes_the_exit_status_unknown(self):
+        self.approve()
+        for number, command in enumerate(("! python analysis/x.py", "!  python analysis/x.py")):
+            call = "t{}".format(number)
+            self.assertIsNone(self.tool(command, tool_use_id=call))
+            self.post(command, tool_use_id=call, hook_event_name="PostToolUse", tool_response={"stdout": ""})
+        for receipt in self.receipts():
+            self.assertEqual((receipt["exit_status"], receipt["command_exit_status"]), ("unknown", 0))
+            self.assertEqual(receipt["outputs_observation"], "skipped: compound shell command")
+
+    def test_a_plain_run_keeps_its_exit_status(self):  # control for the bang
+        self.approve()
+        self.assertIsNone(self.tool(tool_use_id="t1"))
+        self.post(tool_use_id="t1", hook_event_name="PostToolUse")
+        self.assertEqual(self.receipts()[0]["exit_status"], 0)
+
+    def test_an_unreadable_lockfile_or_script_still_gets_a_receipt(self):
+        self.write("requirements.txt", "pandas\n")
+        self.write("analysis/x.py", "pass\n")
+        self.approve()
+        for rel in ("requirements.txt", "analysis/x.py"):  # tearDown removes them: unlink needs no file permission
+            os.chmod(os.path.join(self.root, rel), 0)
+        self.assertFalse(self.denied(self.tool(tool_use_id="t1")))  # allowed, with a "not re-checked" notice
+        self.post(tool_use_id="t1")
+        receipt, = self.receipts()
+        self.assertEqual(receipt["lockfiles"][0]["skipped"], "unreadable")
+        self.assertEqual(receipt["script"]["skipped"], "unreadable")
+
+    def test_fingerprint_of_an_unreadable_file_is_a_skip_not_a_crash(self):
+        sys.path.insert(0, os.path.dirname(GATE))
+        import gate
+        path = os.path.join(self.root, "locked.txt")
+        with open(path, "w") as handle:
+            handle.write("x")
+        os.chmod(path, 0)
+        record = gate.fingerprint(path, {"bytes": 1 << 20, "deadline": time.time() + 5})
+        self.assertEqual(record, {"skipped": "unreadable"})
+        self.assertTrue(gate.unchanged(record, record))
+
+    def test_a_failed_state_write_leaves_no_temp_file(self):
+        sys.path.insert(0, os.path.dirname(GATE))
+        import gate
+        target = os.path.join(self.root, "state", "x.json")
+
+        def partial(data, handle, **kwargs):
+            handle.write('{"half": ')
+            raise OSError("File too large")
+        with mock.patch.object(gate.json, "dump", partial):
+            with self.assertRaises(OSError):
+                gate.write_json(target, {"a": 1})
+        self.assertEqual(os.listdir(os.path.dirname(target)), [])
+        gate.write_json(target, {"a": 1})  # control: a good write still lands
+        self.assertEqual(os.listdir(os.path.dirname(target)), ["x.json"])
+
+    def test_the_post_error_says_the_tool_ran_not_that_the_gate_did_not(self):
+        sys.path.insert(0, os.path.dirname(GATE))
+        import gate_run
+        post = gate_run.error_output("post", OSError("boom"), self.root)["systemMessage"]
+        self.assertNotIn("did not run", post)
+        self.assertIn("no receipt", post)
+        self.assertIn("did not run", gate_run.error_output("stop", OSError("boom"), self.root)["systemMessage"])
+
+    def test_regexes_over_tool_output_are_linear(self):
+        sys.path.insert(0, os.path.dirname(GATE))
+        import gate
+        begun = time.time()
+        self.assertIsNone(gate.PARSABLE_ID.search("\n" * 300000))
+        self.assertIsNone(gate.PARSABLE_ID.search("7 " * 200000 + "x"))
+        self.assertIsNone(gate.NF_RUN_NAME.search("Launching " * 100000))
+        self.assertLess(time.time() - begun, 3)
+        self.assertEqual(gate.PARSABLE_ID.search("\n\n  77;cluster  \n").group(1), "77")  # controls
+        self.assertEqual(gate.PARSABLE_ID.search("12345\r\n").group(1), "12345")
+        self.assertEqual(gate.NF_RUN_NAME.search("Launching `main.nf` [naughty_cori] DSL2").group(1), "naughty_cori")
+
     # C01: a gate error says which call it was
 
     def errors(self):
@@ -4554,6 +4647,20 @@ class FolderOutputsTest(unittest.TestCase):
         changed = self.run_attempt(during)["outputs_changed"]
         self.assertEqual((changed["changed"], changed["deleted"], changed["created"]),
                          (["analysis/a/outputs/a.tsv"], ["analysis/a/outputs/b.tsv"], []))
+
+    def test_a_file_written_through_a_symlinked_subfolder_is_listed(self):  # stress finding 40
+        os.makedirs(os.path.join(self.root, "store"))
+        os.makedirs(os.path.join(self.root, "analysis/a/outputs"))
+        os.symlink(os.path.join(self.root, "store"), os.path.join(self.root, "analysis/a/outputs/link"))
+        receipt = self.run_attempt(lambda: self.write("store/new.csv", "x\n"))
+        self.assertEqual(receipt["outputs_observation"], "observed")
+        self.assertEqual(receipt["outputs_changed"]["created"], ["analysis/a/outputs/link/new.csv"])
+
+    def test_a_symlink_loop_inside_the_folder_ends_and_lists_each_file_once(self):
+        os.makedirs(os.path.join(self.root, "analysis/a/outputs"))
+        os.symlink(os.path.join(self.root, "analysis/a/outputs"), os.path.join(self.root, "analysis/a/outputs/loop"))
+        receipt = self.run_attempt(lambda: self.write("analysis/a/outputs/new.tsv", "x\n"))
+        self.assertEqual(receipt["outputs_changed"]["created"], ["analysis/a/outputs/new.tsv"])
 
     def test_a_folder_over_the_cap_is_skipped_never_listed_partially(self):
         for number in range(201):
