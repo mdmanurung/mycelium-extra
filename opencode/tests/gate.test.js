@@ -501,3 +501,46 @@ test("the loop guard refuses an edit, write or patch of a hashed evaluator file"
     /hashed evaluator/)
   await handlers.before[0]({ tool: "edit", input: { filePath: join(analysis, "code", "x.py") }, sessionID: "s", id: "e4" })
 })
+
+test("a relative shell workdir resolves against the session location, not the process folder", async (t) => {
+  if (!PYTHON) return t.skip("needs python3.9+")
+  const repo = gatedRepo()
+  mkdirSync(join(repo, "analysis"), { recursive: true })
+  const plain = mkdtempSync(join(tmpdir(), "mx-plain-"))
+  assert.equal(__test__.gateCwd("analysis", repo), join(repo, "analysis"))
+  assert.equal(__test__.gateCwd("./analysis/", repo), join(repo, "analysis"))
+  assert.equal(__test__.gateCwd("analysis", plain), null)
+  // The process folder is not the repository (the test runner's cwd), yet the call is still gated.
+  const { ctx, handlers } = fakeCtx(repo)
+  await plugin.setup(ctx)
+  for (const workdir of ["analysis", "./analysis", "analysis/../analysis"]) {
+    await assert.rejects(
+      handlers.before[0]({ tool: "shell", input: { command: "python z.py", workdir }, sessionID: "s", id: "c1" }),
+      /mycelium-extra/, workdir)
+  }
+})
+
+test("two turns that end with the same text each run the stop gate", async (t) => {
+  if (!PYTHON) return t.skip("needs python3.9+")
+  const repo = noticeRepo()
+  const stream = streamCtx()
+  const { ctx, calls } = fakeCtx(repo, stream)
+  await plugin.setup(ctx)
+  const turn = () => {
+    stream.push({ type: "session.text.ended", location: { directory: repo }, data: { sessionID: "mine", text: "Done." } })
+    stream.push({ type: "session.execution.succeeded", data: { sessionID: "mine" } })
+  }
+  turn()
+  assert.equal(await waitFor(() => calls.synthetic.length > 0, 30000), true, "turn 1 never reached the stop gate")
+  // a second exploratory run in turn 2
+  writeFileSync(join(repo, ".mycelium-extra", "explore.log"),
+    JSON.stringify({ session_id: "mine", command: "python analysis/explore.py" }) + "\n" +
+    JSON.stringify({ session_id: "mine", command: "python analysis/explore2.py" }) + "\n")
+  turn()
+  assert.equal(await waitFor(() => calls.synthetic.length > 1, 30000), true, "turn 2 was dropped as a repeat")
+  // a second boundary event for the same turn is still one stop
+  const before = calls.synthetic.length
+  stream.push({ type: "session.execution.succeeded", data: { sessionID: "mine" } })
+  await new Promise((resolve) => setTimeout(resolve, 1500))
+  assert.equal(calls.synthetic.length, before)
+})
