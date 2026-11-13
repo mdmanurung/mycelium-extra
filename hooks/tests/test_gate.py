@@ -4871,7 +4871,11 @@ class ClassifierStressTest(unittest.TestCase):
             "echo 'python analysis/x.py' | sudo -u bob bash", "echo 'python analysis/x.py' | env FOO=1 dash",
             "bash <<'EOF'\npython analysis/x.py\nEOF", "/bin/bash <<'EOF'\npython analysis/x.py\nEOF")
         self.assertAllowed("python3 <<'EOF'\nimport os; os.system('python analysis/x.py')\nEOF",
-                           "echo 'python analysis/x.py' | nohup python3 -", "nohup bash <<'EOF'\necho hi\nEOF")
+                           "echo 'python analysis/x.py' | nohup python3 -", "nohup bash <<'EOF'\necho hi\nEOF",
+                           # a heredoc written to a file is data; the shell that runs next reads the file, not it
+                           "cat > tools/a.sh <<'EOF'\npython analysis/x.py\nEOF\nbash tools/a.sh",
+                           "cat > tools/a.sh <<'EOF'\npython analysis/x.py\nEOF\nX=1 bash tools/a.sh")
+        self.assertDenied("cat <<'EOF' | X=1 bash\npython analysis/x.py\nEOF")
 
     # finding 7: sbatch reads the job script from stdin
 

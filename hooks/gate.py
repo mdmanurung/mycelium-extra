@@ -698,7 +698,8 @@ def analyse_command(command, root, cwd, config):
             virtual_cwd = dirs.pop() if dirs else move_folder(virtual_cwd, "$OLDPWD")
             continue
         # code that arrives on stdin: a heredoc or a pipe into a shell or a runner reading `-`
-        following = parts[index + 1][0] if index + 1 < len(parts) else None
+        # the next segment reads this one's output only when a pipe joins them (`echo cmd | bash`, not `cat f; bash x`)
+        following = parts[index + 1][0] if index + 1 < len(parts) and parts[index + 1][4] in ("|", "|&") else None
         program = program_tokens(tokens, root, virtual_cwd, config)  # `nohup bash <<EOF`, `sudo -u me bash`
         code = list(own) if reads_code(program, virtual_cwd) else []
         if reads_code(program, virtual_cwd):  # `bash <<< "cmd"`: the here-string is the shell's stdin
