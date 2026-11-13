@@ -64,7 +64,6 @@ class LauncherTest(unittest.TestCase):
         os.makedirs(os.path.join(root, ".mycelium-extra"))
         with open(os.path.join(root, ".mycelium-extra", "gate.json"), "w") as handle:
             handle.write('{"on_error": "deny"}')
-        os.symlink(shutil.which("grep"), os.path.join(self.bin, "grep"))
         out = self.launch(["--hook", GATE_RUN, "tool"],
                           {"PATH": self.bin, "CLAUDE_PROJECT_DIR": root})
         self.assertEqual(out.returncode, 0, out.stderr)
@@ -89,7 +88,6 @@ class LauncherTest(unittest.TestCase):
         self.shim("python3.14", "exit 127\n")
         self.shim("python3", "exit 127\n")
         root = self.gated_root('{"on_error":"deny"}')
-        os.symlink(shutil.which("grep"), os.path.join(self.bin, "grep"))
         env = {"PATH": self.bin, "CLAUDE_PROJECT_DIR": root}
         out = self.launch(["--hook", GATE_RUN, "tool"], env)
         self.assertEqual(out.returncode, 0, out.stderr)
@@ -106,10 +104,9 @@ class LauncherTest(unittest.TestCase):
         return root
 
     def fallback(self, root, config_cwd, env_extra=None, event=None):
-        # runs with the process cwd outside the repository
+        # runs with the process cwd outside the repository and a PATH that holds nothing, not even grep
         if not os.path.exists(os.path.join(self.bin, "grep")):
-            os.symlink(shutil.which("grep"), os.path.join(self.bin, "grep"))
-        env = dict({"PATH": self.bin}, **(env_extra or {}))
+            env = dict({"PATH": self.bin}, **(env_extra or {}))
         event = json.dumps({"cwd": config_cwd, "tool_name": "Bash"}) if event is None else event
         out = subprocess.run(["/bin/sh", LAUNCHER, "--hook", GATE_RUN, "tool"], input=event, env=env, cwd=self.bin,
                              stdout=subprocess.PIPE, stderr=subprocess.PIPE, universal_newlines=True)
@@ -127,6 +124,14 @@ class LauncherTest(unittest.TestCase):
         root = self.gated_root('{\n  "on_error":\n    "deny"\n}\n')
         payload = self.fallback(root, root)
         self.assertEqual(payload["hookSpecificOutput"]["permissionDecision"], "deny")
+
+    def test_the_fallback_reads_on_error_with_shell_builtins_alone(self):  # stress finding 27, round 2
+        for config, denies in (('{"on_error":"deny"}', True), ('{ "a": 1,\n "on_error" : "deny" }  \n', True),
+                               ('  {"x": {"on_error": "allow"}, "on_error": "deny"}', True),
+                               ('{"on_error":"allow"}', False), ('{"on_error":"denyish"}', False),
+                               ('{"on_error":deny}', False), ('{"other":"deny"}', False), ('"on_error": "deny"', False)):
+            payload = self.fallback(*([self.gated_root(config)] * 2))
+            self.assertEqual("hookSpecificOutput" in payload, denies, config)
 
     def test_the_fallback_agrees_with_gate_run_on_a_truncated_gate_json(self):
         root = self.gated_root('{"on_error": "deny"')  # unreadable to gate_run.py: it cannot opt in

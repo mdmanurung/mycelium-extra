@@ -34,8 +34,9 @@ if [ -z "$py" ]; then
   deny=
   if [ "${last:-}" = tool ]; then
     # Find gate.json the way gate_run.find_root does: walk up from the event's cwd (read from the payload
-    # with shell builtins, since there is no JSON parser and PATH may be bare), then from CLAUDE_PROJECT_DIR
-    # and the process cwd.
+    # with shell builtins, since there is no JSON parser and PATH may be bare). It then also tries
+    # CLAUDE_PROJECT_DIR and the process cwd, which gate_run does not: with no interpreter the event's cwd may
+    # lie outside the repository, and the project's gate is the safer one to honour (this can only deny more).
     event=
     if [ ! -t 0 ]; then while IFS= read -r line || [ -n "$line" ]; do event="$event$line "; done; fi
     ecwd=
@@ -64,9 +65,24 @@ if [ -z "$py" ]; then
     if [ -n "$cfg" ]; then
       flat=
       while IFS= read -r line || [ -n "$line" ]; do flat="$flat$line "; done <"$cfg" 2>/dev/null
-      if printf '%s\n' "$flat" | grep -Eq '^[[:space:]]*\{.*"on_error"[[:space:]]*:[[:space:]]*"deny".*\}[[:space:]]*$'; then
-        deny=1
-      fi
+      # Shell builtins only (PATH may hold no grep): an object whose text holds `"on_error" : "deny"`.
+      body=${flat#"${flat%%[![:space:]]*}"}
+      body=${body%"${body##*[![:space:]]}"}
+      case $body in
+        '{'*'}')
+          rest=$body
+          while :; do
+            case $rest in *'"on_error"'*) ;; *) break ;; esac
+            rest=${rest#*'"on_error"'}
+            after=${rest#"${rest%%[![:space:]]*}"}
+            case $after in
+              :*)
+                after=${after#:}
+                after=${after#"${after%%[![:space:]]*}"}
+                case $after in '"deny"'*) deny=1; break ;; esac ;;
+            esac
+          done ;;
+      esac
     fi
   fi
   if [ -n "$deny" ]; then
