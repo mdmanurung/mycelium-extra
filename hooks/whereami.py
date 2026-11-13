@@ -176,10 +176,13 @@ def purpose_of(path):
             lines = [handle.readline() for _ in range(120)]
     except (OSError, TypeError):
         return None
+    lines = focus.uncomment("".join(lines)).splitlines()
     for i, line in enumerate(lines):
         if re.match(r"^#+\s*purpose\b", line, re.IGNORECASE):
-            for later in focus.uncomment("".join(lines[i + 1:i + 8])).splitlines():
-                if later.strip() and not later.lstrip().startswith("#"):
+            for later in lines[i + 1:i + 8]:
+                if later.lstrip().startswith("#"):
+                    break  # the next heading: this section holds no purpose
+                if later.strip():
                     return focus._one_line(later)
     return None
 
@@ -732,7 +735,7 @@ def answer(root, cwd, mode=None, session_id=None, config=None, write=True):
         return ("No analysis found here. Type `focus <folder>`, or `where all` to list them.")
     if not os.path.isdir(os.path.join(root, rel)):  # the open focus names a folder that was moved or deleted
         return ("The focused folder {} no longer exists. Type `focus end` to close the focus, "
-                "or `focus <folder>` to pick another.".format(rel))
+                "or `focus switch <folder>` to pick another.".format(rel))
     f = facts(root, rel)
     card = render_card(f)
     out = render_short(f) if mode == "short" else card

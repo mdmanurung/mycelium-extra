@@ -645,6 +645,18 @@ class WhereTest(unittest.TestCase):
         touch(self.p("DEMO.md"), "# D\n\n## Purpose\n\n<!--\nsay why\n-->\nWhy it matters.\n")
         self.assertIn("AIM\n  Why it matters.", self.card())
 
+    def test_an_aim_line_inside_a_comment_is_no_aim(self):
+        """A multi-line comment may hold `Objective: ...` or a heading of its own; neither is the aim."""
+        touch(self.p("DEMO.md"), "# D\n\n<!--\nObjective: state the aim here\n-->\n\n## Purpose\n\nReal purpose.\n")
+        self.assertIn("AIM\n  Real purpose.", self.card())
+        touch(self.p("DEMO.md"), "# D\n\n<!--\n## Objective\nstate the aim here\n-->\n\n## Purpose\n\nReal purpose.\n")
+        self.assertIn("AIM\n  Real purpose.", self.card())
+
+    def test_an_empty_purpose_does_not_borrow_the_next_section(self):
+        touch(self.p("DEMO.md"), "# D\n\n## Purpose\n\n## Status\n\n<!-- One of: draft -->\n**Status**: draft\n")
+        self.assertNotIn("**Status**", self.card())
+        self.assertNotIn("Status**: draft", self.card())
+
     def test_a_focused_folder_that_is_gone_says_so_and_writes_no_card(self):
         import focus
         record = {"schema": focus.SCHEMA, "host": "claude-code", "session_id": "s1", "episodes": [
@@ -654,6 +666,7 @@ class WhereTest(unittest.TestCase):
             reply = wh.answer(self.root, self.root, mode, "s1")
             self.assertIn("analysis/gone no longer exists", reply)
             self.assertIn("focus end", reply)
+            self.assertIn("focus switch <folder>", reply, "with a focus open, a plain `focus <folder>` is refused")
             self.assertNotIn("Saved:", reply)
         self.assertFalse(os.path.exists(os.path.join(self.root, ".mycelium-extra", "now")))
         import gate

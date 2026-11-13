@@ -142,12 +142,13 @@ def objective_of(root, rel):
             lines = [handle.readline() for _ in range(300)]
     except OSError:
         return None, None
+    lines = uncomment("".join(lines)).splitlines()  # a comment holding `Objective: ...` or a heading is no aim
     for i, line in enumerate(lines):
         found = OBJECTIVE.match(line)
-        if found and uncomment(found.group(1)).strip():
-            return _one_line(uncomment(found.group(1))), rel + "/" + doc
+        if found and found.group(1).strip():
+            return _one_line(found.group(1)), rel + "/" + doc
         if OBJECTIVE_HEADING.match(line):
-            for later in uncomment("".join(lines[i + 1:i + 6])).splitlines():
+            for later in lines[i + 1:i + 6]:
                 if later.lstrip().startswith("#"):
                     break  # the next heading: this section holds no aim
                 if later.strip():
