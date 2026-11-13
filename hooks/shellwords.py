@@ -246,13 +246,61 @@ def _heredoc_body(text, i, delimiter):
     return "\n".join(lines), min(i, n)
 
 
+def _ansi_end(text, i):
+    """Index after the `'` that closes the `$'...'` at text[i]; len(text) if it never closes. A backslash
+    escapes the next character there, so `$'\\''` is one quote character, not the end of a string."""
+    j, n = i + 2, len(text)
+    while j < n:
+        if text[j] == "\\":
+            j += 2
+        elif text[j] == "'":
+            return j + 1
+        else:
+            j += 1
+    return n
+
+
+_PLAIN = re.compile(r"[^\\'\"`#()<$;\n]+")  # nothing in `_close_paren` reacts to these ...
+_PLAIN_BUT_WORDS = re.compile(r"[^\\'\"`#()<$;\nA-Za-z]+")  # ... or, when it tracks `case`, to these
+_WORD = re.compile(r"[A-Za-z][A-Za-z0-9_]*")
+_PAREN_ENDS = {}  # text -> {index of a `(`: index of its `)`}, so a long run of `(` is scanned once
+
+
+def _at_command(text, j):
+    """Whether a word at text[j] starts a command: after `;`, `&`, `|`, `(`, `{`, a newline, or a word such
+    as `then`, so `echo case in` is not the start of a `case`."""
+    k = j
+    while k > 0 and text[k - 1] in " \t":
+        k -= 1
+    if k == 0 or text[k - 1] in ";&|(){\n":
+        return True
+    m = k
+    while m > 0 and text[m - 1].isalpha():
+        m -= 1
+    return text[m:k] in ("then", "do", "else", "elif", "time")
+
+
 def _close_paren(text, i):
     """Index of the `)` that closes the `(` at text[i]; len(text) if it never closes.
 
-    Quotes, nested substitutions, comments and heredoc bodies inside follow the shell's rules, so a quote
-    character inside a single-quoted word does not end an outer double-quoted string."""
-    n, j, depth, pending = len(text), i, 0, []
+    Quotes, nested substitutions, comments, heredoc bodies and `case` patterns inside follow the shell's
+    rules, so a quote character inside a single-quoted word does not end an outer double-quoted string and the
+    `)` after a `case` pattern does not close the substitution. One scan records the end of every `(` it
+    passes, so `((((...))))` costs one pass, not one per parenthesis."""
+    ends = _PAREN_ENDS.get(text)
+    if ends is not None and i in ends:
+        return ends[i]
+    if len(_PAREN_ENDS) > 32:
+        _PAREN_ENDS.clear()
+    ends = _PAREN_ENDS.setdefault(text, {})
+    n, j, opened, pending = len(text), i, [], []
+    skip = _PLAIN_BUT_WORDS if text.find("case", i) >= 0 else _PLAIN  # words matter only if a `case` may open
+    cases = []  # one per open `case`: "head" until its `in`, then "pattern" or "body"
     while j < n:
+        plain = skip.match(text, j)  # skip the characters that mean nothing here in one step
+        if plain:
+            j = plain.end()
+            continue
         c = text[j]
         if c == "\\":
             j += 2
@@ -260,6 +308,9 @@ def _close_paren(text, i):
         if c == "'":
             end = text.find("'", j + 1)
             j = n if end < 0 else end + 1
+            continue
+        if c == "$" and text.startswith("$'", j):
+            j = _ansi_end(text, j)
             continue
         if c == '"':
             j = _quoted(text, j)[0] + 1
@@ -272,11 +323,33 @@ def _close_paren(text, i):
             end = text.find("\n", j)
             j = n if end < 0 else end
             continue
+        if c.isalpha():  # a whole word: only one at the start of a command can be `case`, `in` or `esac`
+            end = _WORD.match(text, j).end()
+            if text[j - 1] in " \t\n;&|(){":
+                word = text[j:end]
+                if word == "case" and _at_command(text, j):
+                    cases.append("head")
+                elif word == "in" and cases and cases[-1] == "head":
+                    cases[-1] = "pattern"
+                elif word == "esac" and cases:
+                    cases.pop()
+            j = end
+            continue
+        if c == ";" and cases and cases[-1] == "body" and text.startswith((";;", ";&"), j):
+            cases[-1] = "pattern"
+            j += 2
+            continue
+        if cases and cases[-1] == "pattern" and c in "()":
+            if c == ")":
+                cases[-1] = "body"  # the `)` that ends a case pattern closes nothing
+            j += 1
+            continue
         if c == "(":
-            depth += 1
+            opened.append(j)
         elif c == ")":
-            depth -= 1
-            if depth == 0:
+            if opened:
+                ends[opened.pop()] = j
+            if not opened:
                 return j
         elif c == "<" and text.startswith("<<<", j):
             j += 3
@@ -293,6 +366,8 @@ def _close_paren(text, i):
             pending = []
             continue
         j += 1
+    for start in opened:
+        ends[start] = n
     return n
 
 
@@ -309,14 +384,29 @@ def _arithmetic_end(text, i):
 
 def _quoted(text, i):
     """Read the double-quoted string that opens at text[i]: (index of its closing quote, or len(text) if it never
-    closes; the characters it holds, escapes resolved; the commands of its live substitutions)."""
-    n, j, out, subs = len(text), i + 1, [], []
-    while j < n and text[j] != '"':
+    closes; the characters it holds, escapes resolved; the commands of its live substitutions).
+
+    A `"` inside `${...}` opens a string of its own, so `"${x:-"'"}"` is closed by its last quote."""
+    n, j, out, subs, braces = len(text), i + 1, [], [], 0
+    while j < n and (text[j] != '"' or braces):
         c = text[j]
         if c == "\\" and j + 1 < n and text[j + 1] in '"\\$`\n':  # the only escapes inside double quotes
             if text[j + 1] != "\n":
                 out.append(text[j + 1])
             j += 2
+        elif c == '"':  # inside `${...}`: a nested string
+            end, value, found = _quoted(text, j)
+            out.append(value)
+            subs.extend(found)
+            j = end + 1
+        elif c == "$" and text.startswith("${", j):
+            braces += 1
+            out.append("${")
+            j += 2
+        elif c == "}" and braces:
+            braces -= 1
+            out.append(c)
+            j += 1
         elif c == "$" and text.startswith("$(", j):
             end = _close_paren(text, j + 1)
             out.append(text[j:end + 1])
@@ -581,6 +671,8 @@ def substitutions(text):
         c = text[i]
         if c == "\\":  # an escaped `$` or backtick is text
             i += 2
+        elif c == "$" and text.startswith("$'", i):  # an ANSI-C string: a backslash escapes its quote
+            i = _ansi_end(text, i)
         elif c == "'":  # so is anything in single quotes
             end = text.find("'", i + 1)
             i = n if end < 0 else end + 1

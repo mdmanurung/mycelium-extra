@@ -191,6 +191,32 @@ class TokenizerStress(unittest.TestCase):
         self.assertEqual(sw.tokenize("echo a;# c\necho b"), ["echo", "a", ";", ";", "echo", "b"])
 
 
+    def test_an_ansi_c_quote_in_a_substitution_may_hold_an_escaped_quote(self):
+        for command in ["""echo "$(echo $'\\'')"; python analysis/x.py""",
+                        """echo "$(echo $'a\\'b')" && python analysis/x.py""",
+                        """echo "`echo $'\\''`"; python analysis/x.py"""]:
+            with self.subTest(command=command):
+                self.assertIn(["python", "analysis/x.py"], list(sw.segments(command)))
+        self.assertEqual(sw.substitutions("""x $'\\'' "$(a)" """), ["a"])
+
+    def test_quotes_inside_a_parameter_expansion_and_a_case_pattern_pair_up(self):
+        for command in ["""echo "${x:-"'"}"; python analysis/x.py""",
+                        """echo "$(case x in x) echo 'a"b';; esac)"; python analysis/x.py""",
+                        """echo "$(case x in (x) echo 'a"b';; esac)"; python analysis/x.py""",
+                        """echo "$(case $y in a) echo 1;; b) echo 2;; esac)"; python analysis/x.py"""]:
+            with self.subTest(command=command):
+                self.assertIn(["python", "analysis/x.py"], list(sw.segments(command)))
+        # `case` as an argument opens no pattern list
+        self.assertEqual(sw.tokenize("echo $(echo case in x) y")[1].subs, ["echo case in x"])
+
+    def test_a_long_run_of_parentheses_is_scanned_once(self):
+        import time
+        start = time.time()
+        for command in ("(" * 6000 + "x" + ")" * 6000, "(" * 8000, "((" * 3000):
+            sw.tokenize(command)
+        self.assertLess(time.time() - start, 3)
+
+
 class ProgramWords(unittest.TestCase):
     """Stress findings 3, 5, 6, 8, 32 and 33."""
 
@@ -252,6 +278,7 @@ class ProgramWords(unittest.TestCase):
         for value in ("$CLAUDE_PROJECT_DIR/analysis/x.py", "${CLAUDE_PROJECT_DIR}/x.py", "$MYCELIUM_PROJECT_ROOT/x",
                       "$REPO_ROOT/x.py", "$ROOT/x.py"):
             self.assertFalse(sw.PLUGIN_ROOT_VAR.match(value), value)
+
 
 
 class SymlinkDotDot(unittest.TestCase):

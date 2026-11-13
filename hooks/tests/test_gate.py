@@ -4985,6 +4985,29 @@ class ClassifierStressTest(unittest.TestCase):
             self.assertNotIn("..", reason)
 
 
+    # round 2: the reviewer's repros
+
+    def test_an_ansi_c_quote_inside_a_substitution_does_not_hide_the_rest_of_the_line(self):
+        self.assertDenied(
+            """echo "$(echo $'\\'')"; python analysis/x.py""", """echo "$(echo $'\\'')"; echo x > """ + self.STATE,
+            """echo "$(echo $'a\\'b')" && python analysis/x.py""", """echo "`echo $'\\''`"; python analysis/x.py""")
+        self.assertAllowed("""echo "$(echo $'a\\'b')"; ls""", """echo "$(echo $'x')"; ls analysis""")
+
+    def test_a_quote_in_a_parameter_expansion_or_a_case_pattern_does_not_hide_the_rest_of_the_line(self):
+        self.assertDenied(
+            """echo "${x:-"'"}"; python analysis/x.py""", """echo "${x:-\\"'\\"}"; python analysis/x.py""",
+            """echo "$(case x in x) echo 'a"b';; esac)"; python analysis/x.py""",
+            """echo "$(case x in (x) echo 'a"b';; esac)"; python analysis/x.py""",
+            """echo "$(case $y in a) echo 1;; b) echo "2";; esac)"; echo x > """ + self.STATE)
+        self.assertAllowed("""echo "${x:-"'"}"; ls""", """echo "$(case x in x) echo 'a"b';; esac)"; ls""")
+
+    def test_a_long_run_of_parentheses_is_read_in_one_pass(self):
+        start = time.time()
+        for command in ("(" * 6000 + "echo" + ")" * 6000, "(" * 8000, "((" * 3000):
+            self.bash(command)
+        self.assertLess(time.time() - start, 5)
+
+
 class ConfirmWritesTest(unittest.TestCase):
     """F1: with `confirm_writes` on, a pending write is denied until the user types `confirm write <id>`."""
     entry = GATE
