@@ -692,6 +692,15 @@ class GateTest(unittest.TestCase):
         self.written("analysis/a/02_fit.py")
         self.assertEqual(stop().get("decision"), "block", "a clean write between two stops also starts over")
 
+    def test_stop_shows_the_plan_card_when_a_log_has_invalid_utf8(self):
+        self.write_file(".mycelium-extra/hints.json", "{}")
+        for name in ("explore.log", "receipts.jsonl"):
+            with open(os.path.join(self.root, ".mycelium-extra", name), "wb") as handle:
+                handle.write(b'\xff\n[1]\n{"session_id": "s1", "command": 5}\n')
+        notice = self.hook("stop", {"last_assistant_message": PLAN})
+        self.assertIn("approve plan ", notice["systemMessage"])
+        self.assertNotIn("gate error", notice["systemMessage"])
+
     def test_lint_before_stop_needs_lint_on_write(self):
         self.config({"lint_before_stop": True, "lint_on_write": False})
         self.write_file("analysis/a/02_fit.py", "print(1)\n")

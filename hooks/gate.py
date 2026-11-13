@@ -2180,7 +2180,7 @@ def all_approvals(root, config=None):
 def read_receipts(root):
     receipts = []
     try:
-        with open(state_path(root, "receipts.jsonl"), encoding="utf-8") as handle:
+        with open(state_path(root, "receipts.jsonl"), encoding="utf-8", errors="replace") as handle:
             for line in handle:
                 try:
                     receipts.append(json.loads(line))
@@ -3809,7 +3809,7 @@ def stop_hints(root, event):
     needle = json.dumps(session_id)[1:-1] if isinstance(session_id, str) else ""
     plans = []
     if os.path.isfile(log):
-        with open(log, encoding="utf-8") as handle:
+        with open(log, encoding="utf-8", errors="replace") as handle:  # a damaged byte must not stop every Stop
             for line in handle:
                 if needle not in line:
                     continue
@@ -3817,8 +3817,8 @@ def stop_hints(root, event):
                     record = json.loads(line)
                 except ValueError:
                     continue
-                if record.get("session_id") == session_id and not record.get("explore"):
-                    plans += [p for p in record.get("plans", []) if p not in plans]
+                if isinstance(record, dict) and record.get("session_id") == session_id and not record.get("explore"):
+                    plans += [p for p in record.get("plans") or [] if isinstance(p, str) and p not in plans]
     for digest in plans:
         if digest not in shown["verify"]:
             shown["verify"].append(digest)
@@ -4464,7 +4464,7 @@ def new_explore_runs(root, session_id):
     runs = []
     # Skip other sessions' lines unparsed; the id is matched as JSON writes it.
     needle = json.dumps(session_id)[1:-1] if isinstance(session_id, str) else ""
-    with open(log, encoding="utf-8") as handle:
+    with open(log, encoding="utf-8", errors="replace") as handle:  # a damaged byte must not stop every Stop
         for line in handle:
             if needle not in line:
                 continue
@@ -4472,7 +4472,7 @@ def new_explore_runs(root, session_id):
                 record = json.loads(line)
             except ValueError:
                 continue
-            if record.get("session_id") == session_id:
+            if isinstance(record, dict) and record.get("session_id") == session_id and isinstance(record.get("command"), str):
                 runs.append(record["command"])
     if len(runs) > seen:
         write_json(marker, len(runs))
