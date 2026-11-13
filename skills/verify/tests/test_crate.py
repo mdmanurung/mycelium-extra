@@ -116,6 +116,72 @@ class CrateTest(unittest.TestCase):
                 checked += 1
         self.assertGreaterEqual(checked, 4)  # script, input, output, plan or receipts
 
+    ODD_NAMES = ["analysis/a/outputs/new\nline.txt", "analysis/a/outputs/ta\tb.txt",
+                 'analysis/a/outputs/q"uote.txt', "analysis/a/outputs/back\\slash.txt", "analysis/a/outputs/plain.txt"]
+
+    def odd_bundle(self):
+        self.write(DATA, "id\tx\n1\t2\n", mtime=time.time() - 7200)
+        digest = self.approve(tv.plan("run `{}`".format(FIT), outputs="analysis/a/outputs/", inputs="`{}`".format(DATA)))
+        self.run_cmd("python " + FIT, writes=dict((name, "x\n") for name in self.ODD_NAMES))
+        self.verify("write", digest, "--analysis-dir", "analysis/a")
+        return digest
+
+    def test_output_names_with_a_tab_newline_quote_or_backslash_keep_one_row_each(self):  # stress finding 28
+        digest = self.odd_bundle()
+        doc = self.make(digest)
+        found = sorted(e["mx:repositoryPath"] for e in doc["@graph"] if e.get("mx:repositoryPath", "").startswith("analysis/a/outputs/"))
+        self.assertEqual(found, sorted(self.ODD_NAMES))
+        table = os.path.join(self.root, "analysis/a/provenance/outputs-{}.tsv".format(digest))
+        with open(table, encoding="utf-8") as handle:
+            lines = handle.read().splitlines()
+        self.assertEqual(len(lines), 1 + len(self.ODD_NAMES), "one table row per file")
+        self.assertEqual({len(line.split("\t")) for line in lines}, {10})
+
+    def test_an_output_name_that_is_not_utf8_can_be_saved_twice_and_checked(self):  # stress finding 16, second trigger
+        self.write(DATA, "id\tx\n1\t2\n", mtime=time.time() - 7200)
+        digest = self.approve(tv.plan("run `{}`".format(FIT), outputs="analysis/a/outputs/", inputs="`{}`".format(DATA)))
+        self.run_cmd("python " + FIT, writes={"analysis/a/outputs/bad\udcffname.txt": "x\n"})
+        self.verify("write", digest, "--analysis-dir", "analysis/a")
+        self.verify("write", digest, "--analysis-dir", "analysis/a")  # the second save met the first one's bytes
+        self.assertIn("0 of 1 verified plans stale", self.verify("stale"))
+
+    def test_a_file_behind_a_symlinked_output_subfolder_reaches_the_outputs_table(self):  # stress finding 40
+        self.write(DATA, "id\tx\n1\t2\n", mtime=time.time() - 7200)
+        os.makedirs(os.path.join(self.root, "store"))
+        os.makedirs(os.path.join(self.root, "analysis/a/outputs"))
+        os.symlink(os.path.join(self.root, "store"), os.path.join(self.root, "analysis/a/outputs/link"))
+        digest = self.approve(tv.plan("run `{}`".format(FIT), outputs="analysis/a/outputs/", inputs="`{}`".format(DATA)))
+        receipt = self.run_cmd("python " + FIT, writes={"store/new.csv": "x\n"})
+        self.assertEqual(receipt["outputs_changed"]["created"], ["analysis/a/outputs/link/new.csv"])
+        self.verify("write", digest, "--analysis-dir", "analysis/a")
+        with open(os.path.join(self.root, "analysis/a/provenance/outputs-{}.tsv".format(digest))) as handle:
+            self.assertIn("analysis/a/outputs/link/new.csv", [line.split("\t")[0] for line in handle])
+
+    def test_the_crate_follows_the_umask(self):  # stress finding 38
+        old = os.umask(0o022)
+        self.addCleanup(os.umask, old)
+        digest = self.bundle()
+        self.make(digest)
+        self.assertEqual(os.stat(self.crate_path(digest)).st_mode & 0o777, 0o644)
+        for name in ("verify-{}.md", "outputs-{}.tsv", "complete-{}.json"):  # the saved bundle too
+            path = os.path.join(self.root, "analysis/a/provenance", name.format(digest))
+            self.assertEqual(os.stat(path).st_mode & 0o777, 0o644, name)
+
+    def test_stale_content_survives_an_unreadable_output(self):
+        self.write(DATA, "id\tx\n1\t2\n", mtime=time.time() - 7200)
+        digest = self.approve(tv.plan("run `{}`".format(FIT), outputs="analysis/a/outputs/", inputs="`{}`".format(DATA)))
+        self.run_cmd("python " + FIT, writes={"analysis/a/outputs/a.tsv": "x\n", "analysis/a/outputs/nb.ipynb": "{}"})
+        self.verify("write", digest, "--analysis-dir", "analysis/a")
+        for name in ("a.tsv", "nb.ipynb"):
+            os.chmod(os.path.join(self.root, "analysis/a/outputs", name), 0)
+        self.assertIn("verified plans stale", self.verify("stale", "--content"))
+
+    def test_stale_does_not_call_an_odd_output_name_deleted(self):
+        digest = self.odd_bundle()
+        for args in (("stale",), ("stale", "--content")):
+            out = self.verify(*args)
+            self.assertNotIn("deleted", out, out)
+
     def test_an_unresolved_producer_stays_as_an_explicit_gap(self):
         digest = self.bundle()
         doc = self.make(digest)

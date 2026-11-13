@@ -26,7 +26,16 @@ def _refuses_symlink(path):
         folder = parent
 
 
-def atomic(path, text):
+def shared_mode():
+    """The mode a plain `open()` would give a new file under the current umask, for files meant to be shared."""
+    mask = os.umask(0)
+    os.umask(mask)
+    return 0o666 & ~mask
+
+
+def atomic(path, text, mode=None):
+    """Write `text` (str, or bytes written unchanged) to `path` through a temp file. The file is private (0600)
+    unless `mode` is given."""
     parent = os.path.dirname(path)
     if _refuses_symlink(path):
         raise ValueError("refusing a symlinked state target")
@@ -35,10 +44,12 @@ def atomic(path, text):
         raise ValueError("refusing a symlinked state target")
     fd, tmp = tempfile.mkstemp(prefix=".tmp-", dir=parent)
     try:
-        with os.fdopen(fd, "w", encoding="utf-8") as handle:
-            handle.write(text)
+        with os.fdopen(fd, "wb") as handle:
+            handle.write(text if isinstance(text, bytes) else text.encode("utf-8"))
             handle.flush()
             os.fsync(handle.fileno())
+            if mode is not None:
+                os.fchmod(handle.fileno(), mode)
         os.replace(tmp, path)
         directory_fd = os.open(parent, os.O_RDONLY)
         try:

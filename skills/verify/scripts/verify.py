@@ -940,7 +940,12 @@ def expand_outputs(root, words):
         files = []
         for match in matches:
             if os.path.isdir(match):
-                for folder, dirs, names in os.walk(match):
+                seen = set()
+                for folder, dirs, names in os.walk(match, followlinks=True):  # as the gate: a symlinked sub-folder counts
+                    if os.path.realpath(folder) in seen:  # a link back into a folder already listed
+                        dirs[:] = []
+                        continue
+                    seen.add(os.path.realpath(folder))
                     dirs[:] = sorted(d for d in dirs if not d.startswith(".") and d != "provenance")
                     files += [os.path.join(folder, n) for n in sorted(names) if not n.startswith(".")]
             else:
@@ -4118,13 +4123,14 @@ def rerun_evidence(root, result):
                if os.path.basename(row["path"]) == "run.sh" or is_snakefile(row["path"])]
     table = os.path.join(root, result["analysis_dir"] or ".", "provenance", "outputs-{}.tsv".format(result["hash"]))
     saved, saved_at = {}, None
+    import provenance
     if entries and os.path.isfile(table):
         saved_at = os.stat(table).st_mtime
-        with open(table, encoding="utf-8") as handle:
+        with open(table, encoding="utf-8", errors="surrogateescape") as handle:
             for line in list(handle)[1:]:
                 row = line.rstrip("\n").split("\t")
                 if len(row) > 3 and row[3]:
-                    saved[row[0]] = row[3]
+                    saved[provenance.tsv_value(row[0])] = row[3]
     budget = {"bytes": 2000.0 * 1024 * 1024, "deadline": time.time() + 120}
     found = []
     for path in entries:
@@ -4791,7 +4797,10 @@ def output_fingerprint(path, budget):
         return gate.fingerprint(path, budget)
     record = {"size": info.st_size, "mtime": int(info.st_mtime)}
     if info.st_size <= budget["bytes"] and time.time() < budget["deadline"]:
-        digest = gate.sha256_file(path, budget["deadline"])
+        try:
+            digest = gate.sha256_file(path, budget["deadline"])
+        except OSError:  # unreadable: keep the size and time check
+            digest = None
         if digest:
             record["sha256"] = digest
             budget["bytes"] -= info.st_size
@@ -4818,6 +4827,7 @@ def _stale_plan(root, rel, budget, content=False):
     """What no longer matches one plan's provenance: scripts, pinned inputs, outputs. Outputs are checked by size and
     time, or with `content` by the SHA256 verify saved; a file that cannot be hashed (no saved SHA256, or the byte or
     time budget is spent) keeps the metadata check and is counted as `content_unchecked`."""
+    import provenance
     folder = os.path.dirname(rel)
     digest = os.path.basename(rel)[len("receipts-"):-len(".jsonl")]
     runs = [r for r in read_jsonl(os.path.join(root, rel)) if not r.get("explore") and not r.get("not_a_run")]
@@ -4840,9 +4850,9 @@ def _stale_plan(root, rel, budget, content=False):
     table = os.path.join(root, folder, "outputs-{}.tsv".format(digest))
     rows, producers = [], None
     if os.path.isfile(table):
-        with open(table, encoding="utf-8") as handle:
+        with open(table, encoding="utf-8", errors="surrogateescape") as handle:  # a name that is not UTF-8 is saved as is
             lines = [line.rstrip("\n").split("\t") for line in handle]
-        rows = lines[1:]
+        rows = [[provenance.tsv_value(row[0])] + row[1:] if row else row for row in lines[1:]]
         # a table without the evidence columns is from a verify that chose the producer by time alone
         producers = "graded" if lines and "evidence_method" in lines[0] else "legacy"
     hashed = unchecked = 0

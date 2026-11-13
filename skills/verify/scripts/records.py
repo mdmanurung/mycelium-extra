@@ -28,6 +28,7 @@ def recorded_qualification(folder, digest):
 
 
 def _write_bundle(root, result, folder):
+    import provenance
     if result.get("plan_intact") is False:
         sys.exit("verify: plan {} does not hash to its approval record, so it is not saved as the frozen plan as "
                  "approved. Restore the approval record, then write again.".format(result["hash"]))
@@ -93,7 +94,7 @@ def _write_bundle(root, result, folder):
                      "\tstrength\tapproval_instance\n")
         for row in result["outputs"]:
             record = row["record"]
-            handle.write("\t".join(str(v) for v in [
+            handle.write("\t".join(provenance.tsv_cell(v) for v in [  # a name with a tab or newline stays one cell
                 row["path"], time.strftime("%Y-%m-%dT%H:%M:%S%z", time.localtime(row["written"])),
                 record.get("size", ""), record.get("sha256", ""), gate.method(record),
                 row["by"] + (" via " + row["rule"] if row["rule"] else ""),
@@ -132,7 +133,7 @@ def _write_bundle(root, result, folder):
         (" - [pip]({})".format(paths["pip"]) if "pip" in paths else "") +
         (" - [rule envs (layout checked against one real run: Snakemake 9.27.0, conda 24.9.2)]({})".format(paths["rule_envs"]) if "rule_envs" in paths else ""))
     if os.path.isfile(index):
-        with open(index, encoding="utf-8") as handle:
+        with open(index, encoding="utf-8", errors="surrogateescape") as handle:
             lines = [line.rstrip("\n") for line in handle if not line.startswith("| {} |".format(digest))]
     else:
         lines = ["# Provenance", "",

@@ -6,7 +6,7 @@ import os
 import re
 import tempfile
 
-from stateio import atomic, locked
+from stateio import atomic, locked, shared_mode
 
 
 def sha(path):
@@ -19,7 +19,7 @@ def sha(path):
 
 
 def record(path, value):
-    atomic(path, json.dumps(value, sort_keys=True, indent=2) + "\n")
+    atomic(path, json.dumps(value, sort_keys=True, indent=2) + "\n", shared_mode())
 
 
 def load(path):
@@ -28,8 +28,23 @@ def load(path):
 
 
 def copy(source, target):
-    with open(source, encoding="utf-8", errors="surrogateescape") as handle:
-        atomic(target, handle.read())
+    """Move the bytes unchanged: no newline translation, no decoding. Bundle files follow the umask."""
+    with open(source, "rb") as handle:
+        atomic(target, handle.read(), shared_mode())
+
+
+TSV_ESCAPES = {"\\": "\\\\", "\t": "\\t", "\n": "\\n", "\r": "\\r"}
+TSV_UNESCAPES = {"\\": "\\", "t": "\t", "n": "\n", "r": "\r"}
+
+
+def tsv_cell(value):
+    """A value as one tab-separated cell: backslash, tab, newline and carriage return are escaped."""
+    return "".join(TSV_ESCAPES.get(c, c) for c in str(value))
+
+
+def tsv_value(cell):
+    """The value a `tsv_cell` stored. A backslash before any other character stays as written."""
+    return re.sub(r"\\(.)", lambda m: TSV_UNESCAPES.get(m.group(1), m.group(0)), cell, flags=re.S)
 
 
 def bundle_state(folder, digest):
@@ -49,7 +64,7 @@ def bundle_state(folder, digest):
                 or not all(os.path.basename(p) == p and sha(os.path.join(folder, p)) == h
                            and isinstance(h, str) for p, h in members.items())):
             return "interrupted"
-        with open(os.path.join(folder, "PROVENANCE.md"), encoding="utf-8") as handle:
+        with open(os.path.join(folder, "PROVENANCE.md"), encoding="utf-8", errors="surrogateescape") as handle:
             return "complete" if value["index_row"] in handle.read().splitlines() else "interrupted"
     except (OSError, ValueError, KeyError, TypeError, AttributeError):
         return "interrupted"
@@ -114,7 +129,7 @@ def publish(folder, digest, build, fault=lambda stage: None):
             copy(index, os.path.join(new, "PROVENANCE.md"))
         names = build(new)
         hashes = {p: sha(os.path.join(new, p)) for p in names if p != "PROVENANCE.md"}
-        with open(os.path.join(new, "PROVENANCE.md"), encoding="utf-8") as handle:
+        with open(os.path.join(new, "PROVENANCE.md"), encoding="utf-8", errors="surrogateescape") as handle:
             row = next(line for line in handle if line.startswith("| {} |".format(digest))).rstrip("\n")
         completion = "complete-{}.json".format(digest)
         record(os.path.join(new, completion), {"hash": digest, "sha256": hashes, "index_row": row})
