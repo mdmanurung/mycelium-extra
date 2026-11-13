@@ -66,6 +66,29 @@ class CodexGateTest(unittest.TestCase):
         self.assertIsNone(self.hook("tool", tool_name="apply_patch", tool_input={
             "command": "*** Begin Patch\n*** Add File: notes.md\n+hello\n*** End Patch"}))
 
+    def test_a_patch_run_from_a_shell_protects_state_too(self):  # stress finding 24
+        patch = "*** Begin Patch\n*** Add File: .mycelium-extra/approvals/forged.json\n+{}\n*** End Patch"
+        moved = "*** Begin Patch\n*** Update File: notes.md\n*** Move to: ./sub/../.mycelium-extra/gate.json\n*** End Patch"
+        inside = "*** Begin Patch\n*** Add File: approvals/forged.json\n+{}\n*** End Patch"
+        harmless = "*** Begin Patch\n*** Add File: notes.md\n+hello\n*** End Patch"
+        denied = (
+            ("exec_command", {"cmd": "apply_patch <<'EOF'\n" + patch + "\nEOF"}),
+            ("exec_command", {"cmd": "apply_patch <<'EOF'\n" + moved + "\nEOF"}),
+            ("exec_command", {"cmd": "cd .mycelium-extra && apply_patch <<'EOF'\n" + inside + "\nEOF"}),
+            ("exec_command", {"cmd": "apply_patch <<-'EOF'\n\t" + patch.replace("\n", "\n\t") + "\nEOF"}),
+            ("shell", {"command": ["apply_patch", patch]}),
+            ("shell", {"command": ["bash", "-lc", "apply_patch <<'EOF'\n" + patch + "\nEOF"]}),
+            ("shell_command", {"command": "applypatch <<'EOF'\n" + patch + "\nEOF"}),
+        )
+        for tool, data in denied:
+            result = self.hook("tool", tool_name=tool, tool_input=data)
+            self.assertIsNotNone(result, data)
+            self.assertEqual(result["hookSpecificOutput"]["permissionDecision"], "deny", data)
+        self.assertFalse(os.path.exists(os.path.join(self.root, ".mycelium-extra", "approvals", "forged.json")))
+        for tool, data in (("exec_command", {"cmd": "apply_patch <<'EOF'\n" + harmless + "\nEOF"}),
+                           ("shell", {"command": ["apply_patch", harmless]})):
+            self.assertIsNone(self.hook("tool", tool_name=tool, tool_input=data), data)
+
     def test_patch_lints_the_move_destination_through_the_codex_launcher(self):
         os.makedirs(os.path.join(self.root, "analysis"))
         with open(os.path.join(self.root, "analysis", "moved.py"), "w") as handle:

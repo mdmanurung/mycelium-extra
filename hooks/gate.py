@@ -3317,7 +3317,8 @@ def on_tool(event, root, config):
     if tool != "Bash":
         return None
     command = tool_input.get("command", "")
-    if writes_state(command, root, event.get("cwd") or root):
+    if writes_state(command, root, event.get("cwd") or root) or shell_patch_writes_state(
+            command, root, event.get("cwd") or root):
         return deny("mycelium-extra: this command appears to modify {}/, which holds gate state. "
                     "Reading it is fine; changing it is the user's call.".format(STATE_DIR))
     approvals = None
@@ -4464,6 +4465,25 @@ WRITE_LINT_SECONDS = 8  # per subprocess; all passes share 16 s, leaving room fo
 WRITE_LINT_FILES = 5    # files of one apply_patch that are linted
 LINT_ROW = 240          # characters of a finding shown to the agent: scilintr echoes the code it flags
 PATCH_TARGET = re.compile(r"^\*\*\* (Add File|Update File|Delete File|Move to): (.+)$", re.M)
+SHELL_PATCH_TARGET = re.compile(r"^[ \t'\"]*\*\*\* (?:Add File|Update File|Delete File|Move to): (.+?)['\"]?[ \t]*$", re.M)
+
+
+def shell_patch_writes_state(command, root, cwd):
+    """True if a shell command runs `apply_patch` with a patch that names a path inside the gate's state folder.
+    Codex runs apply_patch from a shell too (`apply_patch <<'EOF'`, `["apply_patch", patch]`, `bash -lc ...`), where
+    the patch text sits inside the command. A `cd` in the command may move the patch's base, so each `cd` target
+    is tried as well as the event cwd."""
+    if not re.search(r"\bapply_?patch\b", command):
+        return False
+    state = os.path.realpath(state_path(root))
+    bases = [cwd] + [os.path.join(cwd, os.path.expanduser(m.strip("'\"")))
+                     for m in re.findall(r"\bcd\s+(\S+)", command)]
+    for target in SHELL_PATCH_TARGET.findall(command):
+        for base in bases:
+            path = os.path.realpath(os.path.join(base, os.path.expanduser(target.strip())))
+            if path == state or path.startswith(state + os.sep):
+                return True
+    return False
 
 
 def lint_dir(root, session_id):
