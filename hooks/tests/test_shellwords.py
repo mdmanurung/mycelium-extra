@@ -280,6 +280,48 @@ class ProgramWords(unittest.TestCase):
             self.assertFalse(sw.PLUGIN_ROOT_VAR.match(value), value)
 
 
+    def test_command_words_skips_option_dashes_and_a_function_head(self):
+        for tokens in (["command", "-p", "cd", "D"], ["command", "--", "cd", "D"], ["builtin", "--", "cd", "D"],
+                       ["time", "--", "cd", "D"], ["command", "-p", "--", "cd", "D"], ["function", "f", "{", "cd", "D"]):
+            with self.subTest(tokens=tokens):
+                self.assertEqual(sw.command_words(tokens), ["cd", "D"])
+        self.assertEqual(sw.command_words(["command", "-v", "cd", "D"])[0], "-v")
+
+    def test_a_lone_dash_ends_the_options_of_bash_c(self):
+        self.assertEqual(sw.shell_payload(["-c", "-", "echo a"], 0), "echo a")
+        self.assertEqual(sw.shell_payload(["-c", "-l", "echo a"], 0), "echo a")
+
+    def test_flags_bundled_in_front_of_an_option_with_a_value(self):
+        self.assertEqual(sw.bundled_option("-nu", "sudo"), ("n", "-u", None))
+        self.assertEqual(sw.bundled_option("-HEubob", "sudo"), ("HE", "-u", "bob"))
+        self.assertEqual(sw.bundled_option("-nD", "sudo"), ("n", "-D", None))
+        self.assertEqual(sw.bundled_option("-nE", "sudo"), (None, None, None))
+        self.assertEqual(sw.bundled_option("-xu", "sudo"), (None, None, None))  # an unknown flag ends the bundle
+        self.assertEqual(sw.option_width("mpirun", "--mca", None), 3)
+        self.assertEqual(sw.option_width("mpirun", "-n", None), 2)
+        self.assertEqual(sw.option_width("sudo", "-u", "bob"), 1)
+
+    def test_a_pipe_feeds_a_group_it_opens(self):
+        parts = list(sw.scoped_segments("echo x | (cd D; bash); ls | bash"))
+        self.assertEqual([p[4] for p in parts][:2], ["", "|"])  # the pipe is kept over the `(`
+        self.assertEqual(sw.fed_segments(parts, 0), [1, 2])
+        self.assertEqual(sw.fed_segments(parts, 2), [])
+        parts = list(sw.scoped_segments("echo x | { cd D; bash; }; ls"))
+        self.assertEqual(sw.fed_segments(parts, 0), [1, 2, 3])
+        self.assertEqual(sw.fed_segments(list(sw.scoped_segments("echo x | bash; ls")), 0), [1])
+
+    def test_sbatch_names_a_script_only_by_an_operand_that_exists(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as folder:
+            open(os.path.join(folder, "job.sh"), "w").close()
+            self.assertTrue(sw.reads_code(["sbatch"], folder))
+            self.assertFalse(sw.reads_code(["sbatch", "job.sh"], folder))
+            self.assertFalse(sw.reads_code(["sbatch", "--parsable", "job.sh"], folder))  # a flag, not a value
+            self.assertTrue(sw.reads_code(["sbatch", "-p", "job.sh"], folder))  # the value of -p
+            self.assertFalse(sw.reads_code(["sbatch", "-p", "cpu", "--", "job.sh"], folder))
+        self.assertEqual(sw.script_chdir("#!/bin/bash\n#SBATCH -D analysis\n#SBATCH --chdir=tools\n"), "tools")
+        self.assertIsNone(sw.script_chdir("#SBATCH -p cpu\n"))
+
 
 class SymlinkDotDot(unittest.TestCase):
     """Stress finding 31: `..` after a symlinked folder leaves the link target, not the folder holding the link."""

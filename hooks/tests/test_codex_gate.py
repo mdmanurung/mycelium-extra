@@ -110,6 +110,9 @@ class CodexGateTest(unittest.TestCase):
         "dash -c 'python analysis/x.py'",
         "bash -c -l 'python analysis/x.py'",
         "((python analysis/x.py); echo done)",
+        "echo 'python analysis/x.py' | (bash)",
+        "sudo -nu bob python analysis/x.py",
+        """echo "$(echo $'\\'')"; python analysis/x.py""",
     )
     STRESS_ALLOWED = ("git commit -m 'run `python analysis/x.py` first'", "ls # a; python analysis/x.py")
 

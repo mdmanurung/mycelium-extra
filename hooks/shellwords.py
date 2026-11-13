@@ -625,6 +625,32 @@ def split_option(token, flags):
     return None, None
 
 
+# Wrapper options that take two values (`mpirun --mca KEY VALUE`, `-genv NAME VALUE`).
+WRAPPER_PAIRS = {"mpirun": {"-mca", "--mca", "-gmca", "--gmca", "-genv", "-env", "-set"}}
+WRAPPER_PAIRS["mpiexec"] = WRAPPER_PAIRS["mpirun"]
+
+
+def bundled_option(token, wrapper):
+    """(letters, option, attached value) for a bundle of short flags that ends in an option with a value, as
+    `sudo -nu bob`, `-Eu bob` and `-HEubob`: `letters` are the flags before it; (None, None, None) if
+    `token` is no such bundle. The value is None when it is the next word."""
+    options, flags = WRAPPER_OPTIONS.get(wrapper, ((), ()))[0], WRAPPER_FLAGS.get(wrapper, ())
+    if not re.match(r"^-[A-Za-z]{2,}$", token):
+        return None, None, None
+    for k in range(1, len(token)):
+        letter = "-" + token[k]
+        if letter in options:
+            return token[1:k], letter, token[k + 1:] or None
+        if letter not in flags:
+            break
+    return None, None, None
+
+
+def option_width(wrapper, flag, inline):
+    """How many words a wrapper option takes in all: the option, and its value or values."""
+    return 1 if inline is not None else 3 if flag in WRAPPER_PAIRS.get(wrapper, ()) else 2
+
+
 class UnknownFolder(str):
     """The outer folder, standing in for a command's real one when a wrapper's folder option held an
     expansion that cannot be resolved (`env -C "$X/a"`). `raw` is that option's text; `readings` are the other
@@ -712,7 +738,7 @@ def scoped_segments(command, bodies=None):
                 yield current, opened, closed, own, before
                 current, opened, closed, own = [], 0, 0, []
             opened += 1
-            before = token
+            before = before if before in ("|", "|&") else token  # `echo x | (bash)`: the pipe still feeds it
         elif token == ")":
             if current:
                 yield current, opened, closed, own, before
@@ -744,8 +770,56 @@ def reads_code(tokens, cwd=None):
         return True
     if word != "sbatch":
         return False
-    return not any(not t.startswith("-") and not tokens[k].startswith("-") and operand_exists(cwd or "", t)
-                   for k, t in enumerate(tokens[1:]) if t)  # tokens[k] is the word before t
+    return not sbatch_script_named(tokens, cwd)
+
+
+def fed_segments(parts, index):
+    """The indexes of the segments (of `scoped_segments`) that read the output of parts[index]: the next one
+    after a pipe, and every segment of a subshell or `{ ...; }` group that opens right there, so
+    `echo cmd | (cd D; bash)` feeds `bash` too."""
+    nxt = index + 1
+    if nxt >= len(parts) or parts[nxt][4] not in ("|", "|&"):
+        return []
+    found, depth, braces = [], 0, 0
+    for k in range(nxt, len(parts)):
+        tokens, opened, closed = parts[k][0], parts[k][1], parts[k][2]
+        if k > nxt:
+            depth -= closed
+            if depth <= 0 and braces <= 0:
+                break
+        depth += opened
+        braces += tokens[:1] == ["{"]
+        braces -= tokens[:1] == ["}"]
+        found.append(k)
+        if k == nxt and depth <= 0 and braces <= 0:
+            break
+    return found
+
+
+# sbatch options that take no value: the word after one of these can be the job script
+SBATCH_FLAGS = {"--parsable", "-Q", "--quiet", "-v", "--verbose", "-h", "--help", "--usage", "-V", "--version",
+                "-W", "--wait", "--test-only", "--exclusive", "--requeue", "--no-requeue", "-s", "--oversubscribe",
+                "-H", "--hold", "--contiguous", "-O", "--overcommit", "-k", "--no-kill", "--spread-job",
+                "--use-min-nodes", "--reboot", "--ignore-pbs", "--get-user-env", "--wait-all-nodes"}
+
+
+def sbatch_script_named(tokens, cwd):
+    """Whether sbatch's operands name a script file that exists: it then ignores stdin. A word after an option
+    that takes a value is that value; one after a flag (`--parsable`) or `--` is an operand."""
+    for k, t in enumerate(tokens[1:], 1):
+        before = tokens[k - 1]
+        value = before.startswith("-") and before != "--" and "=" not in before and before not in SBATCH_FLAGS
+        if t and not t.startswith("-") and not value and operand_exists(cwd or "", t):
+            return True
+    return False
+
+
+def script_chdir(text):
+    """The folder a job script asks for with `#SBATCH -D DIR` or `#SBATCH --chdir=DIR` (the last one); None if
+    it names none."""
+    found = re.findall(r"^[ \t]*#SBATCH[ \t]+(?:-D[ \t]*|--chdir(?:=|[ \t]+))(?:\"([^\"]*)\"|'([^']*)'|(\S+))",
+                       str(text), re.M)
+    return next((g for g in found[-1] if g), None) if found else None
 
 
 def shell_payload(args, j):
@@ -754,7 +828,7 @@ def shell_payload(args, j):
     k = j + 1
     while k < len(args):
         token = args[k]
-        if token == "--":
+        if token in ("--", "-"):  # either ends the options
             return args[k + 1] if k + 1 < len(args) else None
         if token in ("-o", "-O", "+o", "+O", "--rcfile", "--init-file"):
             k += 2
@@ -803,9 +877,16 @@ def wrapper_text(tokens, i):
 
 def command_words(tokens):
     """The segment from its command on: assignments and the words that only lead into one (`then`, `{`, `!`,
-    `time`, `builtin`) are dropped, so `if true; then cd D` and `time cd D` are read as `cd D`."""
+    `time`, `builtin`, `command -p`, `function NAME`) are dropped, so `if true; then cd D` and `time -- cd D`
+    are read as `cd D`."""
     k = 0
-    while k < len(tokens) - 1 and (is_assignment(tokens[k]) or tokens[k] in CD_LEAD
-                                   or tokens[k] == "-p" and tokens[k - 1] == "time"):
-        k += 1
+    while k < len(tokens) - 1:
+        token = tokens[k]
+        if token == "function":
+            k += 2
+        elif is_assignment(token) or token in CD_LEAD or (
+                token in ("-p", "--") and tokens[k - 1] in ("time", "command", "builtin", "-p")):
+            k += 1
+        else:
+            break
     return tokens[k:]

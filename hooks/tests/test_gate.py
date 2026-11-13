@@ -5001,11 +5001,81 @@ class ClassifierStressTest(unittest.TestCase):
             """echo "$(case $y in a) echo 1;; b) echo "2";; esac)"; echo x > """ + self.STATE)
         self.assertAllowed("""echo "${x:-"'"}"; ls""", """echo "$(case x in x) echo 'a"b';; esac)"; ls""")
 
+    def test_a_pipe_into_a_subshell_or_group_feeds_the_shell_inside(self):
+        self.assertDenied(
+            "echo 'python analysis/x.py' | (bash)", "echo 'python analysis/x.py' | ( bash )",
+            "echo 'python analysis/x.py' | { bash; }", "echo 'python analysis/x.py' | (ls; bash)",
+            "echo 'python x.py' | (cd analysis; bash)",
+            "echo 'rm " + self.STATE + "' | (bash)", "printf 'rm gate.json\\n' | (cd .mycelium-extra; bash)",
+            "echo 'rm " + self.STATE + "' | bash", "echo 'rm " + self.STATE + "' | sudo bash",
+            "echo 'rm " + self.STATE + "' | nohup bash")
+        self.assertAllowed("echo hi | (cat)", "echo 'python analysis/x.py' | (cd tools; bash)",
+                           "echo 'python analysis/x.py' | (ls); bash tools/y.sh", "echo 'ls' | (cd tools; bash)")
+
+    def test_flags_bundled_in_front_of_a_sudo_option_do_not_hide_the_command(self):
+        self.assertDenied(
+            "sudo -nu bob python analysis/x.py", "sudo -Eu bob python analysis/x.py",
+            "sudo -HEu bob python analysis/x.py", "sudo -iu bob python analysis/x.py",
+            "sudo -su bob python analysis/x.py", "sudo -nubob python analysis/x.py",
+            "sudo -nD analysis python x.py", "sudo -nu me rm " + self.STATE, "sudo -Eu me -- rm " + self.STATE,
+            "sudo -nD .mycelium-extra rm gate.json", "sudo -iu me rm " + self.STATE,
+            "sudo -s 'rm " + self.STATE + "'", "sudo -i rm " + self.STATE)
+        self.assertAllowed("sudo -nu me ls analysis", "sudo -Eu bob python tools/y.py", "sudo -nD tools ls")
+
+    def test_mpirun_options_with_two_values_do_not_hide_the_command(self):
+        self.assertDenied(
+            "mpirun --mca btl self python analysis/x.py", "mpirun -mca btl self python analysis/x.py",
+            "mpirun -genv K V python analysis/x.py", "mpiexec -env K V -n 2 python analysis/x.py",
+            "mpirun -n 4 : -n 2 python analysis/x.py", "mpirun -mca btl self rm " + self.STATE,
+            "mpirun -n 4 : -n 2 rm " + self.STATE)
+        self.assertAllowed("mpirun --mca btl self hostname", "mpirun -genv K V python tools/y.py")
+
+    def test_sbatch_stdin_runs_in_the_job_folder(self):
+        self.write("tools/t.sh", "echo\n")
+        self.approve(self.plan("submit `sbatch tools/t.sh`"))
+        self.assertDenied(
+            "sbatch -D analysis <<< 'python x.py'", "sbatch --chdir=analysis <<< 'python x.py'",
+            "sbatch --chdir analysis <<< 'python x.py'", "sbatch <<EOF\n#SBATCH -D analysis\npython x.py\nEOF",
+            "sbatch <<EOF\n#SBATCH --chdir=analysis\npython x.py\nEOF", "echo 'python x.py' | sbatch -D analysis",
+            "sbatch -D .mycelium-extra <<< 'rm gate.json'", "echo 'rm gate.json' | sbatch -D .mycelium-extra",
+            "echo 'rm " + self.STATE + "' | sbatch", "sbatch <<EOF\n#SBATCH -D .mycelium-extra\nrm gate.json\nEOF")
+        self.assertAllowed("sbatch -D tools <<< 'python x.py'", "echo 'python x.py' | sbatch -D tools",
+                           "echo 'rm gate.json' | sbatch", "sbatch <<EOF\n#SBATCH -D tools\npython x.py\nEOF",
+                           # a script file that exists is the job, so stdin is not read
+                           "sbatch --parsable tools/t.sh <<< 'python analysis/x.py'",
+                           "sbatch -p cpu tools/t.sh <<< 'python analysis/x.py'")
+        self.assertDenied("sbatch -p tools/t.sh <<< 'python analysis/x.py'")  # `tools/t.sh` is the value of -p
+
+    def test_a_lone_dash_ends_the_options_of_bash_c(self):
+        self.assertDenied("bash -c - 'python analysis/x.py'", "bash -c - 'rm " + self.STATE + "'",
+                          "bash -lc - 'python analysis/x.py'")
+        self.assertAllowed("bash -c - 'echo hi'")
+
+    def test_cd_behind_more_leading_words_moves_the_folder(self):
+        self.assertDenied(
+            "command -p cd analysis; python x.py", "command -- cd analysis; python x.py",
+            "builtin -- cd analysis; python x.py", "time -- cd analysis; python x.py",
+            "command -p -- cd analysis; python x.py", "function f { cd analysis; python x.py; }; f",
+            "function f { cd analysis; }; f; python x.py", "f() { cd analysis; python x.py; }; f",
+            "command -p cd .mycelium-extra; rm gate.json", "function f { cd .mycelium-extra; rm gate.json; }; f")
+        self.assertAllowed("command -v cd analysis; python x.py", "command -p ls; python x.py",
+                           "function g { ls; }; g; python tools/y.py")
+
+    def test_a_parameter_expansion_before_a_gated_path_is_read_as_written(self):
+        self.write("analysis/x/run.sh", "echo\n")
+        self.assertDenied("${ROOT:-.}/analysis/x/run.sh", '"${ROOT:-.}/analysis/x/run.sh"',
+                          "${ROOT:=.}/analysis/x/run.sh", "${ROOT}/analysis/x/run.sh")
+        self.assertAllowed("${ROOT:-.}/tools/run.sh", "${CLAUDE_PLUGIN_ROOT}/hooks/mxpy -c 1")
+
     def test_a_long_run_of_parentheses_is_read_in_one_pass(self):
         start = time.time()
         for command in ("(" * 6000 + "echo" + ")" * 6000, "(" * 8000, "((" * 3000):
             self.bash(command)
         self.assertLess(time.time() - start, 5)
+
+    def test_deeply_nested_substitutions_are_still_read(self):
+        # the state-write check recurses once per level too; it must not run out of stack before the run check does
+        self.assertTrue(self.denied(self.bash("$(echo a; python analysis/x.py; " * 700 + "echo hi" + ")" * 700)))
 
 
 class ConfirmWritesTest(unittest.TestCase):

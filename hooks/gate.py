@@ -41,10 +41,12 @@ if _HERE not in sys.path:
 # here, so `gate.tokenize`, `gate.plan_table` and the rest keep working for tests and other modules.
 from shellwords import (  # noqa: F401
     CD_LEAD, CONTAINERS, DURATION, HEAD_SKIP, LAUNCHERS, LOADS_FOLDER, MYCELIUM_SEES, PATHLIKE, PLUGIN_ROOT_VAR, RUNNERS,
-    SCRIPT_EXT, SHELL_C, SHELLS, VALUE_FLAGS, WRAPPER_FLAGS, WRAPPER_OPERANDS, WRAPPER_OPTIONS, WRAPPERS,
-    UnknownFolder, Word, ansi_literal, cd_target, command_words, gated_rel, is_assignment, is_separator, move_folder,
-    operand_exists, paths_in_text, physical_join, reads_code, repo_relative, scoped_segments, segments,
-    shell_payload, split_option, substitutions, tokenize, wrapper_text)
+    SBATCH_FLAGS, SCRIPT_EXT, SHELL_C, SHELLS, VALUE_FLAGS, WRAPPER_FLAGS, WRAPPER_OPERANDS, WRAPPER_OPTIONS, WRAPPER_PAIRS,
+    WRAPPERS,
+    UnknownFolder, Word, ansi_literal, bundled_option, cd_target, command_words, fed_segments, gated_rel, is_assignment,
+    is_separator, move_folder, operand_exists, option_width, paths_in_text, physical_join, reads_code, repo_relative,
+    sbatch_script_named, scoped_segments, script_chdir, segments, shell_payload, split_option, substitutions, tokenize,
+    wrapper_text)
 from plantable import (  # noqa: F401
     MAX_SCRIPT_PINS, SOURCE_CITATION, TABLE_ROW, TABLE_RULE, covered_scripts, names_command, path_in_plan,
     plan_grants, plan_paths, plan_paths_in, plan_rows, plan_table, table_cells)
@@ -444,8 +446,16 @@ def _classify(tokens, root, cwd, config, info=None):
         if wrapper_text(tokens, i) is not None:  # `su USER -c CMD`, `flock LOCK -c CMD`: CMD is shell text
             return explore, "recurse", [wrapper_text(tokens, i)], cwd
         flag, inline = split_option(tokens[i], WRAPPER_OPTIONS.get(wrapper, ((), ()))[0])
+        letters = ""
+        if not flag:  # `sudo -nu bob CMD`: flags bundled in front of an option with a value
+            letters, flag, inline = bundled_option(tokens[i], wrapper)
+        if wrapper in ("mpirun", "mpiexec") and tokens[i] == ":":  # MPMD: `mpirun -n 4 : -n 2 CMD`
+            previous, unknown, i = "", False, i + 1
+            continue
         if flag:  # a known option of the wrapper: its value is not the command
-            step = 1 if inline is not None else 2
+            step = option_width(wrapper, flag, inline)
+            if wrapper == "sudo" and letters and set(letters) & set("si"):
+                shell_mode = True  # `sudo -iu bob CMD`: CMD is shell text
             value = inline if inline is not None else (tokens[i + 1] if i + 1 < len(tokens) else None)
             if wrapper == "taskset" and flag in ("-c", "--cpu-list"):
                 lead = 0  # `taskset -c LIST CMD`: the list was the option's value, no mask comes before CMD
@@ -626,7 +636,7 @@ def _classify(tokens, root, cwd, config, info=None):
                        lambda m: cwd if "PWD" in m.group(0) else os.path.expanduser("~"), head)
         rel = script_rel(value, True)
         if rel is None and re.search(r"[$`]", value):
-            after = re.sub(r"^(?:\$\{?\w+\}?|`[^`]*`|\$\([^)]*\))", "", value).lstrip("/")
+            after = re.sub(r"^(?:\$\{[^}]*\}|\$\w+|`[^`]*`|\$\([^)]*\))", "", value).lstrip("/")
             if after != value and gated_rel(root, root, after, config):
                 rel = repo_relative(root, cwd, value) or value
         return explore, (head if rel else None), ([rel] if rel else []), cwd
@@ -664,6 +674,15 @@ def job_cwd(tokens, cwd):
     return move_folder(cwd, folders[-1]) if folders else cwd
 
 
+def stdin_cwd(reader, text, cwd):
+    """The folder code on stdin runs in: a shell's is the current one; an sbatch job script's is its `-D` or
+    `--chdir` option, else its own `#SBATCH -D` line."""
+    if os.path.basename(reader[0]) != "sbatch":
+        return cwd
+    folder = job_cwd(reader, cwd)
+    return folder if folder != cwd or not script_chdir(text) else move_folder(cwd, script_chdir(text))
+
+
 def program_tokens(tokens, root, cwd, config):
     """The segment from its program on, wrappers and assignments skipped (`nohup bash`, `env X=1 sbatch`)."""
     info = {}
@@ -676,6 +695,7 @@ def analyse_command(command, root, cwd, config):
     bodies = []
     parts = list(scoped_segments(command, bodies))
     virtual_cwd, stack, dirs = cwd, [], []  # stack: folders saved on `(`; dirs: folders saved on `pushd`
+    feeds = {}  # segment index -> the texts piped into it
     for index, (tokens, opened, closed, own, before) in enumerate(parts):
         for _ in range(closed):
             virtual_cwd = stack.pop() if stack else virtual_cwd
@@ -698,16 +718,19 @@ def analyse_command(command, root, cwd, config):
             virtual_cwd = dirs.pop() if dirs else move_folder(virtual_cwd, "$OLDPWD")
             continue
         # code that arrives on stdin: a heredoc or a pipe into a shell or a runner reading `-`
-        # the next segment reads this one's output only when a pipe joins them (`echo cmd | bash`, not `cat f; bash x`)
-        following = parts[index + 1][0] if index + 1 < len(parts) and parts[index + 1][4] in ("|", "|&") else None
+        # a later segment reads this one's output only when a pipe joins them (`echo cmd | bash`, not `cat f; bash x`);
+        # a subshell or group after the pipe reads it too (`echo cmd | (cd D; bash)`)
         program = program_tokens(tokens, root, virtual_cwd, config)  # `nohup bash <<EOF`, `sudo -u me bash`
-        code = list(own) if reads_code(program, virtual_cwd) else []
+        code = [(text, program) for text in own] if reads_code(program, virtual_cwd) else []
         if reads_code(program, virtual_cwd):  # `bash <<< "cmd"`: the here-string is the shell's stdin
-            code += [tokens[k + 1] for k, t in enumerate(tokens[:-1]) if t == "<<<"]
-        if following is not None and reads_code(program_tokens(following, root, virtual_cwd, config), virtual_cwd):
-            code += [" ".join(tokens[1:])] + own
-        for text in code:
-            for result in analyse_command(text, root, virtual_cwd, config):
+            code += [(tokens[k + 1], program) for k, t in enumerate(tokens[:-1]) if t == "<<<"]
+        for text in feeds.get(index, []):  # `echo cmd | (cd D; bash)`: the piped text is read in D
+            if reads_code(program, virtual_cwd):
+                code.append((text, program))
+        for k in fed_segments(parts, index):
+            feeds.setdefault(k, []).extend([" ".join(tokens[1:])] + list(own))
+        for text, reader in code:
+            for result in analyse_command(text, root, stdin_cwd(reader, text, virtual_cwd), config):
                 yield result
         explore, label, paths, run_cwd = classify(tokens, root, virtual_cwd, config)
         if label is None and before in ("|", "|&"):
@@ -762,7 +785,12 @@ def option_cwd(tokens, cwd):
     if not flags:  # `grep -C3`, `tar -C`: only env and make move the folder here
         return cwd
     args = tokens[1:]
-    for folder in flag_values(args, flags) + [t[2:] for t in args if t.startswith("-C") and len(t) > 2]:
+    folders = flag_values(args, flags) + [t[2:] for t in args if t.startswith("-C") and len(t) > 2]
+    for j, token in enumerate(args):  # `sudo -nD DIR CMD`: the option ends a bundle of flags
+        _, flag, inline = bundled_option(token, head)
+        if flag in flags and (inline or j + 1 < len(args)):
+            folders.append(inline or args[j + 1])
+    for folder in folders:
         cwd = move_folder(cwd, folder)
     return cwd
 
@@ -781,7 +809,8 @@ def writes_state(command, root, cwd):
     bound = binds_state(all_tokens)
     values = literal_values(all_tokens)
     virtual_cwd, used, written = cwd, 0, {}
-    for tokens in segments(command):
+    parts, feeds = list(scoped_segments(command)), {}  # feeds: segment index -> the texts piped into it
+    for index, (tokens, _, _, _, _) in enumerate(parts):
         heredocs = sum(1 for t in tokens if t in ("<<", "<<-"))
         own, used = bodies[used:used + heredocs], used + heredocs
         for j, token in enumerate(tokens[:-1]):
@@ -791,8 +820,9 @@ def writes_state(command, root, cwd):
         plain = command_words(tokens)  # `then cd DIR`, `time cd DIR` move like `cd DIR`
         # `echo $(rm FILE)`, `cd "$(rm FILE)"` and an unquoted heredoc's `$(...)` run their commands
         for word in list(tokens) + [b for b in own if isinstance(b, Word)]:
-            if any(writes_state(inner, root, virtual_cwd) for inner in getattr(word, "subs", ())):
-                return True
+            for inner in getattr(word, "subs", ()):  # a loop, not `any(...)`: one stack frame less per nesting level
+                if writes_state(inner, root, virtual_cwd):
+                    return True
         if plain[0] in ("cd", "pushd"):
             virtual_cwd = cd_target(virtual_cwd, plain)
             continue
@@ -819,6 +849,13 @@ def writes_state(command, root, cwd):
                     return True
             return False
 
+        at = state_head(tokens)[0]
+        if at < len(tokens) and os.path.basename(tokens[at]) in SHELLS | {"sbatch"}:  # `echo 'rm F' | bash`
+            for text in feeds.get(index, []):
+                if writes_state(text, root, stdin_cwd(tokens[at:], text, virtual_cwd)):
+                    return True
+        for k in fed_segments(parts, index):
+            feeds.setdefault(k, []).append(" ".join(tokens[1:]))
         saved, virtual_cwd = virtual_cwd, option_cwd(plain, virtual_cwd)  # `inside` reads virtual_cwd
         if segment_writes(tokens, own, command, inside, root, virtual_cwd, ancestor):
             return True
@@ -961,13 +998,13 @@ def git_wipes_state(args, ancestor):
     return not pathspecs or any(ancestor(t) for t in pathspecs)
 
 
-def segment_writes(tokens, bodies, command, inside, root, cwd, ancestor=lambda token: False):
-    for j, token in enumerate(tokens[:-1]):
-        if (token.startswith(">") or token == "&>") and inside(tokens[j + 1]):  # >, >>, >|, >&, &>, 1>&2
-            return True
-    i, previous, wrapper, lead = 0, "", None, 0
+def state_head(tokens):
+    """(index of the program in `tokens`, whether it is shell text, the shell text of its wrappers): wrappers,
+    their options and values are skipped (`sudo -nu me rm F`, `su -c CMD`, `sudo -s CMD`, `mpirun --mca a b CMD`)."""
+    i, previous, wrapper, lead, shell_mode, texts = 0, "", None, 0, False, []
     while i < len(tokens) and (tokens[i] in WRAPPERS - {"xargs", "parallel"} or tokens[i] in HEAD_SKIP
                                or is_assignment(tokens[i]) or tokens[i].startswith("-")
+                               or wrapper in ("mpirun", "mpiexec") and tokens[i] == ":"
                                or previous in VALUE_FLAGS and previous not in WRAPPER_FLAGS.get(wrapper, ())
                                or re.match(r"^\d+[smhd]?$", tokens[i])
                                or lead and not tokens[i].startswith("-")):  # xargs/parallel: targets come on stdin, read below
@@ -976,16 +1013,33 @@ def segment_writes(tokens, bodies, command, inside, root, cwd, ancestor=lambda t
             lead -= 1  # `flock LOCK CMD`: the operand is not the command
         elif tokens[i] in WRAPPERS:
             wrapper, lead = tokens[i], WRAPPER_OPERANDS.get(tokens[i], 0)
-            if wrapper_text(tokens, i) is not None and writes_state(wrapper_text(tokens, i), root, cwd):
-                return True  # `su -c CMD`, `flock LOCK -c CMD`: CMD is shell text
+            if wrapper_text(tokens, i) is not None:
+                texts.append(wrapper_text(tokens, i))  # `su -c CMD`, `flock LOCK -c CMD`: CMD is shell text
         flag, inline = split_option(tokens[i], WRAPPER_OPTIONS.get(wrapper, ((), ()))[0])
+        letters = ""
+        if not flag:  # `sudo -nu me CMD`: flags bundled in front of an option with a value
+            letters, flag, inline = bundled_option(tokens[i], wrapper)
+        if wrapper == "sudo" and (tokens[i] in ("-s", "--shell", "-i", "--login") or letters and set(letters) & set("si")):
+            shell_mode = True
         if flag and inline is None:  # `sudo -u USER CMD`: the option's value is not the command
-            step = 2
+            step = option_width(wrapper, flag, inline)
             lead = 0 if wrapper == "taskset" and flag in ("-c", "--cpu-list") else lead
         previous = tokens[min(i + step, len(tokens)) - 1]  # the last word taken
         i += step
+    return i, shell_mode, texts
+
+
+def segment_writes(tokens, bodies, command, inside, root, cwd, ancestor=lambda token: False):
+    for j, token in enumerate(tokens[:-1]):
+        if (token.startswith(">") or token == "&>") and inside(tokens[j + 1]):  # >, >>, >|, >&, &>, 1>&2
+            return True
+    i, shell_mode, texts = state_head(tokens)
+    if any(writes_state(text, root, cwd) for text in texts):
+        return True
     if i >= len(tokens):
         return False
+    if shell_mode:  # `sudo -s 'rm F'`, `sudo -i rm F`: the rest is shell text
+        return writes_state(" ".join(tokens[i:]), root, cwd)
     head, args = os.path.basename(tokens[i]), tokens[i + 1:]
     code = [args[j + 1] for j, t in enumerate(args[:-1]) if t in ("-c", "-e", "--eval", "<<<")]
     if head in SHELLS and any(SHELL_C.match(t) for t in args):
@@ -1009,7 +1063,8 @@ def segment_writes(tokens, bodies, command, inside, root, cwd, ancestor=lambda t
             return True
         if code:
             return False
-    if head == "sbatch" and any(writes_state(payload, root, cwd) for payload in code + bodies):
+    if head == "sbatch" and any(writes_state(payload, root, stdin_cwd(tokens[i:], payload, cwd))
+                                for payload in code + bodies):
         return True  # the job script on stdin
     if head == "eval":
         return writes_state(" ".join(args), root, cwd)
