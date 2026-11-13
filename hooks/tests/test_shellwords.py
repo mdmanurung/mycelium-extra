@@ -104,6 +104,186 @@ class Tables(unittest.TestCase):
         self.assertTrue(sw.DURATION.match("1.5s"))
 
 
+class TokenizerStress(unittest.TestCase):
+    """Stress findings 1, 2, 10, 30 and 34: quoting inside substitutions, heredoc delimiters, literal text,
+    nested parentheses and comments."""
+
+    def test_a_quote_inside_a_substitution_does_not_end_the_double_quoted_string(self):
+        for command in ["""V="$(tr -d '"' < f)" && python analysis/x.py""",
+                        """echo "$(echo 'a"b')"; python analysis/x.py""",
+                        """echo "`echo 'a"b'`"; python analysis/x.py""",
+                        """echo "$(echo \\"a)\\")"; python analysis/x.py""",
+                        """echo "a $(echo "b $(echo 'c"d')")"; python analysis/x.py""",
+                        """git commit -m "$(cat <<'EOF'\nsay "hi\nEOF\n)"; python analysis/x.py"""]:
+            with self.subTest(command=command):
+                self.assertIn(["python", "analysis/x.py"], list(sw.segments(command)))
+
+    def test_a_substitution_in_double_quotes_is_live_and_one_word(self):
+        tokens = sw.tokenize("""echo "a $(echo 'b"c') d" e""")
+        self.assertEqual(tokens, ["echo", """a $(echo 'b"c') d""", "e"])
+        self.assertEqual(tokens[1].subs, ["""echo 'b"c'"""])
+
+    def test_a_heredoc_delimiter_is_the_whole_word(self):
+        for delimiter in ["END-OF-FILE", "EOF.txt", "EOF-", "'END-1'", '"END.1"', "\\EOF-1", "E\"O\"F-1"]:
+            with self.subTest(delimiter=delimiter):
+                bodies = []
+                command = "cat <<%s\ntext\n%s\npython analysis/x.py" % (delimiter, delimiter.replace("'", "").replace(
+                    '"', "").replace("\\", ""))
+                tokens = sw.tokenize(command, bodies)
+                self.assertEqual(tokens[-2:], ["python", "analysis/x.py"], tokens)
+                self.assertEqual(bodies, ["text"])
+
+    def test_a_dash_heredoc_ends_at_an_indented_delimiter(self):
+        bodies = []
+        tokens = sw.tokenize("cat <<-END-1\n\ttext\n\tEND-1\npython analysis/x.py", bodies)
+        self.assertEqual(tokens[-2:], ["python", "analysis/x.py"])
+        self.assertEqual(bodies, ["\ttext"])
+
+    def test_a_shift_is_not_a_heredoc(self):
+        for command in ["(( x = 1 << 2 ))\npython analysis/x.py", "(( x = 1 << N ))\npython analysis/x.py",
+                        "echo $((1 << N))\npython analysis/x.py"]:
+            with self.subTest(command=command):
+                self.assertIn(["python", "analysis/x.py"], list(sw.segments(command)))
+
+    def test_only_an_unquoted_heredoc_body_expands_substitutions(self):
+        bodies = []
+        sw.tokenize("cat <<EOF\n$(echo a)\nEOF\ncat <<'EOF'\n$(echo b)\nEOF", bodies)
+        self.assertEqual([getattr(body, "subs", None) for body in bodies], [["echo a"], None])
+
+    def test_text_in_single_quotes_or_after_a_backslash_is_not_a_substitution(self):
+        for command in ["echo 'use $(python analysis/x.py)'", "echo 'run `python analysis/x.py`'",
+                        'echo "run \\`python analysis/x.py\\` first"', 'echo "\\$(python analysis/x.py)"',
+                        "grep -rn '$(python' analysis", "echo $'$(python analysis/x.py)'"]:
+            with self.subTest(command=command):
+                self.assertEqual([t.subs for t in sw.tokenize(command) if isinstance(t, sw.Word)],
+                                 [[]] * len(sw.tokenize(command)))
+        self.assertEqual(sw.substitutions("echo 'a $(b)' \"$(c)\" `d` \\$(e)"), ["c", "d"])
+
+    def test_backticks_stay_in_one_word(self):
+        tokens = sw.tokenize("x=`ls analysis | head -1` python y.py")
+        self.assertEqual(tokens, ["x=`ls analysis | head -1`", "python", "y.py"])
+        self.assertEqual(tokens[0].subs, ["ls analysis | head -1"])
+        self.assertEqual(sw.tokenize("echo a ` b"), ["echo", "a", "`", "b"])  # an unclosed backtick is a plain word
+
+    def test_double_quote_escapes_drop_the_backslash_for_the_inner_shell(self):
+        # `bash -c "echo \$(cmd)"` hands `echo $(cmd)` to the inner shell, where it is live
+        self.assertEqual(sw.tokenize('bash -c "echo \\$(cmd) \\"q\\" \\\\"'), ["bash", "-c", 'echo $(cmd) "q" \\'])
+
+    def test_nested_parentheses_open_two_subshells(self):
+        for command in ["((python analysis/x.py); echo done)", "(( python analysis/x.py ) )",
+                        "( (python analysis/x.py) )", "(((python analysis/x.py); echo a); echo b)"]:
+            with self.subTest(command=command):
+                self.assertIn(["python", "analysis/x.py"], list(sw.segments(command)))
+        found = [(t, o, c) for t, o, c, _, _ in sw.scoped_segments("((cd D); cmd)")]
+        self.assertEqual(found, [(["cd", "D"], 2, 0), (["cmd"], 0, 1)])
+
+    def test_an_arithmetic_command_is_one_word(self):
+        self.assertEqual(sw.tokenize("(( x = 1 << 2 )); echo a"), ["(( x = 1 << 2 ))", ";", "echo", "a"])
+        self.assertEqual(sw.tokenize("for ((i=0;i<2;i++)); do echo; done")[:2], ["for", "((i=0;i<2;i++))"])
+        self.assertEqual(sw.tokenize("((x=$(cmd)))")[0].subs, ["cmd"])
+
+    def test_a_comment_is_not_code(self):
+        self.assertEqual(sw.tokenize("ls # a; python analysis/x.py"), ["ls"])
+        self.assertEqual(sw.tokenize("ls # a && python analysis/x.py"), ["ls"])
+        self.assertEqual(sw.tokenize("# first; python analysis/x.py\nls"), [";", "ls"])
+        self.assertEqual(sw.tokenize("ls # it's\npython analysis/x.py"), ["ls", ";", "python", "analysis/x.py"])
+        self.assertEqual(sw.tokenize("echo a#b $# ${#x} 'a #b' \"#c\" \\#d"), ["echo", "a#b", "$#", "${#x}", "a #b", "#c", "#d"])
+        self.assertEqual(sw.tokenize("echo a;# c\necho b"), ["echo", "a", ";", ";", "echo", "b"])
+
+
+class ProgramWords(unittest.TestCase):
+    """Stress findings 3, 5, 6, 8, 32 and 33."""
+
+    def test_command_words_skips_the_words_that_lead_into_a_command(self):
+        for tokens in (["then", "cd", "D"], ["do", "cd", "D"], ["{", "cd", "D"], ["!", "cd", "D"], ["time", "cd", "D"],
+                       ["else", "cd", "D"], ["if", "!", "cd", "D"], ["X=1", "cd", "D"], ["time", "-p", "cd", "D"],
+                       ["builtin", "cd", "D"], ["command", "cd", "D"], ["while", "cd", "D"]):
+            with self.subTest(tokens=tokens):
+                self.assertEqual(sw.command_words(tokens), ["cd", "D"])
+        self.assertEqual(sw.command_words(["X=1"]), ["X=1"])
+        self.assertEqual(sw.command_words(["sudo", "cd", "D"]), ["sudo", "cd", "D"])
+
+    def test_runners_come_from_the_shells(self):
+        for shell in sw.SHELLS:
+            self.assertTrue(sw.RUNNERS.match(shell), shell)
+        for name in ("dash", "ksh", "fish", "csh", "ash", "python3.12t", "python3.13t", "python3.12"):
+            self.assertTrue(sw.RUNNERS.match(name), name)
+        self.assertFalse(sw.RUNNERS.match("python3.12x"))
+
+    def test_shell_payload_is_the_first_word_that_is_not_an_option(self):
+        self.assertEqual(sw.shell_payload(["-c", "-l", "CODE"], 0), "CODE")
+        self.assertEqual(sw.shell_payload(["-c", "-x", "CODE"], 0), "CODE")
+        self.assertEqual(sw.shell_payload(["-c", "-o", "pipefail", "CODE", "arg"], 0), "CODE")
+        self.assertEqual(sw.shell_payload(["-lc", "CODE"], 0), "CODE")
+        self.assertEqual(sw.shell_payload(["-c", "--", "CODE"], 0), "CODE")
+        self.assertIsNone(sw.shell_payload(["-c", "-l"], 0))
+
+    def test_wrapper_text_reads_the_command_a_wrapper_takes_with_c(self):
+        self.assertEqual(sw.wrapper_text(["su", "-c", "CODE"], 0), "CODE")
+        self.assertEqual(sw.wrapper_text(["su", "bob", "-c", "CODE"], 0), "CODE")
+        self.assertEqual(sw.wrapper_text(["su", "-lc", "CODE", "bob"], 0), "CODE")
+        self.assertEqual(sw.wrapper_text(["su", "--command=CODE", "bob"], 0), "CODE")
+        self.assertEqual(sw.wrapper_text(["runuser", "-l", "bob", "-c", "CODE"], 0), "CODE")
+        self.assertEqual(sw.wrapper_text(["flock", "/tmp/l", "-c", "CODE"], 0), "CODE")
+        self.assertEqual(sw.wrapper_text(["flock", "-w", "5", "/tmp/l", "--command=CODE"], 0), "CODE")
+        self.assertIsNone(sw.wrapper_text(["runuser", "-u", "bob", "--", "python", "-c", "x"], 0))
+        self.assertIsNone(sw.wrapper_text(["flock", "/tmp/l", "python", "-c", "x"], 0))
+        self.assertIsNone(sw.wrapper_text(["su", "-", "bob"], 0))
+        self.assertIsNone(sw.wrapper_text(["python", "-c", "x"], 0))
+
+    def test_new_wrappers_have_option_tables(self):
+        for name in ("sudo", "doas", "su", "runuser", "flock", "taskset", "numactl", "chrt", "mpirun", "mpiexec",
+                     "unshare", "chroot", "builtin"):
+            self.assertIn(name, sw.WRAPPERS)
+        self.assertNotIn("sudo", sw.HEAD_SKIP)
+        self.assertEqual(sw.split_option("-u", sw.WRAPPER_OPTIONS["sudo"][0]), ("-u", None))
+        self.assertEqual(sw.split_option("-D", sw.WRAPPER_OPTIONS["sudo"][1]), ("-D", None))
+
+    def test_reads_code_takes_the_program_and_sbatch_stdin(self):
+        self.assertTrue(sw.reads_code(["dash"]))
+        self.assertTrue(sw.reads_code(["sbatch", "-p", "gpu"]))
+        self.assertTrue(sw.reads_code(["sbatch", "-o", __file__]))  # an option's value is not a job script
+        self.assertFalse(sw.reads_code(["sbatch", __file__]))  # a named script file wins over stdin
+        self.assertFalse(sw.reads_code(["snakemake"]))
+
+    def test_plugin_root_variables_exclude_names_that_point_at_the_project(self):
+        for value in ("$CLAUDE_PLUGIN_ROOT/x.py", "${MYC}/x.py", "$MYCELIUM_HOME/x", "$SOME_PLUGIN_ROOT/x.py"):
+            self.assertTrue(sw.PLUGIN_ROOT_VAR.match(value), value)
+        for value in ("$CLAUDE_PROJECT_DIR/analysis/x.py", "${CLAUDE_PROJECT_DIR}/x.py", "$MYCELIUM_PROJECT_ROOT/x",
+                      "$REPO_ROOT/x.py", "$ROOT/x.py"):
+            self.assertFalse(sw.PLUGIN_ROOT_VAR.match(value), value)
+
+
+class SymlinkDotDot(unittest.TestCase):
+    """Stress finding 31: `..` after a symlinked folder leaves the link target, not the folder holding the link."""
+
+    def setUp(self):
+        import tempfile
+        self.root = os.path.realpath(tempfile.mkdtemp())
+        self.addCleanup(__import__("shutil").rmtree, self.root)
+        os.makedirs(os.path.join(self.root, "analysis", "x"))
+        os.makedirs(os.path.join(self.root, "real", "sub"))
+        for rel in ("x.py", "analysis/x.py"):
+            with open(os.path.join(self.root, rel), "w") as handle:
+                handle.write("1\n")
+        os.symlink("analysis/x", os.path.join(self.root, "deep"))
+        os.symlink("analysis", os.path.join(self.root, "lnk"))
+
+    def test_dot_dot_after_a_symlink_goes_to_the_target_parent(self):
+        self.assertEqual(sw.repo_relative(self.root, self.root, "deep/../x.py"), "analysis/x.py")
+        self.assertEqual(sw.repo_relative(self.root, os.path.join(self.root, "deep"), "../x.py"), "analysis/x.py")
+        self.assertEqual(sw.gated_rel(self.root, self.root, "deep/../x.py", CONFIG), "analysis/x.py")
+        self.assertTrue(sw.operand_exists(self.root, "deep/../x.py"))
+
+    def test_dot_dot_after_a_plain_folder_or_a_link_to_the_root_is_unchanged(self):
+        self.assertEqual(sw.repo_relative(self.root, self.root, "real/sub/../../x.py"), "x.py")
+        self.assertEqual(sw.repo_relative(self.root, self.root, "lnk/../x.py"), "x.py")  # analysis/.. is the root
+        self.assertEqual(sw.repo_relative(self.root, self.root, "./analysis/../x.py"), "x.py")
+
+    def test_cd_still_collapses_by_name_like_the_shell(self):
+        self.assertEqual(sw.cd_target(self.root, ["cd", "deep/.."]), self.root)
+
+
 class GateReExports(unittest.TestCase):
     def test_every_public_name_is_the_same_object(self):
         names = [n for n in dir(sw) if not n.startswith("_") and n not in ("fnmatch", "os", "re")]

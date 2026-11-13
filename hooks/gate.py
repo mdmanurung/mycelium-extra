@@ -40,10 +40,11 @@ if _HERE not in sys.path:
 # The shell tokenizer and the plan-table reader live in their own modules; every public name is re-exported
 # here, so `gate.tokenize`, `gate.plan_table` and the rest keep working for tests and other modules.
 from shellwords import (  # noqa: F401
-    CONTAINERS, DURATION, HEAD_SKIP, LAUNCHERS, LOADS_FOLDER, MYCELIUM_SEES, PATHLIKE, PLUGIN_ROOT_VAR, RUNNERS,
-    SCRIPT_EXT, SHELL_C, SHELLS, VALUE_FLAGS, WRAPPER_FLAGS, WRAPPER_OPTIONS, WRAPPERS, UnknownFolder,
-    ansi_literal, cd_target, gated_rel, is_assignment, is_separator, move_folder, operand_exists, paths_in_text,
-    reads_code, repo_relative, scoped_segments, segments, split_option, substitutions, tokenize)
+    CD_LEAD, CONTAINERS, DURATION, HEAD_SKIP, LAUNCHERS, LOADS_FOLDER, MYCELIUM_SEES, PATHLIKE, PLUGIN_ROOT_VAR, RUNNERS,
+    SCRIPT_EXT, SHELL_C, SHELLS, VALUE_FLAGS, WRAPPER_FLAGS, WRAPPER_OPERANDS, WRAPPER_OPTIONS, WRAPPERS,
+    UnknownFolder, Word, ansi_literal, cd_target, command_words, gated_rel, is_assignment, is_separator, move_folder,
+    operand_exists, paths_in_text, physical_join, reads_code, repo_relative, scoped_segments, segments,
+    shell_payload, split_option, substitutions, tokenize, wrapper_text)
 from plantable import (  # noqa: F401
     MAX_SCRIPT_PINS, SOURCE_CITATION, TABLE_ROW, TABLE_RULE, covered_scripts, names_command, path_in_plan,
     plan_grants, plan_paths, plan_paths_in, plan_rows, plan_table, table_cells)
@@ -435,19 +436,30 @@ def _classify(tokens, root, cwd, config, info=None):
             explore = True
         i += 2 if tokens[i] == "function" else 1  # `function NAME { ...`: the name is not the command
     previous, wrapper, unknown = "", None, False
+    lead, shell_mode = 0, False  # operands still to skip before the command; `sudo -s CMD`: CMD is shell text
     while i < len(tokens):
         word = os.path.basename(tokens[i])
         if word == "command" and tokens[i + 1:i + 2] in (["-v"], ["-V"]):
             return explore, None, [], cwd  # looks the name up, runs nothing
+        if wrapper_text(tokens, i) is not None:  # `su USER -c CMD`, `flock LOCK -c CMD`: CMD is shell text
+            return explore, "recurse", [wrapper_text(tokens, i)], cwd
         flag, inline = split_option(tokens[i], WRAPPER_OPTIONS.get(wrapper, ((), ()))[0])
         if flag:  # a known option of the wrapper: its value is not the command
             step = 1 if inline is not None else 2
             value = inline if inline is not None else (tokens[i + 1] if i + 1 < len(tokens) else None)
+            if wrapper == "taskset" and flag in ("-c", "--cpu-list"):
+                lead = 0  # `taskset -c LIST CMD`: the list was the option's value, no mask comes before CMD
             if wrapper == "env" and flag in ("-S", "--split-string") and value:
                 return explore, "recurse", [" ".join([value] + tokens[i + step:])], cwd
             if value and flag in WRAPPER_OPTIONS[wrapper][1]:
                 cwd = move_folder(cwd, value)
             previous, unknown, i = "", False, i + step
+            continue
+        if shell_mode and not tokens[i].startswith("-") and not is_assignment(tokens[i]):
+            return explore, "recurse", [" ".join(tokens[i:])], cwd
+        if (lead and not tokens[i].startswith("-") and not is_assignment(tokens[i]) and word not in WRAPPERS
+                and not RUNNERS.match(word) and word not in config["gated_commands"]):
+            lead, i = lead - 1, i + 1  # `flock LOCK CMD`, `chroot ROOT CMD`: the operand is not the command
             continue
         if word in CONTAINERS:  # `singularity exec --bind a:b IMG python3 x.py`: read the command after the image
             for j in range(i + 1, len(tokens)):
@@ -468,7 +480,9 @@ def _classify(tokens, root, cwd, config, info=None):
             if tokens[i] == EXPLORE_VAR + "=1":
                 explore = True
             if word in WRAPPERS and word != "run":
-                wrapper = word
+                wrapper, lead = word, WRAPPER_OPERANDS.get(word, 0)
+            if wrapper == "sudo" and tokens[i] in ("-s", "--shell", "-i", "--login"):
+                shell_mode = True
             # an option may take the next word as its value; `-oL` carries its own, and `--x=v` too
             unknown = (wrapper is not None and tokens[i].startswith("-") and "=" not in tokens[i]
                        and tokens[i] not in WRAPPER_FLAGS.get(wrapper, ())
@@ -567,8 +581,8 @@ def _classify(tokens, root, cwd, config, info=None):
             if token in ("<", ">", ">>", "<<", "<<-") or re.match(r"^\d?>&?\d*$", token):
                 skip = token in ("<", ">", ">>", "<<", "<<-") or token.endswith(">")
                 continue
-            if word in SHELLS and re.match(r"^-[A-Za-z]*c[A-Za-z]*$", token) and j + 1 < len(rest):
-                return explore, "recurse", [rest[j + 1]], cwd
+            if word in SHELLS and re.match(r"^-[A-Za-z]*c[A-Za-z]*$", token) and shell_payload(rest, j) is not None:
+                return explore, "recurse", [shell_payload(rest, j)], cwd
             if (token in ("-c", "-e", "--eval") or token == "<<<" and word not in SHELLS) and j + 1 < len(rest):
                 paths += paths_in_text(root, cwd, rest[j + 1], config)
                 skip = True
@@ -605,6 +619,17 @@ def _classify(tokens, root, cwd, config, info=None):
                 static_quarto(root, r) if r.endswith(".qmd") else not SCRIPT_EXT.search(r) for r in paths):
             paths = []  # every document is markdown-engine (static_quarto) and nothing else is a script: nothing executes
         return explore, (word if paths else None), paths, cwd
+    if "/" in head and re.search(r"[$`]", head) and not PLUGIN_ROOT_VAR.match(head):
+        # a script run through a variable (`"$PWD/analysis/x/run.sh"`, `$ROOT/analysis/x/run.sh`): `$PWD` and `$HOME`
+        # resolve; any other variable is unresolved and is read as written when a gated path follows it
+        value = re.sub(r"\$(?:\{(PWD|HOME)\}|(PWD|HOME)(?![A-Za-z0-9_]))",
+                       lambda m: cwd if "PWD" in m.group(0) else os.path.expanduser("~"), head)
+        rel = script_rel(value, True)
+        if rel is None and re.search(r"[$`]", value):
+            after = re.sub(r"^(?:\$\{?\w+\}?|`[^`]*`|\$\([^)]*\))", "", value).lstrip("/")
+            if after != value and gated_rel(root, root, after, config):
+                rel = repo_relative(root, cwd, value) or value
+        return explore, (head if rel else None), ([rel] if rel else []), cwd
     rel = script_rel(head, "/" in head)
     return explore, (head if rel else None), ([rel] if rel else []), cwd
 
@@ -639,6 +664,13 @@ def job_cwd(tokens, cwd):
     return move_folder(cwd, folders[-1]) if folders else cwd
 
 
+def program_tokens(tokens, root, cwd, config):
+    """The segment from its program on, wrappers and assignments skipped (`nohup bash`, `env X=1 sbatch`)."""
+    info = {}
+    _classify(tokens, root, cwd, config, info)
+    return tokens[info["head"]:] if "head" in info else tokens
+
+
 def analyse_command(command, root, cwd, config):
     """Yield (explore, label, paths, segment, tokens, cwd) for each gated segment."""
     bodies = []
@@ -649,8 +681,13 @@ def analyse_command(command, root, cwd, config):
             virtual_cwd = stack.pop() if stack else virtual_cwd
         for _ in range(opened):
             stack.append(virtual_cwd)
-        plain = tokens[next((k for k, t in enumerate(tokens) if not is_assignment(t)), len(tokens) - 1):]
-        if plain[0] == "cd":  # `CDPATH=. cd DIR` moves like `cd DIR`
+        plain = command_words(tokens)  # `CDPATH=. cd DIR`, `then cd DIR`, `time cd DIR` move like `cd DIR`
+        # `x=$(Rscript analysis/a.R)` runs that script, even in front of a `cd`; so does an unquoted heredoc body's
+        for token in list(tokens) + [b for b in own if isinstance(b, Word)]:
+            for inner in (token.subs if isinstance(token, Word) else substitutions(token)):
+                for result in analyse_command(inner, root, virtual_cwd, config):
+                    yield result
+        if plain[0] == "cd":
             virtual_cwd = cd_target(virtual_cwd, plain)
             continue
         if plain[0] == "pushd":
@@ -660,15 +697,13 @@ def analyse_command(command, root, cwd, config):
         if plain[0] == "popd":
             virtual_cwd = dirs.pop() if dirs else move_folder(virtual_cwd, "$OLDPWD")
             continue
-        for inner in substitutions(" ".join(tokens)):  # `x=$(Rscript analysis/a.R)` runs that script
-            for result in analyse_command(inner, root, virtual_cwd, config):
-                yield result
         # code that arrives on stdin: a heredoc or a pipe into a shell or a runner reading `-`
         following = parts[index + 1][0] if index + 1 < len(parts) else None
-        code = list(own) if reads_code(tokens) else []
-        if reads_code(tokens):  # `bash <<< "cmd"`: the here-string is the shell's stdin
+        program = program_tokens(tokens, root, virtual_cwd, config)  # `nohup bash <<EOF`, `sudo -u me bash`
+        code = list(own) if reads_code(program, virtual_cwd) else []
+        if reads_code(program, virtual_cwd):  # `bash <<< "cmd"`: the here-string is the shell's stdin
             code += [tokens[k + 1] for k, t in enumerate(tokens[:-1]) if t == "<<<"]
-        if following is not None and reads_code(following):
+        if following is not None and reads_code(program_tokens(following, root, virtual_cwd, config), virtual_cwd):
             code += [" ".join(tokens[1:])] + own
         for text in code:
             for result in analyse_command(text, root, virtual_cwd, config):
@@ -714,7 +749,9 @@ def single_shell_command(command, root, cwd, config):
 
 
 INLINE_CODE = {"perl", "node", "nodejs", "ruby", "awk", "gawk", "mawk"}  # a program naming the folder is denied
-CHDIR_FLAGS = {"env": ("-C", "--chdir"), "make": ("-C", "--directory"), "gmake": ("-C", "--directory")}
+CHDIR_FLAGS = {"env": ("-C", "--chdir"), "make": ("-C", "--directory"), "gmake": ("-C", "--directory"),
+               "sudo": ("-D", "--chdir"), "srun": ("-D", "--chdir"), "unshare": ("-w", "--wd"),
+               "mpirun": ("-wdir", "--wdir", "-wd"), "mpiexec": ("-wdir", "--wdir", "-wd")}
 
 
 def option_cwd(tokens, cwd):
@@ -750,7 +787,11 @@ def writes_state(command, root, cwd):
             if own and token in (">", ">>"):  # cat > run.py <<EOF: run.py's code is that heredoc
                 written[tokens[j + 1]] = "\n".join(own)
         own += [written[t] for t in tokens if t in written]
-        plain = tokens[next((k for k, t in enumerate(tokens) if not is_assignment(t)), len(tokens) - 1):]
+        plain = command_words(tokens)  # `then cd DIR`, `time cd DIR` move like `cd DIR`
+        # `echo $(rm FILE)`, `cd "$(rm FILE)"` and an unquoted heredoc's `$(...)` run their commands
+        for word in list(tokens) + [b for b in own if isinstance(b, Word)]:
+            if any(writes_state(inner, root, virtual_cwd) for inner in getattr(word, "subs", ())):
+                return True
         if plain[0] in ("cd", "pushd"):
             virtual_cwd = cd_target(virtual_cwd, plain)
             continue
@@ -923,12 +964,25 @@ def segment_writes(tokens, bodies, command, inside, root, cwd, ancestor=lambda t
     for j, token in enumerate(tokens[:-1]):
         if (token.startswith(">") or token == "&>") and inside(tokens[j + 1]):  # >, >>, >|, >&, &>, 1>&2
             return True
-    i, previous = 0, ""
+    i, previous, wrapper, lead = 0, "", None, 0
     while i < len(tokens) and (tokens[i] in WRAPPERS - {"xargs", "parallel"} or tokens[i] in HEAD_SKIP
-                               or is_assignment(tokens[i]) or tokens[i].startswith("-") or previous in VALUE_FLAGS
-                               or re.match(r"^\d+[smhd]?$", tokens[i])):  # xargs/parallel: targets come on stdin, read below
-        previous = tokens[i]
-        i += 2 if tokens[i] == "function" else 1
+                               or is_assignment(tokens[i]) or tokens[i].startswith("-")
+                               or previous in VALUE_FLAGS and previous not in WRAPPER_FLAGS.get(wrapper, ())
+                               or re.match(r"^\d+[smhd]?$", tokens[i])
+                               or lead and not tokens[i].startswith("-")):  # xargs/parallel: targets come on stdin, read below
+        step = 2 if tokens[i] == "function" else 1
+        if lead and tokens[i] not in WRAPPERS and not tokens[i].startswith("-"):
+            lead -= 1  # `flock LOCK CMD`: the operand is not the command
+        elif tokens[i] in WRAPPERS:
+            wrapper, lead = tokens[i], WRAPPER_OPERANDS.get(tokens[i], 0)
+            if wrapper_text(tokens, i) is not None and writes_state(wrapper_text(tokens, i), root, cwd):
+                return True  # `su -c CMD`, `flock LOCK -c CMD`: CMD is shell text
+        flag, inline = split_option(tokens[i], WRAPPER_OPTIONS.get(wrapper, ((), ()))[0])
+        if flag and inline is None:  # `sudo -u USER CMD`: the option's value is not the command
+            step = 2
+            lead = 0 if wrapper == "taskset" and flag in ("-c", "--cpu-list") else lead
+        previous = tokens[min(i + step, len(tokens)) - 1]  # the last word taken
+        i += step
     if i >= len(tokens):
         return False
     head, args = os.path.basename(tokens[i]), tokens[i + 1:]
@@ -954,6 +1008,8 @@ def segment_writes(tokens, bodies, command, inside, root, cwd, ancestor=lambda t
             return True
         if code:
             return False
+    if head == "sbatch" and any(writes_state(payload, root, cwd) for payload in code + bodies):
+        return True  # the job script on stdin
     if head == "eval":
         return writes_state(" ".join(args), root, cwd)
     if head in ("xargs", "parallel"):  # its targets arrive on stdin
@@ -3180,7 +3236,8 @@ def on_tool(event, root, config):
             target = os.path.realpath(os.path.join(event.get("cwd") or root, target.strip()))
             if target == state or target.startswith(state + os.sep):
                 return deny("mycelium-extra: {} is gate state. Only the user's approval "
-                            "and the gate's hooks write there.".format(os.path.relpath(target, root)))
+                            "and the gate's hooks write there.".format(
+                                os.path.relpath(target, os.path.realpath(root))))
         return None
     if tool in ("Write", "Edit", "MultiEdit", "NotebookEdit"):
         target = tool_input.get("file_path") or tool_input.get("notebook_path") or ""
@@ -3188,7 +3245,7 @@ def on_tool(event, root, config):
         if target == state or target.startswith(state + os.sep):
             return deny("mycelium-extra: {} is gate state. Only the user's approval "
                         "(typing `approve`) and the gate's hooks write there.".format(
-                            os.path.relpath(target, root)))
+                            os.path.relpath(target, os.path.realpath(root))))
         return protected_write_notice(root, event, target)
     if tool != "Bash":
         return None

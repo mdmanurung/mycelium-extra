@@ -11,23 +11,29 @@ import os
 import re
 
 
-RUNNERS = re.compile(
-    r"^(python[\d.]*|Rscript|R|bash|sh|zsh|jupyter|papermill|quarto|julia|perl|node|source|\.)$")
+SHELLS = {"bash", "sh", "zsh", "dash", "ksh", "fish", "csh", "tcsh", "ash", "mksh", "rbash", "posh", "yash"}
+RUNNERS = re.compile(  # every shell runs a script, so the shells come from SHELLS; `python3.12t` is free-threaded
+    r"^(python[\d.]*t?|Rscript|R|" + "|".join(sorted(SHELLS)) + r"|jupyter|papermill|quarto|julia|perl|node|source|\.)$")
 LAUNCHERS = ("py.sh", "mxpy")  # the plugin's Python launcher, as hooks/py.sh and as hooks/mxpy
-SHELLS = {"bash", "sh", "zsh", "dash", "ksh", "fish", "csh", "tcsh"}
 CONTAINERS = {"apptainer", "singularity", "docker", "podman"}  # `exec IMAGE CMD`: CMD is read as if run directly
 # ponytail: a plugin or tool root (`$MYC/skills/..`, `$CLAUDE_PLUGIN_ROOT/..`) is never a planned analysis script;
-# any other variable is unresolved. Add a name here if a host's own scripts are denied.
-PLUGIN_ROOT_VAR = re.compile(r"^\$\{?(MYC\w*|MYCELIUM\w*|CLAUDE_\w+|\w*PLUGIN_ROOT|\w*SKILL_DIR)\}?/")
+# any other variable is unresolved. A name that points at the project (`$CLAUDE_PROJECT_DIR`) is not a tool root.
+# Add a name here if a host's own scripts are denied.
+PLUGIN_ROOT_VAR = re.compile(
+    r"^\$\{?(?!\w*(?:PROJECT|REPO|WORKSPACE))(MYC\w*|MYCELIUM\w*|CLAUDE_\w+|\w*PLUGIN_ROOT|\w*SKILL_DIR)\}?/")
 SHELL_C = re.compile(r"^-[A-Za-z]*c[A-Za-z]*$")  # `-c`, `-lc`, `-ec`, `-ce`: the shell runs inline code
 # Mycelium >= 0.8.2 opens its post-action cycle for these runners (tested with the 0.9.x line); `./run.sh` is
 # labelled by its path.
 MYCELIUM_SEES = re.compile(r"^(python[\d.]*|Rscript|R|jupyter|bash|sh|zsh|dash|ksh|snakemake|sbatch|nextflow|.*\.sh)$")
 SCRIPT_EXT = re.compile(r"(\.(py|R|r|sh|ipynb|qmd|Rmd|rmd|jl|smk|pl)$|(^|/)Snakefile$)")
-WRAPPERS = {"env", "time", "nohup", "nice", "ionice", "setsid", "command", "exec", "stdbuf", "timeout", "srun",
-            "conda", "mamba", "micromamba", "pixi", "uv", "uvx", "run", "xvfb-run",
+WRAPPERS = {"env", "time", "nohup", "nice", "ionice", "setsid", "command", "builtin", "exec", "stdbuf", "timeout",
+            "srun", "conda", "mamba", "micromamba", "pixi", "uv", "uvx", "run", "xvfb-run",
             "poetry", "pipx", "rye", "pdm", "hatch", "npx",
-            "xargs", "parallel", "watch", "screen"}  # package-manager and process-launcher runners
+            "xargs", "parallel", "watch", "screen",  # package-manager and process-launcher runners
+            "sudo", "doas", "su", "runuser", "flock", "taskset", "numactl", "chrt", "mpirun", "mpiexec",
+            "unshare", "chroot"}  # privilege, lock, CPU-placement, MPI and namespace launchers
+# Positional words between a wrapper and its command (`flock LOCKFILE CMD`, `chroot NEWROOT CMD`).
+WRAPPER_OPERANDS = {"flock": 1, "taskset": 1, "chroot": 1}
 VALUE_FLAGS = {"-n", "-p", "--name", "--prefix", "-e", "--environment", "--env", "-C", "--chdir",
                "-J", "--job-name", "-t", "--time", "-A", "--account", "--partition"}
 # Value options of the wrappers that precede a command, and the ones that move the command's
@@ -43,6 +49,26 @@ WRAPPER_OPTIONS = {
     "screen": ({"-S", "-dmS", "-t", "-c", "-e", "-h", "-p", "-s", "-T"}, set()),
     "ionice": ({"-c", "--class", "-n", "--classdata", "-p", "--pid", "-P", "--pgid", "-u", "--uid"}, set()),
     "env": ({"-u", "--unset", "-C", "--chdir", "-S", "--split-string"}, {"-C", "--chdir"}),
+    "sudo": ({"-u", "--user", "-g", "--group", "-C", "--close-from", "-h", "--host", "-p", "--prompt", "-r", "--role",
+              "-t", "--type", "-U", "--other-user", "-D", "--chdir", "-R", "--chroot", "-T", "--command-timeout"},
+             {"-D", "--chdir"}),
+    "doas": ({"-u", "-C"}, set()),
+    "su": ({"-g", "--group", "-G", "--supp-group", "-s", "--shell", "-w", "--whitelist-environment", "-c",
+            "--command"}, set()),
+    "runuser": ({"-u", "--user", "-g", "--group", "-G", "--supp-group", "-s", "--shell", "-w",
+                 "--whitelist-environment", "-c", "--command"}, set()),
+    "flock": ({"-w", "--timeout", "-E", "--conflict-exit-code", "-c", "--command"}, set()),
+    "taskset": ({"-c", "--cpu-list"}, set()),
+    "numactl": ({"-N", "--cpunodebind", "-m", "--membind", "-C", "--physcpubind", "-i", "--interleave", "-p",
+                 "--preferred", "--preferred-many", "-w", "--weighted-interleave"}, set()),
+    "chrt": ({"-T", "--sched-runtime", "-P", "--sched-period", "-D", "--sched-deadline"}, set()),
+    "mpirun": ({"-n", "-np", "--np", "-N", "-c", "-H", "--host", "-hostfile", "--hostfile", "-machinefile",
+                "--machinefile", "-x", "-wdir", "--wdir", "-wd", "-map-by", "--map-by", "-bind-to", "--bind-to",
+                "-mca", "--mca", "-ppn", "-genv", "-env", "-f", "-hosts", "-launcher", "--rank-by", "--prefix",
+                "-rf", "--rankfile"}, {"-wdir", "--wdir", "-wd"}),
+    "unshare": ({"-S", "--setuid", "-G", "--setgid", "--propagation", "-R", "--root", "-w", "--wd", "--map-user",
+                 "--map-group", "--monotonic", "--boottime"}, {"-w", "--wd"}),
+    "chroot": ({"--userspec", "--groups"}, set()),
     "srun": (VALUE_FLAGS | {"-D", "--chdir"}, {"-D", "--chdir"}),
     "conda": _CONDA_OPTIONS, "mamba": _CONDA_OPTIONS, "micromamba": _CONDA_OPTIONS, "pixi": _CONDA_OPTIONS,
     "uv": ({"--extra", "--no-extra", "--group", "--no-group", "--only-group", "--env-file", "-w", "--with",
@@ -71,6 +97,23 @@ WRAPPER_FLAGS = {
     "ionice": {"-t", "--ignore", "-h", "--help", "-V", "--version"},
     "setsid": {"-c", "--ctty", "-f", "--fork", "-w", "--wait", "-h", "--help", "-V", "--version"},
     "env": {"-i", "--ignore-environment", "-0", "--null", "-v", "--debug", "-h", "--help"},
+    "sudo": {"-A", "--askpass", "-B", "--bell", "-b", "--background", "-E", "--preserve-env", "-e", "--edit", "-H",
+             "--set-home", "-i", "--login", "-K", "-k", "-l", "--list", "-n", "--non-interactive", "-P",
+             "--preserve-groups", "-S", "--stdin", "-s", "--shell", "-V", "-v", "--validate", "--help"},
+    "doas": {"-L", "-n", "-s"},
+    "su": {"-", "-l", "--login", "-m", "-p", "--preserve-environment", "-P", "--pty", "-f", "--fast", "-h", "--help"},
+    "runuser": {"-l", "--login", "-m", "-p", "--preserve-environment", "-P", "--pty", "-f", "--fast"},
+    "flock": {"-s", "--shared", "-x", "--exclusive", "-u", "--unlock", "-n", "--nonblock", "-o", "--close", "-F",
+              "--no-fork", "-e"},
+    "taskset": {"-a", "--all-tasks", "-p", "--pid"},
+    "numactl": {"-l", "--localalloc", "-s", "--show", "-H", "--hardware", "-t", "--touch", "--dump"},
+    "chrt": {"-b", "--batch", "-d", "--deadline", "-f", "--fifo", "-i", "--idle", "-o", "--other", "-r", "--rr",
+             "-R", "--reset-on-fork", "-a", "--all-tasks", "-v", "--verbose", "-m", "--max", "-p", "--pid"},
+    "mpirun": {"--oversubscribe", "-oversubscribe", "--allow-run-as-root", "--bind-to-core", "-v", "--verbose",
+               "--report-bindings", "-nolocal", "--nolocal", "--tag-output", "--timestamp-output"},
+    "unshare": {"-r", "--map-root-user", "-c", "--map-current-user", "-m", "--mount", "-u", "--uts", "-i", "--ipc",
+                "-n", "--net", "-p", "--pid", "-U", "--user", "-C", "--cgroup", "-T", "--time", "-f", "--fork",
+                "--kill-child", "--mount-proc", "--keep-caps"},
     "srun": {"-v", "-q", "--quiet", "-O", "--overcommit", "-s", "--oversubscribe", "-u", "--unbuffered",
              "-k", "--no-kill", "-l", "--label", "-Q", "--exact", "--exclusive", "--overlap", "--pty",
              "--contiguous", "--help", "--usage", "--verbose"},
@@ -83,7 +126,10 @@ WRAPPER_FLAGS = {
            "--refresh", "--managed-python", "--no-managed-python", "--no-python-downloads", "-q", "--quiet",
            "-v", "--verbose", "--system-certs", "--offline", "--no-progress", "--no-config", "-h", "--help"},
 }
-HEAD_SKIP = {"sudo", "do", "then", "else", "elif", "!", "{", "if", "while", "until", "function", "coproc"}
+WRAPPER_OPTIONS["mpiexec"], WRAPPER_FLAGS["mpiexec"] = WRAPPER_OPTIONS["mpirun"], WRAPPER_FLAGS["mpirun"]
+HEAD_SKIP = {"do", "then", "else", "elif", "!", "{", "if", "while", "until", "function", "coproc"}
+# Words in front of a command that do not change which command it is, so a `cd` behind them still moves.
+CD_LEAD = (HEAD_SKIP - {"function", "coproc"}) | {"time", "builtin", "command"}
 DURATION = re.compile(r"^\d+(?:\.\d+)?[smhd]?$")  # a `timeout` duration: 5, 1.5s, 2m, 1h
 PATHLIKE = re.compile(r"[\w./~-]+")
 LOADS_FOLDER = re.compile(r"\bsys\.path\b|\b(os\.)?chdir\s*\(|\bsetwd\s*\(|\.libPaths\s*\(")
@@ -111,22 +157,199 @@ def ansi_literal(value):
         return "$<unresolved-ansi-c>"
 
 
+class Word(str):
+    """A word `tokenize` built. `subs` holds the commands of its live `$(...)` and backtick substitutions.
+
+    A substitution in single quotes or after a backslash is text, so it is not listed."""
+    subs = ()
+
+    def __new__(cls, text, subs=()):
+        word = str.__new__(cls, text)
+        word.subs = list(subs)
+        return word
+
+
+def _backtick_end(text, i):
+    """Index of the backtick that closes the one at text[i]; -1 if it never closes."""
+    j, n = i + 1, len(text)
+    while j < n:
+        if text[j] == "\\":
+            j += 2
+        elif text[j] == "`":
+            return j
+        else:
+            j += 1
+    return -1
+
+
+def _unescape_backtick(inner):
+    return re.sub(r"\\([`\\$])", r"\1", inner)
+
+
+def _heredoc_delimiter(text, i):
+    """(delimiter or None, end, quoted) for the word after `<<` or `<<-` that starts at text[i]: quotes and
+    backslashes are removed, and an unquoted word runs to a blank or an operator, so `END-OF-FILE` and
+    `EOF.txt` are whole delimiters. A bare word of digits is the shift in `1 << 2`, not a delimiter. A quoted
+    delimiter makes the body plain text; otherwise the body expands `$(...)` and backticks."""
+    n, start = len(text), i
+    while start < n and text[start] in " \t":
+        start += 1
+    j, out = start, []
+    while j < n and text[j] not in " \t\n;&|()<>":
+        c = text[j]
+        if c == "\\" and j + 1 < n:
+            out.append(text[j + 1])
+            j += 2
+        elif c in "'\"":
+            end = text.find(c, j + 1)
+            end = n if end < 0 else end
+            out.append(text[j + 1:end])
+            j = end + 1
+        else:
+            out.append(c)
+            j += 1
+    delimiter = "".join(out)
+    quoted = text[start:j] != delimiter
+    return (delimiter if j > start and (quoted or not delimiter.isdigit()) else None), j, quoted
+
+
+def _body_substitutions(body):
+    """The commands in `$(...)` and backticks of an unquoted heredoc body: they run, quotes do not hide them."""
+    found, i, n = [], 0, len(body)
+    while i < n:
+        if body[i] == "\\":
+            i += 2
+        elif body.startswith("$(", i):
+            end = _close_paren(body, i + 1)
+            found.append(body[i + 2:end])
+            i = end + 1
+        elif body[i] == "`" and _backtick_end(body, i) >= 0:
+            end = _backtick_end(body, i)
+            found.append(_unescape_backtick(body[i + 1:end]))
+            i = end + 1
+        else:
+            i += 1
+    return found
+
+
+def _heredoc_body(text, i, delimiter):
+    """(body, index after its delimiter line) of the heredoc whose body starts at text[i]."""
+    n, lines = len(text), []
+    while i < n:
+        end = text.find("\n", i)
+        end = n if end < 0 else end
+        line = text[i:end]
+        i = end + 1
+        if line.strip() == delimiter:
+            break
+        lines.append(line)
+    return "\n".join(lines), min(i, n)
+
+
+def _close_paren(text, i):
+    """Index of the `)` that closes the `(` at text[i]; len(text) if it never closes.
+
+    Quotes, nested substitutions, comments and heredoc bodies inside follow the shell's rules, so a quote
+    character inside a single-quoted word does not end an outer double-quoted string."""
+    n, j, depth, pending = len(text), i, 0, []
+    while j < n:
+        c = text[j]
+        if c == "\\":
+            j += 2
+            continue
+        if c == "'":
+            end = text.find("'", j + 1)
+            j = n if end < 0 else end + 1
+            continue
+        if c == '"':
+            j = _quoted(text, j)[0] + 1
+            continue
+        if c == "`":
+            end = _backtick_end(text, j)
+            j = j + 1 if end < 0 else end + 1
+            continue
+        if c == "#" and text[j - 1] in " \t\n;&|()":
+            end = text.find("\n", j)
+            j = n if end < 0 else end
+            continue
+        if c == "(":
+            depth += 1
+        elif c == ")":
+            depth -= 1
+            if depth == 0:
+                return j
+        elif c == "<" and text.startswith("<<<", j):
+            j += 3
+            continue
+        elif c == "<" and text.startswith("<<", j):
+            delimiter, j, _ = _heredoc_delimiter(text, j + 2 + text.startswith("-", j + 2))
+            if delimiter is not None:
+                pending.append(delimiter)
+            continue
+        elif c == "\n" and pending:
+            j += 1
+            for delimiter in pending:
+                j = _heredoc_body(text, j, delimiter)[1]
+            pending = []
+            continue
+        j += 1
+    return n
+
+
+def _arithmetic_end(text, i):
+    """Index of the last `)` of the arithmetic command `((...))` at text[i]; -1 if the two parentheses open
+    nested subshells instead (`((cmd); cmd)`, `(( cmd ) )`). An expression that opens with `(` is read as
+    subshells too: some shells run `(((cmd)))`, and reading it as commands costs nothing."""
+    end = _close_paren(text, i)
+    if (i + 3 <= end < len(text) and text[end - 1] == ")" and _close_paren(text, i + 1) == end - 1
+            and not text[i + 2:end - 1].lstrip().startswith("(")):
+        return end
+    return -1
+
+
+def _quoted(text, i):
+    """Read the double-quoted string that opens at text[i]: (index of its closing quote, or len(text) if it never
+    closes; the characters it holds, escapes resolved; the commands of its live substitutions)."""
+    n, j, out, subs = len(text), i + 1, [], []
+    while j < n and text[j] != '"':
+        c = text[j]
+        if c == "\\" and j + 1 < n and text[j + 1] in '"\\$`\n':  # the only escapes inside double quotes
+            if text[j + 1] != "\n":
+                out.append(text[j + 1])
+            j += 2
+        elif c == "$" and text.startswith("$(", j):
+            end = _close_paren(text, j + 1)
+            out.append(text[j:end + 1])
+            subs.append(text[j + 2:end])
+            j = end + 1
+        elif c == "`" and _backtick_end(text, j) >= 0:
+            end = _backtick_end(text, j)
+            out.append(text[j:end + 1])
+            subs.append(_unescape_backtick(text[j + 1:end]))
+            j = end + 1
+        else:
+            out.append(c)
+            j += 1
+    return j, "".join(out), subs
+
+
 def tokenize(command, bodies=None, operators=None):
     """Split a shell command into words and operator tokens.
 
-    Quote-aware; `$(...)` stays inside its word; heredoc bodies are dropped,
-    since they are stdin data, not commands. Newlines become ";". If given,
+    Quote-aware; `$(...)` and backticks stay inside their word, and the word lists the live ones in `.subs`;
+    heredoc bodies and comments are dropped, since they are not commands. Newlines become ";". If given,
     `bodies` gets one entry per `<<` token, in order: its heredoc text, or "".
     """
     bodies = [] if bodies is None else bodies
-    tokens, word, i, n = [], [], 0, len(command)
+    tokens, word, subs, i, n = [], [], [], 0, len(command)
     heredocs = []
     in_word = False
 
     def flush():
         if in_word:
-            tokens.append("".join(word))
+            tokens.append(Word("".join(word), subs))
         del word[:]
+        del subs[:]
         return False
 
     while i < n:
@@ -143,31 +366,33 @@ def tokenize(command, bodies=None, operators=None):
             word.append(ansi_literal(literal.group(1)) if literal else "$<unresolved-ansi-c>")
             in_word = True
             i += literal.end() if literal else n - i
-        elif c in "'\"":
-            j = i + 1
-            while j < n and command[j] != c:
-                if c == '"' and command[j] == "\\" and command[j + 1:j + 2] in ('"', "\\"):
-                    j += 1  # a backslash escapes `"` and `\` inside double quotes: not the closing quote
-                word.append(command[j])
-                j += 1
+        elif c == "'":
+            end = command.find("'", i + 1)
+            end = n if end < 0 else end
+            word.append(command[i + 1:end])
             in_word = True
-            i = j + 1
+            i = end + 1
+        elif c == '"':
+            end, value, found = _quoted(command, i)
+            word.append(value)
+            subs.extend(found)
+            in_word = True
+            i = end + 1
         elif c == "$" and command.startswith("$(", i):
-            depth, j = 0, i
-            while j < n:
-                if command[j] in "'\"":  # a quoted `)` does not close the substitution
-                    end = command.find(command[j], j + 1)
-                    j = n if end < 0 else end
-                elif command[j] == "(":
-                    depth += 1
-                elif command[j] == ")":
-                    depth -= 1
-                    if depth == 0:
-                        break
-                j += 1
-            word.append(command[i:j + 1])
+            end = _close_paren(command, i + 1)
+            word.append(command[i:end + 1])
+            subs.append(command[i + 2:end])
             in_word = True
-            i = j + 1
+            i = end + 1
+        elif c == "`" and _backtick_end(command, i) >= 0:
+            end = _backtick_end(command, i)
+            word.append(command[i:end + 1])
+            subs.append(_unescape_backtick(command[i + 1:end]))
+            in_word = True
+            i = end + 1
+        elif c == "#" and not in_word:  # a comment runs to the end of the line; `a#b` is one word
+            end = command.find("\n", i)
+            i = n if end < 0 else end
         elif c in " \t\r":
             in_word = flush()
             i += 1
@@ -175,22 +400,20 @@ def tokenize(command, bodies=None, operators=None):
             in_word = flush()
             tokens.append(";")
             i += 1
-            for delimiter, slot in heredocs:
-                lines = []
-                while i < n:
-                    end = command.find("\n", i)
-                    end = n if end < 0 else end
-                    line = command[i:end]
-                    i = end + 1
-                    if line.strip() == delimiter:
-                        break
-                    lines.append(line)
-                bodies[slot] = "\n".join(lines)
+            for delimiter, slot, quoted in heredocs:
+                body, i = _heredoc_body(command, i, delimiter)
+                bodies[slot] = body if quoted else Word(body, _body_substitutions(body))
             heredocs = []
+        elif c == "(" and command.startswith("((", i) and _arithmetic_end(command, i) > 0:
+            end = _arithmetic_end(command, i)  # `((x = 1 << 2))`: arithmetic, one word, no commands
+            in_word = flush()
+            tokens.append(Word(command[i:end + 1], substitutions(command[i:end + 1])))
+            i = end + 1
         elif c in ";&|()<>":
             in_word = flush()
             j = i
-            while j < n and command[j] == c and j - i < (3 if c == "<" else 2):  # `<<<`: a here-string
+            # `<<<` is a here-string; a parenthesis is always one token, so `((a); b)` opens two subshells
+            while j < n and command[j] == c and j - i < (3 if c == "<" else 1 if c in "()" else 2):
                 j += 1
             op = command[i:j]
             if op in ("<<",) and command.startswith("-", j):
@@ -211,11 +434,9 @@ def tokenize(command, bodies=None, operators=None):
             i = j
             if op == "<<":
                 bodies.append("")
-                rest = command[i:].lstrip(" \t-")
-                m = re.match(r"""'([^']*)'|"([^"]*)"|([A-Za-z_][A-Za-z0-9_]*)""", rest)
-                if m:  # a quoted delimiter may hold spaces (`<<'END OF FILE'`), and the quote is the delimiter
-                    delimiter = next(group for group in m.groups() if group is not None)
-                    heredocs.append((delimiter, len(bodies) - 1))
+                delimiter, _, quoted = _heredoc_delimiter(command, i)
+                if delimiter is not None:
+                    heredocs.append((delimiter, len(bodies) - 1, quoted))
         else:
             word.append(c)
             in_word = True
@@ -245,9 +466,27 @@ def is_assignment(token):
     return re.match(r"^[A-Za-z_][A-Za-z0-9_]*=", token) is not None
 
 
+def physical_join(cwd, token):
+    """`cwd` joined with `token` the way the kernel resolves a path: a `..` after a symlink leads to the link
+    target's parent, not to the folder holding the link. `normpath` alone gets that wrong for `deep/../x.py`
+    with `deep -> analysis/x`. (`cd deep/..` is different: the shell collapses it by name, as cd_target does.)"""
+    path = os.path.join(cwd, token)
+    if ".." not in token.split("/") or not os.path.isabs(path):
+        return os.path.normpath(path)
+    cur = "/"
+    for part in path.split("/"):
+        if part in ("", "."):
+            continue
+        if part == "..":
+            cur = os.path.dirname(os.path.realpath(cur) if os.path.islink(cur) else cur)
+        else:
+            cur = os.path.join(cur, part)
+    return cur
+
+
 def repo_relative(root, cwd, token):
     token = os.path.expanduser(token)
-    path = os.path.normpath(os.path.join(cwd, token))
+    path = physical_join(cwd, token)
     rel = os.path.relpath(os.path.realpath(path), os.path.realpath(root))
     if rel.startswith(".."):
         rel = os.path.relpath(path, root)
@@ -258,7 +497,7 @@ def repo_relative(root, cwd, token):
 
 def operand_exists(cwd, token):
     """True if a command operand names a file or folder that exists, resolved from the command's folder."""
-    return os.path.exists(os.path.normpath(os.path.join(cwd, os.path.expanduser(token))))
+    return os.path.exists(physical_join(cwd, os.path.expanduser(token)))
 
 
 def gated_rel(root, cwd, token, config):
@@ -333,29 +572,29 @@ def cd_target(cwd, tokens):
 
 
 def substitutions(text):
-    """The commands inside `$(...)` and backticks in one shell word."""
+    """The commands inside the live `$(...)` and backticks of one shell word, as written.
+
+    A tokenized word already lists them in `.subs`; this reads a plain string the same way: a substitution in
+    single quotes or after a backslash is text and is skipped."""
     found, i, n = [], 0, len(text)
     while i < n:
-        if text.startswith("$(", i):
-            depth, j = 0, i
-            while j < n:
-                if text[j] in "'\"":  # a quoted `)` does not close the substitution
-                    end = text.find(text[j], j + 1)
-                    j = n if end < 0 else end
-                elif text[j] == "(":
-                    depth += 1
-                elif text[j] == ")":
-                    depth -= 1
-                    if depth == 0:
-                        break
-                j += 1
-            found.append(text[i + 2:j])
-            i = j + 1
-        elif text[i] == "`":
-            end = text.find("`", i + 1)
-            if end < 0:
-                break
-            found.append(text[i + 1:end])
+        c = text[i]
+        if c == "\\":  # an escaped `$` or backtick is text
+            i += 2
+        elif c == "'":  # so is anything in single quotes
+            end = text.find("'", i + 1)
+            i = n if end < 0 else end + 1
+        elif c == '"':
+            end, _, inner = _quoted(text, i)
+            found += inner
+            i = end + 1
+        elif text.startswith("$(", i):
+            end = _close_paren(text, i + 1)
+            found.append(text[i + 2:end])
+            i = end + 1
+        elif c == "`" and _backtick_end(text, i) >= 0:
+            end = _backtick_end(text, i)
+            found.append(_unescape_backtick(text[i + 1:end]))
             i = end + 1
         else:
             i += 1
@@ -399,10 +638,82 @@ def scoped_segments(command, bodies=None):
         yield current, opened, closed, own, before
 
 
-def reads_code(tokens):
-    """Whether this segment runs code from stdin as shell: a shell, not an interpreter of another language.
+def reads_code(tokens, cwd=None):
+    """Whether this segment runs code from stdin as shell: a shell, or sbatch (its job script), not an
+    interpreter of another language. `tokens` start at the program, so a wrapper is already skipped.
 
     A heredoc or pipe into `python3` or `Rscript` is that language's code, which the shell reader
     cannot parse: scanning it as shell would deny harmless data, so only a shell's stdin is read.
+    sbatch reads the script from stdin only when no script file is named; an operand that exists on disk
+    and is not an option's value is that file.
     """
-    return os.path.basename(tokens[0]) in SHELLS
+    word = os.path.basename(tokens[0])
+    if word in SHELLS:
+        return True
+    if word != "sbatch":
+        return False
+    return not any(not t.startswith("-") and not tokens[k].startswith("-") and operand_exists(cwd or "", t)
+                   for k, t in enumerate(tokens[1:]) if t)  # tokens[k] is the word before t
+
+
+def shell_payload(args, j):
+    """The inline code of `bash -c CODE`: the first word after the `-c` at args[j] that is not an option, so
+    `-c -l CODE` and `-c -o pipefail CODE` read CODE. None if there is none."""
+    k = j + 1
+    while k < len(args):
+        token = args[k]
+        if token == "--":
+            return args[k + 1] if k + 1 < len(args) else None
+        if token in ("-o", "-O", "+o", "+O", "--rcfile", "--init-file"):
+            k += 2
+        elif token.startswith(("-", "+")) and len(token) > 1:
+            k += 1
+        else:
+            return token
+    return None
+
+
+def wrapper_text(tokens, i):
+    """The shell text a wrapper takes with `-c`, for the program at tokens[i]: `su [USER] -c CMD`,
+    `runuser -l USER -c CMD` and `flock LOCK -c CMD`. None if there is none: `runuser -u USER CMD` and
+    `flock LOCK CMD` run the words after them themselves."""
+    word, rest = os.path.basename(tokens[i]), tokens[i + 1:]
+    if word == "flock":  # only an option before the command is flock's own `-c`
+        k, seen = 0, False
+        while k < len(rest):
+            token = rest[k]
+            if token in ("-w", "--timeout", "-E", "--conflict-exit-code"):
+                k += 2
+            elif token in ("-c", "--command"):
+                return rest[k + 1] if k + 1 < len(rest) else None
+            elif token.startswith("--command="):
+                return token.split("=", 1)[1]
+            elif token.startswith("-"):
+                k += 1
+            elif seen:
+                return None
+            else:
+                seen, k = True, k + 1
+        return None
+    if word == "runuser" and any(t in ("-u", "--user") or t.startswith("--user=") for t in rest):
+        return None
+    if word not in ("su", "runuser"):
+        return None
+    for j, token in enumerate(rest):
+        if token == "--":
+            return None
+        if token.startswith("--command="):
+            return token.split("=", 1)[1]
+        if SHELL_C.match(token) or token == "--command":
+            return rest[j + 1] if j + 1 < len(rest) else None
+    return None
+
+
+def command_words(tokens):
+    """The segment from its command on: assignments and the words that only lead into one (`then`, `{`, `!`,
+    `time`, `builtin`) are dropped, so `if true; then cd D` and `time cd D` are read as `cd D`."""
+    k = 0
+    while k < len(tokens) - 1 and (is_assignment(tokens[k]) or tokens[k] in CD_LEAD
+                                   or tokens[k] == "-p" and tokens[k - 1] == "time"):
+        k += 1
+    return tokens[k:]
