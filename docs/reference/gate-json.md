@@ -10,7 +10,7 @@
 
 To see the effective values, with invalid ones flagged, run `init --diagnose` ([init](skills/init.md)). It reads and writes nothing.
 
-## The 19 keys
+## The 23 keys
 
 | Key | Type | Default | Accepts | What it does |
 |---|---|---|---|---|
@@ -33,6 +33,10 @@ To see the effective values, with invalid ones flagged, run `init --diagnose` ([
 | `max_runs_per_approval` | whole number | unset (no limit) | 1 or more | After this many runs under one approval, the next gated run is denied until you approve the plan again. Any other value is ignored, with a notice. |
 | `focus_notices` | boolean | `false` | `true` or `false` | At turn end, one line to you when scripts under another analysis ran while a `focus` was open. Takes effect only when it is exactly `true`. |
 | `dev_packages` | list of strings | `[]` | paths relative to the project root | Packages an analysis loads from a working copy (`pip install -e`, `devtools::load_all()`). Each folder must be a git repository of its own, else its commit and dirty flag are `null`. Each run receipt records each one's git commit and whether it had uncommitted changes (a new untracked file counts); `verify report` lists them under Packages in development. Only the first three are read, so two git calls each fit the 20 s post hook. |
+| `scan_seconds` | number | `5` | 0 or more; used between 1 and 8 | Seconds the gate may spend reading `approvals/`, including the folder listing. Values below 1 count as 1 and values above 8 count as 8, because the host kills the hook at 10 s ([Approval gate](../approval-gate.md)). |
+| `scan_mtime_filter` | boolean | `false` | `true` or `false` | When `true`, the gate skips approval files last written more than `approval_hours` plus one day ago. With it off, every file is read, so a corrupt old file still blocks runs. |
+| `planning_line` | boolean | `true` | `true` or `false` | In a repository with `.living/`, approving a plan changes the analysis doc's single `**Planning**: pending` line to `**Planning**: discussed <date> (approved plan <hash>)`. `false` turns it off. |
+| `where_mycelium` | boolean | `false` | `true` or `false` | When `true`, `where` also reads open items and findings from Mycelium's registries ([where](skills/where.md)). |
 
 ### Notes on single keys
 
@@ -44,7 +48,7 @@ To see the effective values, with invalid ones flagged, run `init --diagnose` ([
 
 ### What the gate itself validates
 
-The gate checks `gated_paths`, `gated_commands`, `confirm_writes`, `approval_hours`, `pin_hash_mb`, `pin_seconds` and `on_error` when it loads the file. `pin_scripts`, `lint_before_run`, `max_runs_per_approval` and `checkpoint_steps` give their own notice at the point they apply. The remaining keys are read as written: a boolean key that holds some other value behaves as the "only exactly" notes in the table say. `init --diagnose` flags every key whose value is invalid under the rules in the table.
+The gate checks `gated_paths`, `gated_commands`, `confirm_writes`, `dev_packages`, `approval_hours`, `pin_hash_mb`, `pin_seconds`, `scan_seconds`, `scan_mtime_filter`, `planning_line`, `where_mycelium` and `on_error` when it loads the file. `pin_scripts`, `lint_before_run`, `max_runs_per_approval` and `checkpoint_steps` give their own notice at the point they apply. The remaining keys are read as written: a boolean key that holds some other value behaves as the "only exactly" notes in the table say. `init --diagnose` flags every key whose value is invalid under the rules in the table.
 
 ## What `init` writes
 

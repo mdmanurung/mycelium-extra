@@ -34,5 +34,11 @@ class WorkflowPinsTest(unittest.TestCase):
         self.assertTrue(base.startswith(pin), "{} pins {}, the oracle is {}".format(WORKFLOW, pin, base))
 
 
+class DevelopmentDocTest(unittest.TestCase):
+    def test_no_hand_written_audit_count(self):
+        # the audit's count changes with every contract added; the run prints it, so the doc must not
+        self.assertIsNone(re.search(r"\d+ locked contracts", read("docs/development.md")))
+
+
 if __name__ == "__main__":
     unittest.main()

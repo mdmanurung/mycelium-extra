@@ -9,6 +9,7 @@ both hosts: `disable-model-invocation: true` (Claude Code) and
 
 import glob
 import os
+import re
 import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -55,6 +56,13 @@ class SkillFrontmatterTest(unittest.TestCase):
                 codex = "allow_implicit_invocation: false" in handle.read()
             self.assertEqual(claude, name in USER_INVOKED, name)
             self.assertEqual(codex, name in USER_INVOKED, name + ": openai.yaml out of sync")
+
+    def test_development_doc_lists_exactly_the_user_invoked_skills(self):
+        with open(os.path.join(ROOT, "docs", "development.md"), encoding="utf-8") as handle:
+            text = handle.read()
+        line = next(l for l in text.splitlines() if l.startswith("A skill only a human types"))
+        listed = set(re.findall(r"`([a-z-]+)`", line.split("Today:", 1)[1].split(". A skill another", 1)[0]))
+        self.assertEqual(listed, USER_INVOKED)
 
 
 if __name__ == "__main__":

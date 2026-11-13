@@ -275,6 +275,28 @@ class DiagnoseTest(unittest.TestCase):
                            "on_error": "allow"}.items():
             self.assertEqual(init.DEFAULTS[key], value, key)
 
+    def test_docs_list_every_key_the_gate_reads_and_state_the_count(self):
+        import importlib.util
+        import re
+        spec = importlib.util.spec_from_file_location("gate_init_docs", SCRIPT)
+        init = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(init)
+        docs = os.path.join(PLUGIN, "docs", "reference")
+        text = read(os.path.join(docs, "gate-json.md"))
+        table = text.split("## The ", 1)[1]
+        count = int(table.split(" keys", 1)[0])
+        documented = set(re.findall(r"^\| `([a-z_]+)` \|", table.split("### Notes", 1)[0], re.M))
+        # step_format is read by new-analysis, not by the gate, and has no CONFIG_RULES entry
+        self.assertEqual(documented, set(init.CONFIG_RULES) | {"step_format"})
+        self.assertEqual(count, len(documented))
+        self.assertIn("the {} keys".format(count), read(os.path.join(docs, "state-files.md")))
+        self.assertIn("all {} settings".format(count), read(os.path.join(docs, "index.md")))
+
+    def test_init_doc_names_the_off_switch(self):
+        text = read(os.path.join(PLUGIN, "docs", "reference", "skills", "init.md"))
+        self.assertNotIn('There is no "off" command', text)
+        self.assertIn("`gate off`", text)
+
     def test_diagnose_shows_every_key_with_its_default(self):
         out = self.diagnose()
         for key in ("card_coverage", "card_lint", "lint_on_write", "pin_scripts", "focus_notices"):
