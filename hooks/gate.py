@@ -4231,6 +4231,10 @@ def prompt_commands(event, root, config):
         else:
             shown = (plan.get("card") or {}).get(part) or "mycelium-extra: plan {} showed its full card.".format(
                 plan["hash"])
+            path = state_path(root, "pending", session + ".json")
+            with state_lock(root, "pending-" + session):  # the card just shown is the plan a bare `approve` takes
+                now = [p for p in read_json(path, []) if isinstance(p, dict) and isinstance(p.get("hash"), str)]
+                write_json(path, [p for p in now if p["hash"] != plan["hash"]] + [p for p in now if p["hash"] == plan["hash"]])
         return {"decision": "block", "reason": shown}
     known = ", ".join(p["hash"] + ("" if plan_ready(p) else " (invalid block)" if p.get("invalid") else " (preparing)")
                       for p in pending) or "none"
