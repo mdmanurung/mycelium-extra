@@ -254,6 +254,17 @@ class AuditFixTest(Harness):
         self.assertEqual(text.count("| provenance/verify-{}.md |".format(digest)), 1, text)
         self.assertRegex(text, r"\| x \|\n\| provenance/verify-%s\.md \| verify \w+ \(\d{4}-\d\d-\d\d\) \|\n\n## Next" % digest)
 
+    def test_corrupt_gate_json_is_one_verify_line_not_a_traceback(self):
+        gate_json = os.path.join(self.root, ".mycelium-extra", "gate.json")
+        for raw in (b"{bad", b"[]", b"null", b"\xff\xfe{[not json"):
+            with open(gate_json, "wb") as handle:
+                handle.write(raw)
+            for action in ("list", "status", "runs", "explore", "multiplicity"):
+                args = [action] + (["analysis/a"] if action == "runs" else ["abcd1234"] if action == "multiplicity" else [])
+                err = self.verify(*args, fails=True)
+                self.assertNotIn("Traceback", err, (raw, action, err))
+                self.assertIn("verify:", err, (raw, action))
+
     def test_write_without_an_outputs_table_adds_nothing_and_says_so(self):
         doc = "# A\n\n## Outputs\n\nSee outputs/.\n"
         digest, out = self.written(doc)
