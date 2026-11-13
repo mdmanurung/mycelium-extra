@@ -287,6 +287,22 @@ class ProgramWords(unittest.TestCase):
                 self.assertEqual(sw.command_words(tokens), ["cd", "D"])
         self.assertEqual(sw.command_words(["command", "-v", "cd", "D"])[0], "-v")
 
+    def test_a_function_body_scopes_its_cd(self):
+        def folders(command):
+            scopes, cwd, found = sw.FunctionScopes(), "/r", []
+            parts = list(sw.scoped_segments(command))
+            for index, part in enumerate(parts):
+                plain = sw.command_words(part[0])
+                cwd = scopes.visit(parts, index, plain, cwd)
+                if plain[0] == "cd":
+                    cwd = "/r/" + plain[1]
+                found.append((plain[0], cwd))
+            return found
+        self.assertEqual(folders("function f { cd a; }; x")[-1], ("x", "/r"))
+        self.assertEqual(folders("f() { cd a; }; x")[-1], ("x", "/r"))
+        self.assertEqual(folders("f() { cd a; }; f; x")[-2:], [("f", "/r/a"), ("x", "/r/a")])
+        self.assertEqual(folders("{ cd a; }; x")[-1], ("x", "/r/a"))  # a plain group is not scoped
+
     def test_a_lone_dash_ends_the_options_of_bash_c(self):
         self.assertEqual(sw.shell_payload(["-c", "-", "echo a"], 0), "echo a")
         self.assertEqual(sw.shell_payload(["-c", "-l", "echo a"], 0), "echo a")

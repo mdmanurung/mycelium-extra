@@ -756,6 +756,36 @@ def scoped_segments(command, bodies=None):
         yield current, opened, closed, own, before
 
 
+class FunctionScopes:
+    """Where the commands of a function body run. A `cd` in `function NAME { ...; }` or `NAME() { ...; }`
+    moves the folder for the rest of the body and for a later call of NAME; it does not move the commands
+    after the closing `}`, because the body runs only when NAME is called. A plain `{ ...; }` group is not
+    scoped: it runs where it stands.
+
+    `visit` is called for each segment of `scoped_segments` before its command is read, and returns the
+    folder that segment runs in."""
+
+    def __init__(self):
+        self.open = []  # one (function name or None, folder before the body) per open `{`
+        self.called = {}  # function name -> the folder its body ended in
+
+    def visit(self, parts, index, plain, cwd):
+        tokens, opened, closed, _, before = parts[index]
+        if tokens[:1] == ["}"] and self.open:
+            name, saved = self.open.pop()
+            if name:
+                self.called[name] = cwd
+                cwd = saved
+        lead = tokens[:len(tokens) - len(plain)]
+        name = lead[lead.index("function") + 1] if "function" in lead[:-1] else None
+        if (name is None and lead[:1] == ["{"] and before == ")" and opened == closed == 1 and index
+                and len(parts[index - 1][0]) == 1):  # `NAME() {`: the name is the segment before `()`
+            name = parts[index - 1][0][0]
+        for k in range(lead.count("{")):
+            self.open.append((name if k == 0 else None, cwd))
+        return self.called.get(plain[0], cwd) if plain and not is_assignment(plain[0]) else cwd
+
+
 def reads_code(tokens, cwd=None):
     """Whether this segment runs code from stdin as shell: a shell, or sbatch (its job script), not an
     interpreter of another language. `tokens` start at the program, so a wrapper is already skipped.

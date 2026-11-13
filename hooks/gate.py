@@ -43,8 +43,8 @@ from shellwords import (  # noqa: F401
     CD_LEAD, CONTAINERS, DURATION, HEAD_SKIP, LAUNCHERS, LOADS_FOLDER, MYCELIUM_SEES, PATHLIKE, PLUGIN_ROOT_VAR, RUNNERS,
     SBATCH_FLAGS, SCRIPT_EXT, SHELL_C, SHELLS, VALUE_FLAGS, WRAPPER_FLAGS, WRAPPER_OPERANDS, WRAPPER_OPTIONS, WRAPPER_PAIRS,
     WRAPPERS,
-    UnknownFolder, Word, ansi_literal, bundled_option, cd_target, command_words, fed_segments, gated_rel, is_assignment,
-    is_separator, move_folder, operand_exists, option_width, paths_in_text, physical_join, reads_code, repo_relative,
+    FunctionScopes, UnknownFolder, Word, ansi_literal, bundled_option, cd_target, command_words, fed_segments, gated_rel,
+    is_assignment, is_separator, move_folder, operand_exists, option_width, paths_in_text, physical_join, reads_code, repo_relative,
     sbatch_script_named, scoped_segments, script_chdir, segments, shell_payload, split_option, substitutions, tokenize,
     wrapper_text)
 from plantable import (  # noqa: F401
@@ -695,13 +695,14 @@ def analyse_command(command, root, cwd, config):
     bodies = []
     parts = list(scoped_segments(command, bodies))
     virtual_cwd, stack, dirs = cwd, [], []  # stack: folders saved on `(`; dirs: folders saved on `pushd`
-    feeds = {}  # segment index -> the texts piped into it
+    feeds, functions = {}, FunctionScopes()  # feeds: segment index -> the texts piped into it
     for index, (tokens, opened, closed, own, before) in enumerate(parts):
         for _ in range(closed):
             virtual_cwd = stack.pop() if stack else virtual_cwd
         for _ in range(opened):
             stack.append(virtual_cwd)
         plain = command_words(tokens)  # `CDPATH=. cd DIR`, `then cd DIR`, `time cd DIR` move like `cd DIR`
+        virtual_cwd = functions.visit(parts, index, plain, virtual_cwd)  # a `cd` in a function body stays there
         # `x=$(Rscript analysis/a.R)` runs that script, even in front of a `cd`; so does an unquoted heredoc body's
         for token in list(tokens) + [b for b in own if isinstance(b, Word)]:
             for inner in (token.subs if isinstance(token, Word) else substitutions(token)):
@@ -809,7 +810,7 @@ def writes_state(command, root, cwd):
     bound = binds_state(all_tokens)
     values = literal_values(all_tokens)
     virtual_cwd, used, written = cwd, 0, {}
-    parts, feeds = list(scoped_segments(command)), {}  # feeds: segment index -> the texts piped into it
+    parts, feeds, functions = list(scoped_segments(command)), {}, FunctionScopes()  # feeds: segment -> piped texts
     for index, (tokens, _, _, _, _) in enumerate(parts):
         heredocs = sum(1 for t in tokens if t in ("<<", "<<-"))
         own, used = bodies[used:used + heredocs], used + heredocs
@@ -818,6 +819,7 @@ def writes_state(command, root, cwd):
                 written[tokens[j + 1]] = "\n".join(own)
         own += [written[t] for t in tokens if t in written]
         plain = command_words(tokens)  # `then cd DIR`, `time cd DIR` move like `cd DIR`
+        virtual_cwd = functions.visit(parts, index, plain, virtual_cwd)  # a `cd` in a function body stays there
         # `echo $(rm FILE)`, `cd "$(rm FILE)"` and an unquoted heredoc's `$(...)` run their commands
         for word in list(tokens) + [b for b in own if isinstance(b, Word)]:
             for inner in getattr(word, "subs", ()):  # a loop, not `any(...)`: one stack frame less per nesting level

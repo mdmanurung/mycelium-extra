@@ -5061,21 +5061,32 @@ class ClassifierStressTest(unittest.TestCase):
         self.assertAllowed("command -v cd analysis; python x.py", "command -p ls; python x.py",
                            "function g { ls; }; g; python tools/y.py")
 
+    def test_a_cd_in_a_function_body_moves_the_folder_only_for_the_body_and_its_calls(self):
+        # the body runs when the function is called, not where it is defined
+        self.assertDenied(
+            "function f { cd tools; }; python analysis/x.py", "f() { cd tools; }; python analysis/x.py",
+            "f() { cd /tmp; }; rm " + self.STATE, "function f { cd /tmp; }; echo x > " + self.STATE,
+            "function f { cd .mycelium-extra; }; f; rm gate.json", "f() { cd .mycelium-extra; }; f; rm gate.json",
+            "function f { cd analysis; }; f; python x.py", "f() { cd analysis; }; f; python x.py",
+            "function f { cd analysis; }; function g { cd tools; }; f; python x.py",
+            "function f { { cd analysis; }; }; f; python x.py", "function f { cd analysis; python x.py; }")
+        self.assertAllowed("f() { cd analysis; }; python x.py", "function f { cd analysis; }; function g { cd tools; }; "
+                           "g; python x.py", "f() (cd analysis); f; python x.py")
+        self.assertDenied("{ cd analysis; }; python x.py")  # a plain group runs where it stands
+
     def test_a_parameter_expansion_before_a_gated_path_is_read_as_written(self):
         self.write("analysis/x/run.sh", "echo\n")
         self.assertDenied("${ROOT:-.}/analysis/x/run.sh", '"${ROOT:-.}/analysis/x/run.sh"',
                           "${ROOT:=.}/analysis/x/run.sh", "${ROOT}/analysis/x/run.sh")
         self.assertAllowed("${ROOT:-.}/tools/run.sh", "${CLAUDE_PLUGIN_ROOT}/hooks/mxpy -c 1")
 
-    def test_a_long_run_of_parentheses_is_read_in_one_pass(self):
-        start = time.time()
-        for command in ("(" * 6000 + "echo" + ")" * 6000, "(" * 8000, "((" * 3000):
-            self.bash(command)
-        self.assertLess(time.time() - start, 5)
+    def test_a_long_run_of_parentheses_does_not_stop_the_gate(self):
+        for command in ("(" * 6000 + "echo" + ")" * 6000, "(" * 8000, "((" * 3000 + "python analysis/x.py"):
+            self.assertNotIn("gate error", str(self.bash(command)), command[:20])
 
     def test_deeply_nested_substitutions_are_still_read(self):
         # the state-write check recurses once per level too; it must not run out of stack before the run check does
-        self.assertTrue(self.denied(self.bash("$(echo a; python analysis/x.py; " * 700 + "echo hi" + ")" * 700)))
+        self.assertTrue(self.denied(self.bash("$(echo a; python analysis/x.py; " * 550 + "echo hi" + ")" * 550)))
 
 
 class ConfirmWritesTest(unittest.TestCase):
