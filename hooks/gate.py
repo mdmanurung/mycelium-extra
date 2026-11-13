@@ -713,6 +713,8 @@ def analyse_command(command, root, cwd, config):
         if plain[0] == "cd":
             virtual_cwd = virtual_cwd if pipe_stage(parts, index) else cd_target(virtual_cwd, plain)  # a stage's `cd` stays in it
             continue
+        if plain[0] in ("pushd", "popd") and pipe_stage(parts, index):
+            continue  # a stage's `pushd` and `popd` stay in its subshell
         if plain[0] == "pushd":
             dirs.append(virtual_cwd)
             virtual_cwd = move_folder(virtual_cwd, "$OLDPWD") if len(plain) == 1 else cd_target(virtual_cwd, plain)

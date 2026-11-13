@@ -5098,9 +5098,12 @@ class ClassifierStressTest(unittest.TestCase):
             "{ cd analysis; } | cat; echo x > " + self.STATE, "echo hi | cat | { cd analysis; }\necho x > " + self.STATE,
             "command -p cd tools | cat; python analysis/x.py", "builtin -- cd tools | cat; python analysis/x.py",
             "cd tools | cat; python analysis/x.py", "echo hi | cd tools; python analysis/x.py",
-            "{ cd analysis; python x.py; } | tee log", "(cd analysis; python x.py)")
+            "{ cd analysis; python x.py; } | tee log", "(cd analysis; python x.py)",
+            "pushd tools | cat; python analysis/x.py", "f() { ( { cd tools; } ); }; f; python analysis/x.py",
+            "f() { ( { cd tools; } ); cd analysis; }; f; python x.py")
         self.assertAllowed("(cd tools; echo x > " + self.STATE + ")", "(cd analysis); python x.py",
-                           "{ cd analysis; } | cat; python x.py", "cd analysis | cat; python x.py")
+                           "{ cd analysis; } | cat; python x.py", "cd analysis | cat; python x.py",
+                           "pushd analysis | cat; python x.py", "f() { ( { cd analysis; } ); }; f; python x.py")
         self.assertDenied("cd analysis; python x.py | tee log", "{ cd analysis; }; python x.py",
                           "echo 'python x.py' | (cd analysis; bash)", "echo 'python x.py' | { cd analysis; bash; }")
 

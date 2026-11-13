@@ -317,6 +317,8 @@ class ProgramWords(unittest.TestCase):
         self.assertEqual(folders("f() { (cd a); cd b; }; f; x")[-1], ("x", "/r/b"))  # a subshell's cd stays in it
         self.assertEqual(folders("f() { cd a; }; f | cat; x")[-1], ("x", "/r"))  # a pipeline stage is a subshell
         self.assertEqual(folders("f() { cd a; }; f() { :; }; f; x")[-1], ("x", "/r"))  # the last definition wins
+        self.assertEqual(folders("f() { ( { cd a; } ); cd b; }; f; x")[-1], ("x", "/r/b"))  # a group in a subshell
+        self.assertEqual(folders("f() { { cd a; }; cd b; }; f; x")[-1], ("x", "/r/a/b"))  # a plain group leaks its cd
 
     def test_a_function_body_is_found_behind_leading_words_and_over_lines(self):
         def last(command):

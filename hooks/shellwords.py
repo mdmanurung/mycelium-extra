@@ -823,8 +823,8 @@ class FunctionScopes:
                 self.called[name_] = body
             if local:
                 cwd = saved
-            elif self.open:
-                self.open[-1][2].extend(body)  # a group moves the folder of the body that holds it
+            elif self.open and not self.open[-1][4]:  # a group moves the folder of the body that holds it,
+                self.open[-1][2].extend(body)  # unless a subshell holds the group
         if self.open and not definition:
             self.open[-1][4] += opened
         for k in range(lead.count("{")):
