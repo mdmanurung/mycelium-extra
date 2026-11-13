@@ -905,18 +905,26 @@ def wrapper_text(tokens, i):
     return None
 
 
-def command_words(tokens):
-    """The segment from its command on: assignments and the words that only lead into one (`then`, `{`, `!`,
-    `time`, `builtin`, `command -p`, `function NAME`) are dropped, so `if true; then cd D` and `time -- cd D`
-    are read as `cd D`."""
+def lead_end(tokens):
+    """Index where the command starts in a segment: past assignments, the words that only lead into a command
+    (`then`, `{`, `!`, `time`, `builtin`, `command -p`) and `function NAME`. `--` ends the options of `command`
+    and `builtin` (and of `time -p`), but `time -- cd D` runs a command named `--`, so it moves nothing.
+    len(tokens) when nothing else is left."""
     k = 0
-    while k < len(tokens) - 1:
+    while k < len(tokens):
         token = tokens[k]
         if token == "function":
             k += 2
         elif is_assignment(token) or token in CD_LEAD or (
-                token in ("-p", "--") and tokens[k - 1] in ("time", "command", "builtin", "-p")):
+                k and (token == "-p" and tokens[k - 1] in ("time", "command", "builtin", "-p")
+                       or token == "--" and tokens[k - 1] in ("command", "builtin", "-p"))):
             k += 1
         else:
             break
-    return tokens[k:]
+    return min(k, len(tokens))
+
+
+def command_words(tokens):
+    """The segment from its command on: `if true; then cd D` and `command -p cd D` are read as `cd D`. A
+    segment with nothing but leading words keeps its last word, so the result is never empty."""
+    return tokens[min(lead_end(tokens), len(tokens) - 1):]

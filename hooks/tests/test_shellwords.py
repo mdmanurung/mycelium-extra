@@ -282,10 +282,23 @@ class ProgramWords(unittest.TestCase):
 
     def test_command_words_skips_option_dashes_and_a_function_head(self):
         for tokens in (["command", "-p", "cd", "D"], ["command", "--", "cd", "D"], ["builtin", "--", "cd", "D"],
-                       ["time", "--", "cd", "D"], ["command", "-p", "--", "cd", "D"], ["function", "f", "{", "cd", "D"]):
+                       ["time", "-p", "--", "cd", "D"], ["command", "-p", "--", "cd", "D"],
+                       ["function", "f", "{", "cd", "D"]):
             with self.subTest(tokens=tokens):
                 self.assertEqual(sw.command_words(tokens), ["cd", "D"])
         self.assertEqual(sw.command_words(["command", "-v", "cd", "D"])[0], "-v")
+        # bash runs a command named `--` after `time`, so nothing there moves the folder
+        self.assertEqual(sw.command_words(["time", "--", "cd", "D"]), ["--", "cd", "D"])
+
+    def test_command_words_is_never_empty(self):
+        # `function NAME` alone used to give [], and the callers read plain[0]
+        for tokens, last in ((["function", "a"], "a"), (["function"], "function"), (["time"], "time"),
+                             (["{"], "{"), (["then", "!"], "!"), (["X=1"], "X=1"), (["command", "--"], "--")):
+            with self.subTest(tokens=tokens):
+                self.assertEqual(sw.command_words(tokens), [last])
+        self.assertEqual(sw.lead_end(["function", "a"]), 2)
+        self.assertEqual(sw.lead_end(["function", "f", "{"]), 3)
+        self.assertEqual(sw.lead_end(["echo", "{"]), 0)
 
     def test_a_function_body_scopes_its_cd(self):
         def folders(command):

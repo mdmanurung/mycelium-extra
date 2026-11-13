@@ -44,7 +44,7 @@ from shellwords import (  # noqa: F401
     SBATCH_FLAGS, SCRIPT_EXT, SHELL_C, SHELLS, VALUE_FLAGS, WRAPPER_FLAGS, WRAPPER_OPERANDS, WRAPPER_OPTIONS, WRAPPER_PAIRS,
     WRAPPERS,
     FunctionScopes, UnknownFolder, Word, ansi_literal, bundled_option, cd_target, command_words, fed_segments, gated_rel,
-    is_assignment, is_separator, move_folder, operand_exists, option_width, paths_in_text, physical_join, reads_code, repo_relative,
+    is_assignment, is_separator, lead_end, move_folder, operand_exists, option_width, paths_in_text, physical_join, reads_code, repo_relative,
     sbatch_script_named, scoped_segments, script_chdir, segments, shell_payload, split_option, substitutions, tokenize,
     wrapper_text)
 from plantable import (  # noqa: F401

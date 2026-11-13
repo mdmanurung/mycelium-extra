@@ -5054,12 +5054,22 @@ class ClassifierStressTest(unittest.TestCase):
     def test_cd_behind_more_leading_words_moves_the_folder(self):
         self.assertDenied(
             "command -p cd analysis; python x.py", "command -- cd analysis; python x.py",
-            "builtin -- cd analysis; python x.py", "time -- cd analysis; python x.py",
+            "builtin -- cd analysis; python x.py", "time -p -- cd analysis; python x.py",
             "command -p -- cd analysis; python x.py", "function f { cd analysis; python x.py; }; f",
             "function f { cd analysis; }; f; python x.py", "f() { cd analysis; python x.py; }; f",
             "command -p cd .mycelium-extra; rm gate.json", "function f { cd .mycelium-extra; rm gate.json; }; f")
         self.assertAllowed("command -v cd analysis; python x.py", "command -p ls; python x.py",
                            "function g { ls; }; g; python tools/y.py")
+        # bash 4.4: `time -- cd D` runs a command named `--` ("--: command not found") and stays where it is
+        self.assertAllowed("time -- cd analysis; python x.py")
+        self.assertDenied("time -- cd tools; python analysis/x.py", "echo hi; time -- cd tools; echo x > " + self.STATE)
+
+    def test_a_function_head_alone_does_not_crash_the_gate(self):
+        # `function NAME` with nothing after it left command_words empty, and the hook failed open
+        for command in ("function a", "echo hi; function a", "function", "function f\n{\n  echo hi\n}\n"):
+            self.assertNotIn("gate error", str(self.bash(command)), command)
+        self.assertDenied("function f\n{\n  echo hi\n}\npython analysis/x.py", "function a; python analysis/x.py")
+        self.assertAllowed("function f\n{\n  echo hi\n}\npython tools/x.py")
 
     def test_a_cd_in_a_function_body_moves_the_folder_only_for_the_body_and_its_calls(self):
         # the body runs when the function is called, not where it is defined
