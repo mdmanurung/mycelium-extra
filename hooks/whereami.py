@@ -104,13 +104,18 @@ def newest(path, budget=None):
     start, so it is no sign of output). Stops at the budget and sets `budget.truncated`."""
     budget = budget or Budget()
     found = {"time": 0.0, "any": False, "log_time": 0.0, "log_any": False, "log_file": None}
-    if os.path.isfile(path) or os.path.islink(path):
+    if os.path.isfile(path) or (os.path.islink(path) and not os.path.isdir(path)):  # a link to a folder is walked
         mtime = mtime_or_zero(path)
         budget.count += 1
         found.update(time=mtime, any=mtime > 0)
         return found
     logs = os.path.join(path, "logs")
-    for here, dirs, files in os.walk(path):
+    walked = set()
+    for here, dirs, files in os.walk(path, followlinks=True):  # a step folder may be a link to another disk
+        if os.path.realpath(here) in walked:  # a link back to a folder already counted
+            dirs[:] = []
+            continue
+        walked.add(os.path.realpath(here))
         dirs[:] = [d for d in dirs if not d.startswith(".")]
         in_logs = here == logs or here.startswith(logs + os.sep)
         for name in files:
@@ -173,8 +178,8 @@ def purpose_of(path):
         return None
     for i, line in enumerate(lines):
         if re.match(r"^#+\s*purpose\b", line, re.IGNORECASE):
-            for later in lines[i + 1:i + 8]:
-                if later.strip() and not later.lstrip().startswith(("#", "<!--")):
+            for later in focus.uncomment("".join(lines[i + 1:i + 8])).splitlines():
+                if later.strip() and not later.lstrip().startswith("#"):
                     return focus._one_line(later)
     return None
 
@@ -725,6 +730,9 @@ def answer(root, cwd, mode=None, session_id=None, config=None, write=True):
     rel = locate(root, cwd, session_id)
     if rel is None:
         return ("No analysis found here. Type `focus <folder>`, or `where all` to list them.")
+    if not os.path.isdir(os.path.join(root, rel)):  # the open focus names a folder that was moved or deleted
+        return ("The focused folder {} no longer exists. Type `focus end` to close the focus, "
+                "or `focus <folder>` to pick another.".format(rel))
     f = facts(root, rel)
     card = render_card(f)
     out = render_short(f) if mode == "short" else card

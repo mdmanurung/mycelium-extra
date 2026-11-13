@@ -144,13 +144,21 @@ def objective_of(root, rel):
         return None, None
     for i, line in enumerate(lines):
         found = OBJECTIVE.match(line)
-        if found:
-            return _one_line(found.group(1)), rel + "/" + doc
+        if found and uncomment(found.group(1)).strip():
+            return _one_line(uncomment(found.group(1))), rel + "/" + doc
         if OBJECTIVE_HEADING.match(line):
-            for later in lines[i + 1:i + 6]:
-                if later.strip() and not later.lstrip().startswith("#"):
+            for later in uncomment("".join(lines[i + 1:i + 6])).splitlines():
+                if later.lstrip().startswith("#"):
+                    break  # the next heading: this section holds no aim
+                if later.strip():
                     return _one_line(later), rel + "/" + doc
     return None, rel + "/" + doc
+
+
+def uncomment(text):
+    """`text` without HTML comments, one-line or spread over lines; an unclosed one runs to the end. A scaffold
+    comment such as `<!-- State the aim. -->` is guidance for the author, never the aim itself."""
+    return re.sub(r"<!--.*?(?:-->|\Z)", "", text, flags=re.DOTALL)
 
 
 def _one_line(text, limit=160):
@@ -282,7 +290,10 @@ def status(gate, root, config, event):
     lines = ["mycelium-extra · focus {} · since {}".format(
         rel, time.strftime("%m-%d %H:%M", time.localtime(current["started_at"])))]
     objective, doc = objective_of(root, rel)
-    lines.append("Objective  {}".format("{} ({})".format(objective, doc) if objective else
+    if not os.path.isdir(os.path.join(root, rel)):
+        lines.append("Objective  none: {} no longer exists. Type `focus end`, or `focus switch <folder>`.".format(rel))
+    else:
+        lines.append("Objective  {}".format("{} ({})".format(objective, doc) if objective else
                                         "not stated in {}".format(doc) if doc else "no analysis doc found"))
     original = current.get("original_plan_hash")
     approvals = gate.all_approvals(root, config)  # one scan: the two active_approvals calls below reuse it
