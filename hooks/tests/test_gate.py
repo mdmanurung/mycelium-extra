@@ -5071,6 +5071,39 @@ class ClassifierStressTest(unittest.TestCase):
         self.assertDenied("function f\n{\n  echo hi\n}\npython analysis/x.py", "function a; python analysis/x.py")
         self.assertAllowed("function f\n{\n  echo hi\n}\npython tools/x.py")
 
+    def test_a_function_body_is_scoped_behind_a_group_a_keyword_or_a_line_break(self):
+        self.assertDenied(
+            "{ g() { cd tools; }; }; python analysis/x.py", "if true; then g() { cd tools; }; fi; python analysis/x.py",
+            "! g() { cd tools; }; python analysis/x.py", "time g() { cd tools; }; python analysis/x.py",
+            "f() {\n  cd tools\n}\npython analysis/x.py", "function f {\n cd tools\n}\npython analysis/x.py",
+            "f()\n{\n  cd tools\n}\npython analysis/x.py", "function f\n{\n cd tools\n}\npython analysis/x.py",
+            "function f() {\n cd tools\n}\npython analysis/x.py",
+            "f() {\n cd analysis\n}\nf\npython x.py", "function f\n{\n cd analysis\n}\nf\npython x.py")
+        self.assertAllowed("f() {\n cd analysis\n}\npython x.py", "function f\n{\n cd analysis\n}\npython x.py",
+                           "{ g() { cd analysis; }; }; python x.py")
+
+    def test_a_function_call_moves_the_folder_from_where_it_is_called(self):
+        # the body's `cd ..` goes up from the call folder, not from the definition folder
+        self.assertDenied("f() { cd ..; }; cd analysis; f; python analysis/x.py",
+                          "g() { cd ..; }; f() { g; }; cd analysis; f; python analysis/x.py",
+                          "f() { cd ..; }; cd analysis; f; echo x > " + self.STATE)
+        self.assertAllowed("f() { cd ..; }; cd analysis; f; python tools/x.py",
+                           "f() { (cd analysis); }; f; python x.py", "f() { cd analysis; }; f | cat; python x.py")
+
+    def test_a_cd_in_a_subshell_or_a_pipeline_stage_does_not_move_the_folder(self):
+        # the state-write check and the run check both: only the outer shell's folder counts after `)` or a pipe
+        self.assertDenied(
+            "(cd tools); echo x > " + self.STATE, "(command -p cd tools); echo x > " + self.STATE,
+            "(command -- cd analysis); echo x > " + self.STATE, "(builtin cd analysis); echo x > " + self.STATE,
+            "{ cd analysis; } | cat; echo x > " + self.STATE, "echo hi | cat | { cd analysis; }\necho x > " + self.STATE,
+            "command -p cd tools | cat; python analysis/x.py", "builtin -- cd tools | cat; python analysis/x.py",
+            "cd tools | cat; python analysis/x.py", "echo hi | cd tools; python analysis/x.py",
+            "{ cd analysis; python x.py; } | tee log", "(cd analysis; python x.py)")
+        self.assertAllowed("(cd tools; echo x > " + self.STATE + ")", "(cd analysis); python x.py",
+                           "{ cd analysis; } | cat; python x.py", "cd analysis | cat; python x.py")
+        self.assertDenied("cd analysis; python x.py | tee log", "{ cd analysis; }; python x.py",
+                          "echo 'python x.py' | (cd analysis; bash)", "echo 'python x.py' | { cd analysis; bash; }")
+
     def test_a_cd_in_a_function_body_moves_the_folder_only_for_the_body_and_its_calls(self):
         # the body runs when the function is called, not where it is defined
         self.assertDenied(

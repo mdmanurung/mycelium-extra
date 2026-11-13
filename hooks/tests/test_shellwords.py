@@ -300,6 +300,43 @@ class ProgramWords(unittest.TestCase):
         self.assertEqual(sw.lead_end(["function", "f", "{"]), 3)
         self.assertEqual(sw.lead_end(["echo", "{"]), 0)
 
+    def test_a_function_call_replays_its_cd_from_where_it_is_called(self):
+        def folders(command, start="/r"):
+            scopes, cwd, found = sw.FunctionScopes(), start, []
+            parts = list(sw.scoped_segments(command))
+            for index, part in enumerate(parts):
+                plain = sw.command_words(part[0])
+                cwd = scopes.visit(parts, index, plain, cwd)
+                if plain[0] == "cd" and not sw.pipe_stage(parts, index):
+                    cwd = sw.cd_target(cwd, plain)
+                found.append((plain[0], cwd))
+            return found
+        self.assertEqual(folders("f() { cd ..; }; cd /r/a; f; x")[-1], ("x", "/r"))  # `..` of the call folder
+        self.assertEqual(folders("f() { cd ..; }; cd /r/a/b; f; x")[-1], ("x", "/r/a"))
+        self.assertEqual(folders("g() { cd a; }; f() { g; cd b; }; f; x")[-1], ("x", "/r/a/b"))  # a call in a body
+        self.assertEqual(folders("f() { (cd a); cd b; }; f; x")[-1], ("x", "/r/b"))  # a subshell's cd stays in it
+        self.assertEqual(folders("f() { cd a; }; f | cat; x")[-1], ("x", "/r"))  # a pipeline stage is a subshell
+        self.assertEqual(folders("f() { cd a; }; f() { :; }; f; x")[-1], ("x", "/r"))  # the last definition wins
+
+    def test_a_function_body_is_found_behind_leading_words_and_over_lines(self):
+        def last(command):
+            scopes, cwd = sw.FunctionScopes(), "/r"
+            parts = list(sw.scoped_segments(command))
+            for index, part in enumerate(parts):
+                plain = sw.command_words(part[0])
+                cwd = scopes.visit(parts, index, plain, cwd)
+                if plain[0] == "cd":
+                    cwd = "/r/" + plain[1]
+            return cwd
+        for command in ("{ g() { cd a; }; }; x", "if true; then g() { cd a; }; fi; x", "! g() { cd a; }; x",
+                        "g() {\n cd a\n}\nx", "g()\n{\n cd a\n}\nx", "function g {\n cd a\n}\nx",
+                        "function g\n{\n cd a\n}\nx", "function g() {\n cd a\n}\nx"):
+            with self.subTest(command=command):
+                self.assertEqual(last(command), "/r")
+        self.assertEqual(last("{\n cd a\n}\nx"), "/r/a")  # a plain group is not scoped
+        self.assertEqual(last("{ cd a; } | cat; x"), "/r")  # a piped group is a subshell
+        self.assertEqual(last("echo y | { cd a; }; x"), "/r")
+
     def test_a_function_body_scopes_its_cd(self):
         def folders(command):
             scopes, cwd, found = sw.FunctionScopes(), "/r", []

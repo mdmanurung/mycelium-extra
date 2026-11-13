@@ -40,11 +40,13 @@ if _HERE not in sys.path:
 # The shell tokenizer and the plan-table reader live in their own modules; every public name is re-exported
 # here, so `gate.tokenize`, `gate.plan_table` and the rest keep working for tests and other modules.
 from shellwords import (  # noqa: F401
-    CD_LEAD, CONTAINERS, DURATION, HEAD_SKIP, LAUNCHERS, LOADS_FOLDER, MYCELIUM_SEES, PATHLIKE, PLUGIN_ROOT_VAR, RUNNERS,
+    CD_LEAD, CONTAINERS, DURATION, HEAD_SKIP, LAUNCHERS, LOADS_FOLDER, MYCELIUM_SEES, PATHLIKE,
+    PIPES, PLUGIN_ROOT_VAR, RUNNERS,
     SBATCH_FLAGS, SCRIPT_EXT, SHELL_C, SHELLS, VALUE_FLAGS, WRAPPER_FLAGS, WRAPPER_OPERANDS, WRAPPER_OPTIONS, WRAPPER_PAIRS,
     WRAPPERS,
-    FunctionScopes, UnknownFolder, Word, ansi_literal, bundled_option, cd_target, command_words, fed_segments, gated_rel,
-    is_assignment, is_separator, lead_end, move_folder, operand_exists, option_width, paths_in_text, physical_join, reads_code, repo_relative,
+    FunctionScopes, UnknownFolder, Word, ansi_literal, bundled_option, cd_target, command_words, definition_name, fed_segments,
+    gated_rel, is_assignment, is_separator, lead_end, move_folder, moved, operand_exists, option_width, paths_in_text,
+    physical_join, pipe_stage, reads_code, repo_relative,
     sbatch_script_named, scoped_segments, script_chdir, segments, shell_payload, split_option, substitutions, tokenize,
     wrapper_text)
 from plantable import (  # noqa: F401
@@ -709,7 +711,7 @@ def analyse_command(command, root, cwd, config):
                 for result in analyse_command(inner, root, virtual_cwd, config):
                     yield result
         if plain[0] == "cd":
-            virtual_cwd = cd_target(virtual_cwd, plain)
+            virtual_cwd = virtual_cwd if pipe_stage(parts, index) else cd_target(virtual_cwd, plain)  # a stage's `cd` stays in it
             continue
         if plain[0] == "pushd":
             dirs.append(virtual_cwd)
@@ -811,7 +813,12 @@ def writes_state(command, root, cwd):
     values = literal_values(all_tokens)
     virtual_cwd, used, written = cwd, 0, {}
     parts, feeds, functions = list(scoped_segments(command)), {}, FunctionScopes()  # feeds: segment -> piped texts
-    for index, (tokens, _, _, _, _) in enumerate(parts):
+    stack = []  # folders saved on `(`
+    for index, (tokens, opened, closed, _, _) in enumerate(parts):
+        for _ in range(closed):  # `(cd D); cmd` runs cmd in the folder the `(` left
+            virtual_cwd = stack.pop() if stack else virtual_cwd
+        for _ in range(opened):
+            stack.append(virtual_cwd)
         heredocs = sum(1 for t in tokens if t in ("<<", "<<-"))
         own, used = bodies[used:used + heredocs], used + heredocs
         for j, token in enumerate(tokens[:-1]):
@@ -826,7 +833,7 @@ def writes_state(command, root, cwd):
                 if writes_state(inner, root, virtual_cwd):
                     return True
         if plain[0] in ("cd", "pushd"):
-            virtual_cwd = cd_target(virtual_cwd, plain)
+            virtual_cwd = virtual_cwd if pipe_stage(parts, index) else cd_target(virtual_cwd, plain)
             continue
 
         def inside(token):

@@ -756,34 +756,90 @@ def scoped_segments(command, bodies=None):
         yield current, opened, closed, own, before
 
 
+PIPES = ("|", "|&")
+
+
+def pipe_stage(parts, index):
+    """Whether parts[index] is a pipeline stage on its own (`cd D | cat`, `echo x | cd D`). A stage runs in a
+    subshell, so a `cd` there does not move the commands after the pipeline. The first segment of a group a
+    pipe feeds (`echo x | (cd D; bash)`, `| { cd D; bash; }`) is not one: its `cd` holds inside the group."""
+    tokens, opened, _, _, before = parts[index]
+    return (before in PIPES and not opened and "{" not in tokens[:lead_end(tokens)]
+            or index + 1 < len(parts) and parts[index + 1][4] in PIPES)
+
+
+def definition_name(tokens):
+    """NAME when these segment words are `NAME` or `function NAME`, behind leading words; else None."""
+    k = lead_end(tokens)
+    if k == len(tokens) - 1 or k == len(tokens) and "function" in tokens:
+        return tokens[-1]
+    return None
+
+
+def moved(body, cwd):
+    """The folder after a function body's folder moves (see FunctionScopes), replayed from `cwd`."""
+    for kind, argument in body:
+        if kind == "call":
+            cwd = moved(argument, cwd)
+        elif argument[0] == "popd" or argument[0] == "pushd" and len(argument) == 1:
+            cwd = move_folder(cwd, "$OLDPWD")
+        else:
+            cwd = cd_target(cwd, argument)
+    return cwd
+
+
 class FunctionScopes:
     """Where the commands of a function body run. A `cd` in `function NAME { ...; }` or `NAME() { ...; }`
     moves the folder for the rest of the body and for a later call of NAME; it does not move the commands
-    after the closing `}`, because the body runs only when NAME is called. A plain `{ ...; }` group is not
-    scoped: it runs where it stands.
+    after the closing `}`, because the body runs only when NAME is called. A call replays the body's `cd`
+    words from the folder it is called in. A plain `{ ...; }` group is not scoped: it runs where it stands,
+    unless a pipe leads into it or out of it, which makes it a subshell.
 
     `visit` is called for each segment of `scoped_segments` before its command is read, and returns the
     folder that segment runs in."""
 
     def __init__(self):
-        self.open = []  # one (function name or None, folder before the body) per open `{`
-        self.called = {}  # function name -> the folder its body ended in
+        # one [function name or None, folder before the body, its folder moves, piped, open subshells] per `{`
+        self.open = []
+        self.called = {}  # function name -> the folder moves of its body: ("cd", words) or ("call", body)
 
     def visit(self, parts, index, plain, cwd):
         tokens, opened, closed, _, before = parts[index]
+        lead = tokens[:lead_end(tokens)]
+        prev = parts[index - 1][0] if index else []
+        name, at = None, lead.index("{") if "{" in lead else -1
+        if "function" in lead[:at] and lead.index("function") + 1 < at:  # `function NAME {`
+            name = lead[lead.index("function") + 1]
+        # `NAME() {` and `NAME()\n{` (the `()` is the definition's, not a subshell), `function NAME\n{`
+        definition = at == 0 and opened == closed == 1 and before in (")", ";")
+        if at == 0 and (definition or opened == closed == 0 and "function" in prev):
+            name = definition_name(prev)
+        if self.open and not definition:
+            self.open[-1][4] = max(self.open[-1][4] - closed, 0)
         if tokens[:1] == ["}"] and self.open:
-            name, saved = self.open.pop()
-            if name:
-                self.called[name] = cwd
+            name_, saved, body, piped, _ = self.open.pop()
+            local = name_ or piped or index + 1 < len(parts) and parts[index + 1][4] in PIPES
+            if name_:
+                self.called[name_] = body
+            if local:
                 cwd = saved
-        lead = tokens[:len(tokens) - len(plain)]
-        name = lead[lead.index("function") + 1] if "function" in lead[:-1] else None
-        if (name is None and lead[:1] == ["{"] and before == ")" and opened == closed == 1 and index
-                and len(parts[index - 1][0]) == 1):  # `NAME() {`: the name is the segment before `()`
-            name = parts[index - 1][0][0]
+            elif self.open:
+                self.open[-1][2].extend(body)  # a group moves the folder of the body that holds it
+        if self.open and not definition:
+            self.open[-1][4] += opened
         for k in range(lead.count("{")):
-            self.open.append((name if k == 0 else None, cwd))
-        return self.called.get(plain[0], cwd) if plain and not is_assignment(plain[0]) else cwd
+            self.open.append([name if k == 0 else None, cwd, [], before in PIPES, 0])
+        word = plain[0] if plain and not is_assignment(plain[0]) else None
+        later = parts[index + 1] if index + 1 < len(parts) else ((), 0, 0, 0, "")
+        if "function" in lead and len(lead) == len(tokens) or later[0][:1] == ["{"] and later[1] == later[2] == 1 and later[4] in (")", ";"):
+            word = None  # the name in `NAME() {` or `function NAME` is not a call
+        stage = pipe_stage(parts, index)
+        if self.open and word and not stage and not self.open[-1][4]:
+            if word in ("cd", "pushd", "popd"):
+                self.open[-1][2].append(("cd", plain))
+            elif word in self.called:
+                self.open[-1][2].append(("call", self.called[word]))
+        return moved(self.called[word], cwd) if word in self.called and not stage else cwd
 
 
 def reads_code(tokens, cwd=None):
