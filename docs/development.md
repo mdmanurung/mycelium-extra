@@ -139,6 +139,10 @@ The plan card's `Coverage` line and the `approve` wording were not behind these 
 
 The 0.28.0 gate edits are the post-run notice (M1) and the `planning_line` write at approval (M3). `gate_diff.py --base 267d9e24... --expect hooks/tests/gate_diff_expected.json` on python3.11 reports 95 of 173 identical and 78 listed differences, each matching the oracle exactly. No case is new, missing or changed, so the oracle file is unchanged. No fixed or fuzz case runs `bash run.sh`, `snakemake` or `sbatch` with the notice on, and none sets `.living/` with an analysis doc, so neither edit shows. The regression tests are `hooks/tests/test_gate_mycelium.py` and `test_runs_mycelium_misses_get_a_post_action_reminder` in `hooks/tests/test_gate.py`.
 
+#### Oracle change for 0.36.2, 2026-11-18
+
+One entry changed: `fuzz #5` (`cd analysis ls --wrap=python analysis/x.py | papermill`). The old gate named `papermill analysis/analysis/x.py` in its deny, because it carried the `cd` of the first pipe stage into the second. A `cd` in one stage of a pipe now stays in that stage, so the deny names `papermill analysis/x.py`. Exit status, decision and state are unchanged; only the path in the deny text moved. Cause: `d578d31` (a `cd` in a pipe stage or subshell stays local). Run against `7b75871` the case is identical to 0.36.1; at `d578d31` it differs. The run's before and after are the gate at 0.36.1 and the gate at 0.36.2; the other 77 entries are byte-identical to the oracle. The other 77 entries are byte-identical to the oracle.
+
 ## Gate module map
 
 `hooks/gate.py` is the entry point and holds the decisions. Two stdlib-only modules beside it hold code that has no decision in it. `gate.py` imports every public name from both, so `gate.tokenize` and the rest still work for tests and other modules.

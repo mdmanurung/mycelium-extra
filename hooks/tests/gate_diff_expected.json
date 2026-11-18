@@ -1485,7 +1485,7 @@
     "fuzz #5": {
       "new": {
         "err": "",
-        "out": "{\"hookSpecificOutput\": {\"hookEventName\": \"PreToolUse\", \"permissionDecision\": \"deny\", \"permissionDecisionReason\": \"mycelium-extra gate: blocked because no active approved plan covers this run.\\n  - papermill analysis/analysis/x.py\\nActive approved plans (last 24 h): none.\\nPresent a plan whose plan table names these paths (prose, Evidence, and Source citations do not count) and that ends with the grill status line; the user approves it by typing `approve`. Do not work around this block; if the user wants an exploratory run instead, they will say so.\"}}\n",
+        "out": "{\"hookSpecificOutput\": {\"hookEventName\": \"PreToolUse\", \"permissionDecision\": \"deny\", \"permissionDecisionReason\": \"mycelium-extra gate: blocked because no active approved plan covers this run.\\n  - papermill analysis/x.py\\nActive approved plans (last 24 h): none.\\nPresent a plan whose plan table names these paths (prose, Evidence, and Source citations do not count) and that ends with the grill status line; the user approves it by typing `approve`. Do not work around this block; if the user wants an exploratory run instead, they will say so.\"}}\n",
         "rc": 0,
         "state": [
           [
