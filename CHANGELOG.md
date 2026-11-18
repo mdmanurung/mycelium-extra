@@ -4,6 +4,26 @@ All notable changes to mycelium-extra are listed here, newest first. The format 
 
 ## [Unreleased]
 
+## [0.36.2] - 2026-11-18
+
+Edge-case fixes from a 2026-11-13 hardening sweep that were still relevant, landed after 0.36.1.
+
+### Fixed
+
+- Gate: a Bash command is read as the shell reads it. A `cd` inside a `for`, `while`, `if` or `case` body, `$PWD/analysis/x/run.sh`, a `$(...)` that holds a quote, `bash -c -l` and `dash -c` no longer hide a gated run. A commit message with `python analysis/x.py` in backticks inside single quotes is no longer denied. A heredoc written to a file (`cat <<EOF > a.sh`) is not read as shell input, so `bash a.sh` after it passes.
+- Gate: a pipe into a subshell, group, `if`, loop or `case` feeds the shell inside it; `sudo -nu`, `sudo -s`, `mpirun` options with two values and `sbatch -D` / `--chdir` (stdin runs in the job's folder) are read.
+- Gate: a `cd` in a function body is scoped to the body and replayed where the function is called, so `f() { cd tools; }; python analysis/x.py` is no longer allowed by mistake. A `cd` inside a subshell or a pipe stage stays local, `function NAME` on its own line no longer crashes the hook, and `time --` moves no folder.
+- Gate: after `card <hash>`, a bare `approve` takes the plan whose card was just shown, not the newest one.
+- Gate: a shell-run `apply_patch` (Codex) whose patch names gate state is denied, so the heredoc form cannot forge an approval.
+- Gate: the post hook survives an unreadable lockfile or script and symlinked output folders, a `run_in_background` call no longer claims observed outputs, and the notice says the call ran but no receipt was written.
+- Gate: Stop survives invalid UTF-8 and odd lines in `explore.log` and `receipts.jsonl`. `lint_before_stop` resets its cap and marker after a clean stop, so a returning finding blocks again.
+- `verify`: provenance bundles are saved as bytes, so a script with a non-UTF-8 byte or CRLF line ends is bundled as the file that was hashed, with the mode the umask gives.
+- `verify`: a corrupt `gate.json` ends `list`, `status`, `runs`, `explore`, `multiplicity` and `report` in one `verify:` line, not a traceback.
+- `where` reads symlinked step folders, skips a comment under Objective as the aim, ends Purpose at the next heading, and names a deleted focus folder with `focus switch`.
+- Launcher: the shell fallback probes each Python candidate (a pyenv shim that exits 127 is skipped), finds `gate.json` by walking up, and reads `on_error` with shell builtins, so a bare `PATH` still denies.
+- OpenCode: a relative shell `workdir` resolves against the session folder, and two turns that end with the same text each run the stop gate.
+- docs: `gate-json.md` lists all 23 keys and the key counts agree across the reference pages, `init.md` names `gate off`, and the user-invoked skill list in `development.md` is complete. Tests check all three.
+
 ## [0.36.1] - 2026-11-18
 
 Fixes from a Fable review of 0.33.0-0.36.0.
