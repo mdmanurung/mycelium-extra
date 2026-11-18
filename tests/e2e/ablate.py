@@ -37,7 +37,8 @@ ABLATIONS = [
      '(lambda *a: None)("gap", "{}: {} not checked: resolving citations needs', "V-33"),
     # consent guards: protected-state writes (A-9..A-11), exact APPROVE matching (A-12, A-13), session scoping
     # (A-14), the explore grant (A-15), on_error (A-16), and the unresolved-operand rule (A-17)
-    ("A-9", "gate", '    if writes_state(command, root, event.get("cwd") or root):\n', "    if False:\n", "G-04"),
+    ("A-9", "gate", '    if writes_state(command, root, event.get("cwd") or root) or shell_patch_writes_state(\n',
+     '    if False and writes_state(command, root, event.get("cwd") or root) or shell_patch_writes_state(\n', "G-04"),
     ("A-10", "gate", "    if head in SHELLS and any(SHELL_C.match(t) for t in args):\n", "    if False:\n", "G-09"),
     ("A-11", "gate", '    if head == "git":\n        return git_wipes_state(args, ancestor)\n',
      '    if False:\n        return git_wipes_state(args, ancestor)\n', "G-10"),

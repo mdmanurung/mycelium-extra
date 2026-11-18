@@ -256,7 +256,7 @@ class AuditFixTest(Harness):
 
     def test_corrupt_gate_json_is_one_verify_line_not_a_traceback(self):
         gate_json = os.path.join(self.root, ".mycelium-extra", "gate.json")
-        for raw in (b"{bad", b"[]", b"null", b"\xff\xfe{[not json"):
+        for raw in (b"{bad", b"[]", b"null", b'"s"', b"\xff\xfe{[not json"):
             with open(gate_json, "wb") as handle:
                 handle.write(raw)
             for action in ("list", "status", "runs", "explore", "multiplicity"):
