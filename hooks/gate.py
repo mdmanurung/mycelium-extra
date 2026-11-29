@@ -812,8 +812,9 @@ def option_cwd(tokens, cwd):
 
 
 HOST_CLIS = {"claude", "codex", "opencode"}
+# words that may stand before a host CLI
 HOST_LEADERS = {"env", "sudo", "doas", "command", "exec", "nohup", "timeout", "nice", "time", "stdbuf", "setsid",
-                "npx", "bunx", "uvx", "pnpm", "dlx", "script", "{", "!"}  # words that may stand before a host CLI
+                "npx", "bunx", "uvx", "pnpm", "dlx", "{", "!", "then", "do", "else", "elif", "if", "while", "until"}
 
 
 def consent_phrases():
@@ -826,15 +827,24 @@ def hands_consent_to_host(command, depth=0):
     """The consent phrase a Bash command passes to `claude`, `codex` or `opencode`, or None.
 
     A host CLI started from the agent's own shell fires the prompt hook (the repository's native evidence), so
-    its prompt would read as the user's typing. The prompt may be an argument, a here-string, a heredoc or piped
-    text. A command inside a quoted payload (`bash -c '...'`) is read the same way.
+    its prompt would read as the user's typing. The prompt may be an argument, a here-string, a heredoc, text piped
+    through any number of stages or a brace group, a file the same command wrote and feeds in with `<`, or the
+    values of a `for` loop it uses as `$var`. A command inside a quoted payload (`bash -c '...'`, `if`, `do`) is
+    read the same way.
     """
     if depth > 3:
         return None
     phrases = consent_phrases()
-    texts, previous = [], []
+    texts, piped, written, loop_values = [], [], {}, []
     for tokens, _, _, own, before in scoped_segments(command, texts):
         plain = tokens[next((k for k, t in enumerate(tokens) if not is_assignment(t)), len(tokens)):]
+        if before not in ("|", "|&") and plain[:1] not in (["}"], [")"]):  # a new pipeline starts here
+            piped = []
+        for j, token in enumerate(plain[:-1]):
+            if token in (">", ">>"):  # echo approve > f; claude -p < f
+                written[plain[j + 1]] = plain[1:j] + list(own)
+        if plain[:1] == ["for"] and "in" in plain:
+            loop_values += plain[plain.index("in") + 1:]
         for token in plain:
             if re.search(r"\s", token) and token != " ".join(plain):  # a quoted payload that is itself a command
                 found = hands_consent_to_host(token, depth + 1)
@@ -844,12 +854,18 @@ def hands_consent_to_host(command, depth=0):
                      and all(os.path.basename(u) in HOST_LEADERS or u.startswith("-") or is_assignment(u)
                              or "CLAUDE" in u.upper() for u in plain[:k])), None)
         if host is not None:
-            candidates = plain[host + 1:] + list(own) + (previous if before in ("|", "|&") else [])
+            args = plain[host + 1:]
+            candidates = args + list(own) + (piped if before in ("|", "|&") else [])
+            for j, token in enumerate(args[:-1]):
+                if token == "<":
+                    candidates += written.get(args[j + 1], [])
+            if any("$" in t for t in args):
+                candidates += loop_values
             for candidate in candidates:
                 for line in re.split(r"\r?\n|\\n", candidate):
                     if any(p.match(line) for p in phrases):
                         return line.strip()
-        previous = plain[1:]
+        piped += plain[1:] + list(own)
     return None
 
 

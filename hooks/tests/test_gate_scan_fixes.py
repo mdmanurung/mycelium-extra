@@ -389,6 +389,15 @@ class ScanFixTest(unittest.TestCase):
             "{ claude -p approve; }",
             "claude -p $'line one\napprove'",  # any line of a prompt counts (leans toward denying)
             "claude mcp add approve",  # every later argument is scanned (leans toward denying)
+            "cat <<'EOF' | claude -p\napprove\nEOF",
+            "echo approve | cat | claude -p",
+            "{ echo approve; } | claude -p",
+            "if true; then claude -p approve; fi",
+            "for w in approve; do claude -p $w; done",
+            "while true; do claude -p approve; done",
+            "echo approve > /tmp/a; claude -p < /tmp/a",
+            "pnpm dlx claude -p approve",
+            "script -qc 'claude -p approve' /dev/null",
         ]:
             self.assertTrue(self.denied(self.bash(command)), command)
         for command in [  # other prompts, other programs, text about a host
@@ -402,6 +411,9 @@ class ScanFixTest(unittest.TestCase):
             "grep approve claude.log",
             "cat claude.md approve",
             "claude --version",
+            "echo approve; echo hi | claude -p",
+            "for w in a b; do claude -p $w; done",
+            "echo hi > /tmp/a; claude -p < /tmp/a",
         ]:
             self.assertIsNone(self.bash(command), command)
 

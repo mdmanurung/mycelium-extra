@@ -46,7 +46,7 @@ Differences you will see on OpenCode: a deny is a thrown error; a notice is appe
 
 ## Typed commands
 
-Send each as the whole prompt. The hook answers these itself; the agent does not run them, and the gate denies a Bash call that hands one to `claude`, `codex` or `opencode`. A host started some other way is not read. Case is ignored and one trailing `.` or `!` is allowed. A hash is the first 8 hex characters shown on a card.
+Send each as the whole prompt. The hook answers these itself; the agent does not run them, and the gate denies a Bash call that hands one to `claude`, `codex` or `opencode`. The check covers every consent phrase above, including `/goal` and `hints on`/`hints off`, and any later argument that is a whole phrase counts, so `claude mcp add approve` is denied too. A host started some other way is not read; [What the tool does not guarantee](../concepts/not-guaranteed.md) lists the forms that slip through. Case is ignored and one trailing `.` or `!` is allowed. A hash is the first 8 hex characters shown on a card.
 
 | You type | What the hook does | Writes |
 |---|---|---|
