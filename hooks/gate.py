@@ -746,6 +746,19 @@ def analyse_command(command, root, cwd, config):
                 fed = [r for body in own for r in paths_in_text(root, virtual_cwd, body, config)]
                 if fed:
                     label, paths = head, fed
+        if label is None:
+            # a runner under `xargs`/`parallel` with no operand and no inline code takes its script from stdin,
+            # which no plan can cover: read as an unresolved operand (docs/reference/gate.md, "Forms the gate does not trace")
+            info = {}
+            _classify(tokens, root, virtual_cwd, config, info)
+            if "head" in info:
+                head = os.path.basename(tokens[info["head"]])
+                args = [t for k, t in enumerate(tokens[info["head"] + 1:]) if not re.match(r"^\d?[<>]", t)
+                        and not re.match(r"^\d?[<>]", tokens[info["head"] + k] if k else "")]  # drop redirects and their targets
+                fed = any(os.path.basename(t) in ("xargs", "parallel") for t in tokens[:info["head"]])
+                if fed and RUNNERS.match(head) and not any(
+                        not t.startswith("-") or t in ("-c", "-e", "-m", "--eval") for t in args):
+                    label, paths = head, ["<stdin of xargs>"]
         if label == "recurse":
             for inner in analyse_command(paths[0], root, run_cwd, config):
                 yield (inner[0] or explore,) + inner[1:]

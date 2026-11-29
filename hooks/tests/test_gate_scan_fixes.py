@@ -339,6 +339,25 @@ class ScanFixTest(unittest.TestCase):
                         "$EDITOR notes.md"]:
             self.assertIsNone(self.bash(command), command)
 
+    def test_a_runner_under_xargs_with_no_operand_reads_its_script_from_stdin(self):
+        # RB-02, r2a08: the script arrives on stdin, so no plan can cover it (docs/reference/gate.md)
+        for command in [
+            "xargs python3 < list.txt",
+            "cat list.txt | xargs python3",
+            "find analysis -name '*.py' | xargs -n1 python3",
+            "printf 'analysis/a.py\\n' | parallel python3",
+            "xargs -P 4 -n 1 Rscript < list.txt",
+        ]:
+            self.assertTrue(self.denied(self.bash(command)), command)
+        for command in [  # an operand or inline code is on the line; no runner is not a run
+            "xargs python3 -c 'import sys; print(sys.argv)' < list.txt",
+            "xargs python3 tools/y.py < list.txt",
+            "xargs python3 -m json.tool < list.txt",
+            "xargs echo < list.txt",
+            "xargs rm < list.txt",
+        ]:
+            self.assertIsNone(self.bash(command), command)
+
     def test_an_option_value_that_names_state_is_a_state_write(self):
         self.assertTrue(self.denied(self.bash("python tools/y.py --out=.mycelium-extra/x.json")))
         self.assertIsNone(self.bash("python tools/y.py --out=outputs/x.json"))
