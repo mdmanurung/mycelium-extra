@@ -4,6 +4,10 @@ All notable changes to mycelium-extra are listed here, newest first. The format 
 
 ## [Unreleased]
 
+### Fixed
+
+- Gate: a heredoc into a non-shell runner (`python3 - <<'EOF'`, `Rscript - <<'EOF'`) is read as that runner's inline code, like its `-c` form, so a gated run inside it is denied (1.0 review RB-01, R2a F1).
+
 ## [0.36.3] - 2026-11-24
 
 Fault-injection fixes for three hook review findings (roadmap 19, row B8).

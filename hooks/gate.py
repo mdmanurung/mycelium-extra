@@ -737,6 +737,15 @@ def analyse_command(command, root, cwd, config):
                                    if SCRIPT_EXT.search(t)) if r]
                 if fed:
                     label, paths = head, fed
+        if label is None and own:
+            # a heredoc into a non-shell runner (`python3 - <<'EOF'`) is inline code, read like its `-c` form
+            info = {}
+            _classify(tokens, root, virtual_cwd, config, info)
+            head = os.path.basename(tokens[info["head"]]) if "head" in info else ""
+            if RUNNERS.match(head) and head not in SHELLS:
+                fed = [r for body in own for r in paths_in_text(root, virtual_cwd, body, config)]
+                if fed:
+                    label, paths = head, fed
         if label == "recurse":
             for inner in analyse_command(paths[0], root, run_cwd, config):
                 yield (inner[0] or explore,) + inner[1:]

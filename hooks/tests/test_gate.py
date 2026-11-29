@@ -91,6 +91,10 @@ class GateTest(unittest.TestCase):
             "bash analysis/x/run.sh -n",
             "python3 -c \"exec(open('analysis/x.py').read())\"",
             "python3 -c \"import sys; sys.path.insert(0, 'analysis/lib'); import fit\"",
+            # a heredoc into a non-shell runner is that runner's inline code, as with -c (R2a F1)
+            "python3 - <<'EOF'\nimport os; os.system('python analysis/x.py')\nEOF",
+            "python3 - <<'EOF'\nexec(open('analysis/x.py').read())\nEOF",
+            "Rscript - <<'EOF'\nsource('analysis/x.R')\nEOF",
         ]:
             self.assertTrue(self.denied(self.bash(command)), command)
 
@@ -100,7 +104,7 @@ class GateTest(unittest.TestCase):
             "git add analysis/x.py", "python tools/y.py", "ls nbs",
             "command -v sbatch", "command -V snakemake && echo ok",
             "python3 - --contract /tmp/c.json < /plugin/check.py",
-            "python3 - <<'EOF'\nimport os; os.system('python analysis/x.py')\nEOF",
+            "python3 - <<'EOF'\nimport json; print(json.load(open('analysis/b04/outputs/numbers.json')))\nEOF",
             "python tools/plot.py analysis/b04/outputs/numbers.json",
             # inline probes that read gated data or folders run no gated code
             "python3 -c \"import anndata; print(anndata.read_h5ad('analysis/x/data/a.h5ad'))\"",
