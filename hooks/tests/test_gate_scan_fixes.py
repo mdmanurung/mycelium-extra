@@ -102,6 +102,8 @@ class ScanFixTest(unittest.TestCase):
             "cat <<EOF | bash\nRscript analysis/x.R\nEOF",
             "echo 'Rscript analysis/x.R' | bash",
             "sh -s <<EOF\npython analysis/x.py\nEOF",
+            # UD-01 (RB-01): a heredoc into a non-shell runner is its inline code, read like `-c`
+            "Rscript - <<EOF\nsource('analysis/x.R')\nEOF",
         ]:
             self.assertTrue(self.denied(self.bash(command)), command)
         for command in [
@@ -111,7 +113,6 @@ class ScanFixTest(unittest.TestCase):
             "python3 - <<EOF\nimport os\nEOF",
             # another language's stdin is not shell: scanning it as shell would deny plain data
             "echo \"open('analysis/x.py','w')\" | python3",
-            "Rscript - <<EOF\nsource('analysis/x.R')\nEOF",
         ]:
             self.assertIsNone(self.bash(command), command)
 
@@ -347,12 +348,17 @@ class ScanFixTest(unittest.TestCase):
             "find analysis -name '*.py' | xargs -n1 python3",
             "printf 'analysis/a.py\\n' | parallel python3",
             "xargs -P 4 -n 1 Rscript < list.txt",
+            "ls | xargs python3 2>/dev/null",
+            "ls | xargs python3 2> err.txt",
+            "ls | xargs python3 > out.txt",
+            "ls | xargs python3 2>&1",
         ]:
             self.assertTrue(self.denied(self.bash(command)), command)
         for command in [  # an operand or inline code is on the line; no runner is not a run
             "xargs python3 -c 'import sys; print(sys.argv)' < list.txt",
             "xargs python3 tools/y.py < list.txt",
             "xargs python3 -m json.tool < list.txt",
+            "ls | xargs python3 -c 'print(1)' 2> err.txt",
             "xargs echo < list.txt",
             "xargs rm < list.txt",
         ]:

@@ -753,12 +753,20 @@ def analyse_command(command, root, cwd, config):
             _classify(tokens, root, virtual_cwd, config, info)
             if "head" in info:
                 head = os.path.basename(tokens[info["head"]])
-                args = [t for k, t in enumerate(tokens[info["head"] + 1:]) if not re.match(r"^\d?[<>]", t)
-                        and not re.match(r"^\d?[<>]", tokens[info["head"] + k] if k else "")]  # drop redirects and their targets
+                rest = tokens[info["head"] + 1:]  # drop redirects: the `2` of `2>`, the operator, and its target
+                args, skip = [], False
+                for k, t in enumerate(rest):
+                    if skip:
+                        skip = False
+                    elif re.match(r"^&?[<>]+&?$", t):
+                        skip = True
+                    elif not re.match(r"^&?[<>]", t) and not (
+                            t.isdigit() and k + 1 < len(rest) and re.match(r"^[<>]", rest[k + 1])):
+                        args.append(t)
                 fed = any(os.path.basename(t) in ("xargs", "parallel") for t in tokens[:info["head"]])
                 if fed and RUNNERS.match(head) and not any(
                         not t.startswith("-") or t in ("-c", "-e", "-m", "--eval") for t in args):
-                    label, paths = head, ["<stdin of xargs>"]
+                    label, paths = head, []
         if label == "recurse":
             for inner in analyse_command(paths[0], root, run_cwd, config):
                 yield (inner[0] or explore,) + inner[1:]
