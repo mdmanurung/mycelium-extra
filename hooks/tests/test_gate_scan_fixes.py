@@ -386,6 +386,9 @@ class ScanFixTest(unittest.TestCase):
             "bash -c 'claude -c -p approve'",
             "x=1 claude -c -p approve",
             "cd . && opencode run 'approve' 2>&1",
+            "{ claude -p approve; }",
+            "claude -p $'line one\napprove'",  # any line of a prompt counts (leans toward denying)
+            "claude mcp add approve",  # every later argument is scanned (leans toward denying)
         ]:
             self.assertTrue(self.denied(self.bash(command)), command)
         for command in [  # other prompts, other programs, text about a host

@@ -813,7 +813,7 @@ def option_cwd(tokens, cwd):
 
 HOST_CLIS = {"claude", "codex", "opencode"}
 HOST_LEADERS = {"env", "sudo", "doas", "command", "exec", "nohup", "timeout", "nice", "time", "stdbuf", "setsid",
-                "npx", "bunx", "uvx", "pnpm", "dlx", "script"}  # words that may stand before a host CLI
+                "npx", "bunx", "uvx", "pnpm", "dlx", "script", "{", "!"}  # words that may stand before a host CLI
 
 
 def consent_phrases():
