@@ -2356,6 +2356,19 @@ class LauncherTest(GateTest):
     """Every gate test again, through the entry point hooks.json calls."""
     entry = LAUNCHER
 
+    def test_leading_cd_from_above_the_repository_is_gated(self):
+        # RB-04: the shell sits in the folder above the repository, and no word names a path with a slash
+        # that reaches it, so only the leading cd shows which repository the call runs in.
+        parent = os.path.dirname(self.root)
+        name = os.path.basename(self.root)
+        for command in ["cd {} && python3 analysis/a.py", "pushd {} && python3 analysis/a.py",
+                        "cd {}; Rscript analysis/a.R", "cd -- {} && cd analysis && python3 a.py"]:
+            self.assertTrue(self.denied(self.bash(command.format(name), cwd=parent)), command)
+        self.assertFalse(self.denied(self.bash("cd {} && ls".format(name), cwd=parent)))
+        other = tempfile.mkdtemp()  # control: a folder that is not in any gated repository stays ungated
+        self.addCleanup(shutil.rmtree, other)
+        self.assertFalse(self.denied(self.bash("cd {} && python3 analysis/a.py".format(other), cwd=parent)))
+
 
 class LauncherOnlyTest(unittest.TestCase):
     def run_launcher(self, stdin, code=None):

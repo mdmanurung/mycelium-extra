@@ -59,6 +59,31 @@ def targets(event):
     return found
 
 
+def leading_cd_folder(event, cwd):
+    """The folder a leading `cd X` / `pushd X` of a Bash command moves to, or None when it has none.
+
+    `cd proj && python3 analysis/a.py` from the folder above the repository names no path with a
+    slash, so only this move shows which repository the call runs in.
+    """
+    data = event.get("tool_input") if isinstance(event.get("tool_input"), dict) else {}
+    command = data.get("command") or data.get("cmd") or ""
+    if isinstance(command, list):
+        command = " ".join(str(word) for word in command)
+    if not isinstance(command, str) or not ("cd" in command or "pushd" in command):
+        return None
+    try:
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        from shellwords import cd_target, segments
+        folder = None
+        for tokens in segments(command):
+            if tokens[0] not in ("cd", "pushd"):
+                break
+            folder = cd_target(folder or cwd, tokens)
+        return str(folder) if folder else None
+    except Exception:  # an unreadable command, or an interpreter too old for shellwords: no move is followed
+        return None
+
+
 def event_root(event):
     """The gate root for this event: the event cwd's, else the root of a path the call names.
 
@@ -70,6 +95,11 @@ def event_root(event):
     root = find_root(cwd)
     if root is not None:
         return root
+    moved = leading_cd_folder(event, cwd)
+    if moved:
+        root = find_root(moved)
+        if root is not None:
+            return root
     for target in targets(event):
         target = os.path.expanduser(target)
         path = target if os.path.isabs(target) else os.path.join(cwd, target)
