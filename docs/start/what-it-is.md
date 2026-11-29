@@ -2,7 +2,7 @@
 
 **The intent.** An LLM agent can plan, write and run analysis code faster than you can read it. Mycelium Extra keeps the decisions with you and leaves a record you can check. It is a plugin for Claude Code, Codex and OpenCode, and the habits it teaches work with any tool: see [the method](method.md).
 
-You stay in charge. Only you can approve a plan, a freeze or a review packet, by typing the approval yourself. The agent cannot type it for you.
+You stay in charge. Only you can approve a plan, a freeze or a review packet, by typing the approval yourself. The gate reads these only from your prompt, and it denies a Bash call that hands them to `claude`, `codex` or `opencode`. A script that starts a host some other way is not read.
 
 ![The researcher decides, the agent proposes and executes within approved work, and the saved records show what was observed and what could not be checked.](../figures/roles.svg)
 

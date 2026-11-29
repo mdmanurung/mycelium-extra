@@ -6,6 +6,7 @@ All notable changes to mycelium-extra are listed here, newest first. The format 
 
 ### Fixed
 
+- Gate: a Bash call that hands a consent phrase (`approve`, `gate off`, `allow explore`, `freeze <hash>`, `send packet`, `confirm write`, `/goal`) to `claude`, `codex` or `opencode` is denied, as an argument, a here-string, a heredoc, piped text or a `bash -c` payload; the five "the agent cannot type it" sentences now say what the gate reads (1.0 review RB-03, R2a F3, R7-03).
 - Gate: a runner under `xargs` or `parallel` with no operand and no inline code (`xargs python3 < list.txt`, `find analysis -name '*.py' | xargs -n1 python3`) is denied, because its script arrives on stdin and no plan can cover it; this matches `docs/reference/gate.md`. `-c`, `-e`, `-m` and a script operand on the line still pass, and a redirect on the runner (`2>/dev/null`, `2> err.txt`) no longer hides it; the guide and Limits text no longer say `xargs python3` is untraced (1.0 review RB-02, R2a F2).
 - Gate: a heredoc into a non-shell runner (`python3 - <<'EOF'`, `Rscript - <<'EOF'`) is read as that runner's inline code, like its `-c` form, so a gated run inside it is denied (1.0 review RB-01, R2a F1).
 

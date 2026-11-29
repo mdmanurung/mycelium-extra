@@ -203,7 +203,7 @@ Mycelium's `analyze` skill tells the agent to run scilintr after every code writ
 
 ## Switching the gate off
 
-Type `gate off` to switch the whole gate off for this repository, for example while you develop a package. Runs then need no approved plan, the Stop hook pins no plans, and no receipts are written. `gate on` switches it back; approvals given before stay valid. Only you can type it: the agent cannot send a prompt.
+Type `gate off` to switch the whole gate off for this repository, for example while you develop a package. Runs then need no approved plan, the Stop hook pins no plans, and no receipts are written. `gate on` switches it back; approvals given before stay valid. The gate reads it only from your prompt, and it denies a Bash call that hands it to `claude`, `codex` or `opencode`. A script that starts a host some other way is not read.
 
 Claude Code's `/goal <condition>` pauses the gate the same way, for that session only. The pause ends when Claude Code reports the goal met or impossible, or when you type `/goal clear`. Other sessions keep the gate. The gate reads the goal's state from the `goal_status` lines Claude Code 2.1.316 writes to the transcript.
 

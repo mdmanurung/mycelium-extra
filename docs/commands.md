@@ -4,7 +4,7 @@ Look-up page. For a guided run, start with the [walkthrough](walkthrough.md).
 
 ## Typed commands
 
-Send each as the whole message. The gate answers these itself; the agent cannot type them for you. Case is ignored. A hash is the 8 hex characters on a card.
+Send each as the whole message. The gate answers these itself; the gate reads them only from your prompt and denies a Bash call that hands them to `claude`, `codex` or `opencode`. A script that starts a host some other way is not read. Case is ignored. A hash is the 8 hex characters on a card.
 
 | You type | Meaning |
 |---|---|

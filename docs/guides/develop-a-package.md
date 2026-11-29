@@ -4,7 +4,7 @@ Package work needs fewer approvals than a reportable analysis, but the same care
 
 ## What you control here
 
-- **Your typed word:** `gate off` and `gate on` for the repository; `/goal <condition>` and `/goal clear` for one Claude Code session. The agent cannot type them for you.
+- **Your typed word:** `gate off` and `gate on` for the repository; `/goal <condition>` and `/goal clear` for one Claude Code session. The gate reads them only from your prompt and denies a Bash call that hands them to `claude`, `codex` or `opencode`; a script that starts a host some other way is not read.
 - **Shown to you:** one line when the gate switches off or on, or when a `/goal` pause starts or ends.
 - **To say no:** type `gate on`. It also ends this session's `/goal` pause.
 

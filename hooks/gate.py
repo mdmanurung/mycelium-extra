@@ -811,6 +811,48 @@ def option_cwd(tokens, cwd):
     return cwd
 
 
+HOST_CLIS = {"claude", "codex", "opencode"}
+HOST_LEADERS = {"env", "sudo", "doas", "command", "exec", "nohup", "timeout", "nice", "time", "stdbuf", "setsid",
+                "npx", "bunx", "uvx", "pnpm", "dlx", "script"}  # words that may stand before a host CLI
+
+
+def consent_phrases():
+    """The messages only the user may send: each pattern takes the whole message."""
+    return (APPROVE, EXPLORE_GRANT, HINTS_TOGGLE, GATE_TOGGLE, GOAL, CARD_ASK, FREEZE,
+            re.compile(r"^\s*" + SEND_PACKET.pattern), re.compile(r"^\s*" + CONFIRM_WRITE.pattern))
+
+
+def hands_consent_to_host(command, depth=0):
+    """The consent phrase a Bash command passes to `claude`, `codex` or `opencode`, or None.
+
+    A host CLI started from the agent's own shell fires the prompt hook (the repository's native evidence), so
+    its prompt would read as the user's typing. The prompt may be an argument, a here-string, a heredoc or piped
+    text. A command inside a quoted payload (`bash -c '...'`) is read the same way.
+    """
+    if depth > 3:
+        return None
+    phrases = consent_phrases()
+    texts, previous = [], []
+    for tokens, _, _, own, before in scoped_segments(command, texts):
+        plain = tokens[next((k for k, t in enumerate(tokens) if not is_assignment(t)), len(tokens)):]
+        for token in plain:
+            if re.search(r"\s", token) and token != " ".join(plain):  # a quoted payload that is itself a command
+                found = hands_consent_to_host(token, depth + 1)
+                if found:
+                    return found
+        host = next((k for k, t in enumerate(plain) if os.path.basename(t) in HOST_CLIS
+                     and all(os.path.basename(u) in HOST_LEADERS or u.startswith("-") or is_assignment(u)
+                             or "CLAUDE" in u.upper() for u in plain[:k])), None)
+        if host is not None:
+            candidates = plain[host + 1:] + list(own) + (previous if before in ("|", "|&") else [])
+            for candidate in candidates:
+                for line in re.split(r"\r?\n|\\n", candidate):
+                    if any(p.match(line) for p in phrases):
+                        return line.strip()
+        previous = plain[1:]
+    return None
+
+
 def writes_state(command, root, cwd):
     """True if the command visibly writes into the gate's state folder.
 
@@ -3284,6 +3326,11 @@ def on_tool(event, root, config):
     if writes_state(command, root, event.get("cwd") or root):
         return deny("mycelium-extra: this command appears to modify {}/, which holds gate state. "
                     "Reading it is fine; changing it is the user's call.".format(STATE_DIR))
+    phrase = hands_consent_to_host(command)
+    if phrase:
+        return deny("mycelium-extra: this command sends `{}` to a host CLI (claude, codex or opencode). That "
+                    "text is the user's consent word, and a host reads it as the user's own message. Ask the "
+                    "user to type it.".format(phrase))
     approvals = None
     blocked, stale, unchecked = [], [], []
     repins, firsts = [], []
