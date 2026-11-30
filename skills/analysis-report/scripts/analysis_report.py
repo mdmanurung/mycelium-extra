@@ -98,8 +98,11 @@ def mermaid(snakefiles, steps):
     return "\n".join(lines)
 
 
+FLAT_LABEL = "not labelled (flat layout)"  # a flat outputs/ has no run name; the layout is not one
+
+
 def run_label(run):
-    """The run's label: `run:` of RUN.txt, else the folder name; "flat layout" for old analyses;
+    """The run's label: `run:` of RUN.txt, else the folder name; "not labelled (flat layout)" for old analyses with no run name;
     "outputs/ (steps)" plus the date of the last logs/CHANGES.md entry for a steps layout."""
     if run is None:
         return None
@@ -107,7 +110,7 @@ def run_label(run):
         change = ap.last_change(os.path.dirname(run["path"]))
         return "outputs/ (steps)" + (", last change " + change[3:13] if change else "")
     if run["layout"] == "flat":
-        return "flat layout"
+        return FLAT_LABEL
     return (run["run_txt"] or {}).get("run") or run["name"]
 
 
@@ -193,7 +196,7 @@ def outputs_row(dest, name, run, date):
     """Write the render into the analysis doc's `## Outputs` table (one row per path, replaced on a rerun) and
     the run cell of reports/README.md. Returns the lines to print."""
     path = "reports/{}.html".format(name)
-    row = "| {} | Quarto report (rendered {}, run {}) |".format(path, date, run)
+    row = "| {} | Quarto report (rendered {}, run{} {}) |".format(path, date, ":" if run == FLAT_LABEL else "", run)
     doc = ap.find_doc(dest)
     if doc is None:
         return ["refused: no <NAME>.md or README.md to hold the Outputs table"]

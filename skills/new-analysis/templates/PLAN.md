@@ -43,7 +43,7 @@ Without them a path in the Step column is a broad grant (any arguments). `define
 
 Plots are the primary artifacts for interpreting results. For each question, name
 the saved figure path, source output, comparison, and visual check. Include figure
-scripts in the Plan table and figure paths on the approved brief's `Outputs:` line.
+scripts in the Plan table and figure paths on the approved brief's `Outputs:` line. For manuscript panels, add each panel's `source_data/<panel>.tsv` there too, so verify gives each table a producer.
 Every conclusion must link its inspected figure and panel. Use an interpretive
 table only with an explicit reason a plot cannot convey the evidence.
 

@@ -235,6 +235,27 @@ class RunLayoutTest(unittest.TestCase):
         self.assertFalse(os.path.exists(os.path.join(self.dest, "reports", "README.md")))
 
 
+class FlatLayoutTest(unittest.TestCase):
+    """A flat outputs/ has no run name: the row says so instead of showing the layout as one."""
+
+    run_script, read, tearDown = RunLayoutTest.run_script, RunLayoutTest.read, RunLayoutTest.tearDown
+
+    def setUp(self):
+        self.root = os.path.realpath(tempfile.mkdtemp())
+        subprocess.run(["git", "-C", self.root, "init", "-q"], check=True)
+        self.dest = os.path.join(self.root, "nbs", "demo")
+        write(os.path.join(self.dest, "README.md"), RUN_DOC)
+        write(os.path.join(self.dest, "code", "01_fit.py"), "1\n")
+        write(os.path.join(self.dest, "outputs", "01_a.png"))
+
+    def test_outputs_row_does_not_present_the_layout_as_a_run_name(self):  # R4-16
+        out = self.run_script("--dry-run")
+        self.assertEqual(json.loads(out[:out.rindex("}") + 1])["outputs"]["layout"], "flat")
+        self.run_script("--outputs-row", "--date=2026-11-12")
+        self.assertIn("run: not labelled (flat layout)", self.read("README.md"))
+        self.assertNotIn("run flat layout", self.read("README.md"))
+
+
 class StepsLayoutTest(unittest.TestCase):
     """A steps layout: outputs/<stem>/ per script, an old run folder left beside it."""
 

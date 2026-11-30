@@ -322,6 +322,14 @@ class NewAnalysisTest(ScaffoldCase):
         self.assertEqual(contract["figures"][0]["outputs"], ["analysis/demo-run/outputs/panels/figures/Fig1a.pdf"])
         self.assertEqual(self.audit().returncode, 3)  # nothing released yet: a gap, never a pass
 
+    def test_panels_tell_the_user_to_declare_each_source_data_table_on_outputs(self):  # R3b-12
+        out = self.scaffold("--panels=Fig1a.R,Fig1b.py")
+        self.assertIn("Outputs:", out)
+        for panel in ("Fig1a", "Fig1b"):
+            self.assertIn("analysis/demo-run/outputs/panels/source_data/{}.tsv".format(panel), out)
+        retrofit = self.scaffold("--panels=Fig1a.R,Fig1b.py")  # a retrofit prints it too
+        self.assertIn("outputs/panels/source_data/Fig1b.tsv", retrofit)
+
     def test_qmd_steps_render_through_a_quarto_project(self):
         out = self.scaffold("--steps=01_prep.qmd,02_fit.qmd", "--lang=python", "--data=data/anndatas/cells.h5ad")
         self.assertIn("rendered by quarto", out)
