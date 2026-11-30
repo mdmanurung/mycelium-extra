@@ -30,7 +30,7 @@ Example: a script you approved is edited. The next run is not blocked, but the g
 
 **A gap is never shown as clean.**
 
-If a check could not run, timed out, could not be parsed or was cut short, the tool says so and does not count it as a pass. `verify` ends with `CONFORMS`, `CONFORMS_WITH_GAPS` or `DOES_NOT_CONFORM`, and a missing check can never produce plain `CONFORMS`. The tool also keeps numbers an agent wrote out of the record unless they are tied to an output cell, and it never loosens a contract or threshold to make a check pass. Read [Gaps and passes](gaps-and-passes.md) for how to read a status.
+If a check `verify` runs could not run, timed out, could not be parsed or was cut short, the tool says so and does not count it as a pass. A run the gate never read, or a hook the host killed at its timeout, leaves no record to check; see [Limits](../approval-gate.md#limits). `verify` ends with `CONFORMS`, `CONFORMS_WITH_GAPS` or `DOES_NOT_CONFORM`, and a missing check can never produce plain `CONFORMS`. The tool also keeps numbers an agent wrote out of the record unless they are tied to an output cell, and it never loosens a contract or threshold to make a check pass. Read [Gaps and passes](gaps-and-passes.md) for how to read a status.
 
 Example: a citation is checked offline. The tool cannot reach a service, so the citation is reported as "not checked (offline)", a gap, and the plan reads `CONFORMS_WITH_GAPS` until you resolve it or say in the write-up that it was not machine-checked.
 

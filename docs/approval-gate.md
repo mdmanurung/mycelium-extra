@@ -29,7 +29,7 @@ approve
 
 Before each shell call, the gate denies a gated run unless an approval from the last `approval_hours` (default 24) names it. Two kinds of run are gated:
 
-- **Scripts** under `gated_paths` (default `analysis/**`, `nbs/**`), however they are started: by interpreter, directly, through `conda run`, `uv run`, `env`, `srun`, `timeout`, and similar wrappers.
+- **Scripts** under `gated_paths` (default `analysis/**`, `nbs/**`), however they are started, of the command forms the gate reads (see [Limits](#limits)): by interpreter, directly, through `conda run`, `uv run`, `env`, `srun`, `timeout`, and similar wrappers.
 - **Commands** in `gated_commands` (default `sbatch`, `snakemake`, `nextflow`). A dry run is gated too, because a Snakefile is Python.
 
 Only the plan table's **Step** column grants a run. A path in a Choice, Validation or Source cell, in prose, or in a citation approves nothing. Name each script by its project-relative path, or an enclosing folder at least two levels deep. Write paths literally: a `$VAR`, `$(...)` or loop variable cannot be resolved and is denied. Reading files (`cat`, `rg`, `git`) is never gated.
