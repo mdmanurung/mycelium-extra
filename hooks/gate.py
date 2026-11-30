@@ -874,7 +874,9 @@ def analyse_command(command, root, cwd, config):
             if RUNNERS.match(head) and head not in SHELLS:
                 fed = [r for r in (gated_rel(root, virtual_cwd, t, config) for t in parts[index - 1][0][1:]
                                    if SCRIPT_EXT.search(t)) if r]
-                if fed:
+                # `echo analysis/x.py | xargs python3 -V`: xargs appends the path, the flag ends the run first
+                via_xargs = any(os.path.basename(t) in ("xargs", "parallel") for t in ctokens[:info["head"]])
+                if fed and not (via_xargs and info_flag_only(head, runner_args(ctokens[info["head"] + 1:]))):
                     label, paths = head, fed
         if label is None and own:
             # a heredoc into a non-shell runner (`python3 - <<'EOF'`) is inline code, read like its `-c` form
@@ -892,18 +894,9 @@ def analyse_command(command, root, cwd, config):
             _classify(ctokens, root, virtual_cwd, config, info)
             if "head" in info:
                 head = os.path.basename(ctokens[info["head"]])
-                rest = ctokens[info["head"] + 1:]  # drop redirects: the `2` of `2>`, the operator, and its target
-                args, skip = [], False
-                for k, t in enumerate(rest):
-                    if skip:
-                        skip = False
-                    elif re.match(r"^&?[<>]+&?$", t):
-                        skip = True
-                    elif not re.match(r"^&?[<>]", t) and not (
-                            t.isdigit() and k + 1 < len(rest) and re.match(r"^[<>]", rest[k + 1])):
-                        args.append(t)
+                args = runner_args(ctokens[info["head"] + 1:])
                 fed = any(os.path.basename(t) in ("xargs", "parallel") for t in ctokens[:info["head"]])
-                if fed and RUNNERS.match(head) and not any(
+                if fed and RUNNERS.match(head) and not info_flag_only(head, args) and not any(
                         not t.startswith("-") or t in ("-c", "-e", "-m", "--eval") for t in args):
                     label, paths = head, []
         if label is None and copies:
@@ -932,6 +925,28 @@ def analyse_command(command, root, cwd, config):
                 yield (inner[0] or explore,) + inner[1:]
         if label:
             yield explore, label, paths, " ".join(tokens), tokens, run_cwd
+
+
+def runner_args(rest):
+    """The arguments after a runner, without redirects: the `2` of `2>`, the operator and its target."""
+    args, skip = [], False
+    for k, t in enumerate(rest):
+        if skip:
+            skip = False
+        elif re.match(r"^&?[<>]+&?$", t):
+            skip = True
+        elif not re.match(r"^&?[<>]", t) and not (
+                t.isdigit() and k + 1 < len(rest) and re.match(r"^[<>]", rest[k + 1])):
+            args.append(t)
+    return args
+
+
+def info_flag_only(head, args):
+    """Whether a runner's arguments are one info flag, which ends the run before any script argument that
+    `xargs` appends is read (checked: `python3 -V x.py`, `python3 -h x.py`, `bash --version x.sh`). Rscript and
+    the other runners are not checked, and bash `-h` is the hashall option, so they stay unmatched."""
+    return bool(re.match(r"^python[\d.]*t?$", head) and args in (["-V"], ["-VV"], ["-h"], ["--version"], ["--help"])
+                or head == "bash" and args in (["--version"], ["--help"]))
 
 
 def single_shell_command(command, root, cwd, config):

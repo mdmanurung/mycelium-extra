@@ -364,6 +364,41 @@ class ScanFixTest(unittest.TestCase):
         ]:
             self.assertIsNone(self.bash(command), command)
 
+    def test_an_info_flag_alone_on_a_fed_runner_runs_no_script(self):
+        # the flag ends the run before the script xargs appends is read (python3 -V x.py, bash --version x.sh)
+        for command in [
+            "xargs python3 -V < list.txt",
+            "xargs python3 --version",
+            "xargs python3 --help",
+            "xargs python3 -h",
+            "xargs python3.12 -VV",
+            "echo analysis/x.py | xargs python3 -V",
+            "ls analysis/*.py | xargs -n1 python3 --version",
+            "echo analysis/x.py | parallel python3 -V",
+            "xargs bash --version",
+            "xargs bash --help",
+        ]:
+            self.assertIsNone(self.bash(command), command)
+        for command in [  # an extra argument, another flag, or a runner not checked stays denied
+            "xargs python3 -V -V",
+            "xargs python3 -V -u < list.txt",
+            "xargs python3 --version --help",
+            "xargs python3 --help-env",
+            "xargs python3 -VV -V",
+            "xargs python3 -VX",
+            "xargs python3 -u",
+            "xargs python3 -",
+            "xargs bash -h",
+            "xargs bash -V",
+            "xargs bash -x",
+            "xargs sh --version",
+            "xargs Rscript --version",
+            "xargs Rscript --help",
+            "xargs perl --version",
+            "xargs node --version",
+        ]:
+            self.assertTrue(self.denied(self.bash(command)), command)
+
     def test_a_consent_phrase_handed_to_a_host_cli_is_denied(self):
         # RB-03, R2a F3: a host started from Bash fires the prompt hook, so its prompt reads as the user's typing
         for command in [

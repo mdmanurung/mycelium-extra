@@ -4,6 +4,10 @@ All notable changes to mycelium-extra are listed here, newest first. The format 
 
 ## [Unreleased]
 
+### Fixed
+
+- Gate: `xargs python3 -V`, `--version`, `-h`, `--help` and `-VV`, and `xargs bash --version` / `--help`, are no longer denied, because the flag ends the run before it reads a script xargs appends. Any extra argument, and `Rscript`, `sh`, `perl`, `node` and the rest, stay denied.
+
 ## [0.39.0] - 2026-11-30
 
 The 2026-11-13 hardening sweep (branch round3-land), ported onto 0.38.0. Most fixes close ways a gated run or a gate-state write got past the gate.
