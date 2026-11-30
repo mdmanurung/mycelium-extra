@@ -33,7 +33,7 @@ The skills, from planning to hand-off:
 - `new-analysis` scaffolds one [analysis layout](docs/concepts/analysis-layout.md) that every skill reads: each script writes its own `outputs/<script stem>/` folder and a rerun overwrites it, `logs/CHANGES.md` records what changed, older `run_<date>` folders are still read, figures and their source data share a stem, and the analysis doc's Outputs table indexes every report and verify record. Plots use `ggpubr::theme_pubr` through a scaffolded `code/theme.R` or `theme.py`.
 - `analysis-report` fills the Quarto report, the record; `analysis-report artifact` builds a one-off evaluation page, checked for invented numbers, and publishes it only after you agree.
 - `handoff` writes `HANDOFF.md`; `handoff test` has a fresh reader try it, or a filled report, from a staged copy and lists what it could not follow.
-- `repo-setup`, `plan-review`, `questionnaire`, `harden`, `idea`,
+- `repo-setup`, `plan-review`, `questionnaire`, `grill-visual`, `harden`, `idea`,
   `idea-triage`, `decision-status` and `data-contract-check` cover setup, review,
   continuity, and checks. `DESIGN.md` at the root holds the one colour and type set the generated pages use.
 - `check-first`, `diagnose-result`, `improve-structure` and `glossary` are skills you invoke. `check-first` writes the check for a deciding step before its code. `diagnose-result` finds why a result looks wrong, unstable or slow. `improve-structure` reviews how an analysis is organised and hands your pick to `grill`. `glossary` fixes an analysis's terms and logs exploratory loops. They add no hook or gate.

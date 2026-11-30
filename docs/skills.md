@@ -106,6 +106,10 @@ Writes a short `HANDOFF.md` for a fresh session: the goal, the next action, the 
 
 Writes the questions only a PI, core facility or collaborator can answer into a Markdown file to send them. See [questionnaire](https://github.com/mdmanurung/mycelium-extra/blob/main/docs/reference/skills/questionnaire.md).
 
+## grill-visual
+
+Builds one slide deck from a grill's open decisions: per question the options, a consequences matrix, one saved figure and a copy button per answer. See [grill-visual](https://github.com/mdmanurung/mycelium-extra/blob/main/docs/reference/skills/grill-visual.md).
+
 ## idea
 
 Parks a passing idea without a question. See [idea](https://github.com/mdmanurung/mycelium-extra/blob/main/docs/reference/skills/idea.md).

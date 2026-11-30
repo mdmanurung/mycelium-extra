@@ -68,6 +68,8 @@ Recommended: (a), because <reason>
 ...
 ```
 
+When a round holds an open impactful-choice row, offer `grill-visual` in one line: the user types it ([../grill-visual/SKILL.md](../grill-visual/SKILL.md)) to see the options, consequences and saved figures on one page. The answers still come back in chat.
+
 ## 4. Converge, brief, and wait
 
 After each answer, check: **would plausible answers to any remaining user-owned unknown change the plan?** If not, stop.

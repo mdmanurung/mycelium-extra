@@ -54,6 +54,7 @@ Add a tool when the project needs it. You do not need all eighteen skills.
 | A predictable analysis folder | `new-analysis` |
 | An independent challenge before approval | `plan-review` |
 | Questions only a PI or collaborator can answer | `questionnaire` |
+| Open grill decisions you want to see with figures and consequences | `grill-visual` |
 | Continuity between sessions | `handoff` |
 | A check that a fresh reader can follow the handoff or the report | `handoff test` |
 | A quick, shareable read of whether a run answered the question | `analysis-report artifact <folder>` |

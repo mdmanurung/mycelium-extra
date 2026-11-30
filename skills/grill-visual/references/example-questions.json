@@ -1,0 +1,1271 @@
+{
+ "slug": "example",
+ "title": "Grill Deck",
+ "questions": [
+  {
+   "id": "q1",
+   "ud": "UD-25",
+   "short": "Claim wording",
+   "question": "How should the README and paper word the central claim?",
+   "why": [
+    "The README says a covered run that was never approved is denied.",
+    "The docs list exceptions to that."
+   ],
+   "gloss": "Gate = the approval check. Held-out = test cases kept aside.",
+   "trade": {
+    "text": "The code fixes are already decided. Only the wording is open.",
+    "tag": "stated",
+    "src": "PLAN.md:180, 181, 183 (UD-01, UD-02, UD-04)"
+   },
+   "keyline": "Recorded = your 2026-11-26 answer. No option is recommended.",
+   "details": [
+    "`README.md:10-12` says a covered run that was never approved is denied.",
+    "No recommendation. Order is not a ranking. No package default applies (PLAN.md:125).",
+    "Option numbers are this page's own. PLAN.md names only \"measured wording\" and \"keep the claim and fix the code paths first\"."
+   ],
+   "recorded": {
+    "key": "1",
+    "date": "2026-11-26",
+    "src": "PLAN.md:193"
+   },
+   "matrix_note": "Options 1, 2 and 4 quote no number. Option 3 quotes one, with seven caveats.",
+   "options": [
+    {
+     "key": "1",
+     "name": "Scope the claim",
+     "gist": "Scope it, link to Limits, state no rate.",
+     "full": "Scope the claim to \"of the command forms it reads\". Link to Limits. State no rate. The code fixes stay in their own rows.",
+     "undo": {
+      "text": "easy",
+      "tag": "stated"
+     },
+     "basis": [
+      {
+       "tag": "stated",
+       "text": "Effort 2 h (RB-13), docs only.",
+       "src": "PLAN.md:25"
+      },
+      {
+       "tag": "unknown",
+       "text": "Merged option 5, a later rate: no effort figure, no plan row."
+      },
+      {
+       "tag": "stated",
+       "text": "Undo: docs only, a read-only row.",
+       "src": "findings-R7.md R7-12"
+      },
+      {
+       "tag": "judgement",
+       "text": "Merged option 5: the scoped sentence is easy to change. A rate added later has the cost shown in option 3."
+      }
+     ],
+     "hours": 2
+    },
+    {
+     "key": "2",
+     "name": "Fix code, keep the claim",
+     "gist": "Fix RB-01, RB-02, RB-04. Change no wording.",
+     "full": "Keep the unconditional claim. Fix the code paths (RB-01, RB-02, RB-04) and change no wording.",
+     "undo": {
+      "text": "by commit",
+      "tag": "judgement"
+     },
+     "basis": [
+      {
+       "tag": "estimate",
+       "text": "Effort 7 h if all three are fixed: RB-01 3 h, RB-02 2 h, RB-04 2 h.",
+       "src": "PLAN.md:13, 14, 16 (each row says \"fix or document\")"
+      },
+      {
+       "tag": "estimate",
+       "text": "1.5 h if all three are only documented, at 0.5 h each.",
+       "src": "PLAN.md:13, 14, 16"
+      },
+      {
+       "tag": "judgement",
+       "text": "Undo: code reverts by commit."
+      },
+      {
+       "tag": "note",
+       "text": "Real sessions run hooks from the live tree. Land it in a worktree with a gate diff.",
+       "src": "memory: working-tree-is-live (not a repo file)"
+      }
+     ],
+     "hours": 7,
+     "hours_if_only_documented": 1.5
+    },
+    {
+     "key": "3",
+     "name": "State a rate now",
+     "gist": "Quote a measured rate in the README.",
+     "full": "State a measured rate in the README now. PLAN.md does not say whether the sentence is also scoped.",
+     "undo": {
+      "text": "hard in a paper",
+      "tag": "judgement"
+     },
+     "basis": [
+      {
+       "tag": "unknown",
+       "text": "Effort: no figure in the repo."
+      },
+      {
+       "tag": "judgement",
+       "text": "Undo: the edit is easy. A rate quoted in a paper is hard to retract."
+      }
+     ]
+    },
+    {
+     "key": "4",
+     "name": "Fix code and scope claim",
+     "gist": "Options 1 and 2 together.",
+     "full": "Options 1 and 2 together: scope the claim, state no rate, and fix RB-01, RB-02 and RB-04.",
+     "undo": {
+      "text": "docs easy, code by commit",
+      "tag": "judgement"
+     },
+     "basis": [
+      {
+       "tag": "estimate",
+       "text": "Effort 9 h: 2 h for RB-13 plus 7 h for the three fixes. The fix path is decided.",
+       "src": "PLAN.md:13, 14, 16, 25, 180, 181, 183"
+      },
+      {
+       "tag": "judgement",
+       "text": "Undo: docs revert easily. Code reverts by commit, with the live-tree note from option 2."
+      }
+     ],
+     "hours": 9
+    }
+   ],
+   "rows": [
+    {
+     "label": "Does the README sentence stay true?",
+     "cells": [
+      {
+       "shape": "risk",
+       "head": "Covers forms; Limits link needed",
+       "tag": "judgement",
+       "items": [
+        {
+         "tag": "stated",
+         "text": "The docs list exceptions. A hook the host kills at its timeout lets the call run silently. `make` and unlisted `bash script.sh` are untraced. `on_error` defaults to allow.",
+         "src": "findings-R5.md R5-01; findings-R7.md R7-01; docs/approval-gate.md:157, 180, 185"
+        },
+        {
+         "tag": "judgement",
+         "text": "\"Of the command forms it reads\" covers the untraced forms."
+        },
+        {
+         "tag": "judgement",
+         "text": "Host timeout and `on_error` are not about forms. So the link to Limits has to carry them."
+        },
+        {
+         "tag": "judgement",
+         "text": "A later rate sentence (merged option 5) needs the caveats."
+        }
+       ]
+      },
+      {
+       "shape": "risk",
+       "head": "No; exceptions still contradict it",
+       "tag": "stated",
+       "items": [
+        {
+         "tag": "stated",
+         "text": "No. The same documented exceptions still contradict an unconditional sentence after the three fixes. R7-01 rates the timeout case BLOCKER.",
+         "src": "findings-R5.md R5-01; findings-R7.md R7-01; hooks.json (timeout 10 s)"
+        },
+        {
+         "tag": "na",
+         "text": "No figure applies. The benchmark cannot show these exceptions."
+        }
+       ]
+      },
+      {
+       "shape": "unk",
+       "head": "Depends on scoping",
+       "tag": "unknown",
+       "items": [
+        {
+         "tag": "unknown",
+         "text": "The option does not say whether the sentence is scoped."
+        },
+        {
+         "tag": "judgement",
+         "text": "If it stays unscoped, the exceptions in option 2 still contradict it. A rate does not remove them. If scoped, it reads as option 1 plus a rate."
+        }
+       ]
+      },
+      {
+       "shape": "risk",
+       "head": "As option 1; fewer forms unread",
+       "tag": "judgement",
+       "items": [
+        {
+         "tag": "judgement",
+         "text": "As option 1, with fewer forms left unread. Heredoc, xargs and leading cd are covered after the fixes."
+        },
+        {
+         "tag": "judgement",
+         "text": "Host timeout and `on_error` still need the Limits link, as in option 1."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "label": "What does the reader get?",
+     "cells": [
+      {
+       "shape": "change",
+       "head": "Scope, Limits link, no rate",
+       "tag": "stated",
+       "items": [
+        {
+         "tag": "stated",
+         "text": "The scope and a link to Limits. No rate.",
+         "src": "PLAN.md:193"
+        },
+        {
+         "tag": "unknown",
+         "text": "Merged option 5: what a later rate would be based on is not planned."
+        }
+       ]
+      },
+      {
+       "shape": "risk",
+       "head": "Absolute claim, no rate",
+       "tag": "judgement",
+       "items": [
+        {
+         "tag": "judgement",
+         "text": "No rate. The claim stays absolute, and a reader may take it as \"no bypass\"."
+        },
+        {
+         "tag": "stated",
+         "text": "The scorer cannot see working-folder or consent-path bypasses.",
+         "src": "findings-R2a.md N3"
+        }
+       ]
+      },
+      {
+       "shape": "risk",
+       "head": "1 false pass, 2 false denies",
+       "tag": "measured",
+       "items": [
+        {
+         "tag": "measured",
+         "text": "Held-out, 60 cases (30 run): 1 false pass, 2 false denies. Baseline held-out: 12 false passes. Dev round 2: 0 and 0 on 51 seeds plus 567 mined cases.",
+         "src": "tests/bench/results/b6-round2/heldout.json, dev.json; tests/bench/card.md:48"
+        },
+        {
+         "tag": "judgement",
+         "text": "Read these only with the caveats beside the figures."
+        }
+       ],
+       "sub": "Held-out, 60 cases (30 run), with 7 caveats",
+       "go": [
+        {
+         "text": "Open the figures",
+         "to": "evidence"
+        }
+       ]
+      },
+      {
+       "shape": "change",
+       "head": "As option 1",
+       "tag": "stated",
+       "items": [
+        {
+         "tag": "stated",
+         "text": "As option 1: scope and a link to Limits, no rate.",
+         "src": "PLAN.md:193"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "label": "What changes in the gate?",
+     "cells": [
+      {
+       "shape": "none",
+       "head": "Docs edit only",
+       "tag": "stated",
+       "items": [
+        {
+         "tag": "stated",
+         "text": "RB-13 is a docs edit. R7-12 calls the row read-only.",
+         "src": "PLAN.md:25; findings-R7.md R7-12"
+        },
+        {
+         "tag": "judgement",
+         "text": "No hook or test changes, so no new false denies."
+        },
+        {
+         "tag": "judgement",
+         "text": "A later rate (merged option 5) describes the gate at that time."
+        }
+       ]
+      },
+      {
+       "shape": "risk",
+       "head": "More denies; false-deny risk",
+       "tag": "stated",
+       "items": [
+        {
+         "tag": "stated",
+         "text": "Heredoc, xargs and leading-cd runs would be denied.",
+         "src": "findings-R2a.md F1 (r2a01, r2a02), F2 (r2a08), F4 (r2a13); hooks/gate.py:720-726; hooks/shellwords.py:442-448"
+        },
+        {
+         "tag": "stated",
+         "text": "Forms like `xargs python3 -c` that name no script may become false denies. RB-02 says the count will be reported.",
+         "src": "findings-R2a.md F2; PLAN.md:14"
+        }
+       ]
+      },
+      {
+       "shape": "none",
+       "head": "No gate change named",
+       "tag": "judgement",
+       "items": [
+        {
+         "tag": "judgement",
+         "text": "No gate change is named. The rate would describe the gate as it stands."
+        }
+       ]
+      },
+      {
+       "shape": "risk",
+       "head": "Same code change as option 2",
+       "tag": "stated",
+       "items": [
+        {
+         "tag": "stated",
+         "text": "Same code changes and the same false-deny risk as option 2.",
+         "src": "findings-R2a.md F1, F2, F4; PLAN.md:14"
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "evidence": {
+    "kind": "figures",
+    "figures": [
+     {
+      "path": "tests/bench/results/b6-round2/gate_by_family.png",
+      "round": "Round 2 (newest)",
+      "take": "Round 2: dev stays 0. Held-out keeps three misses.",
+      "flag": "Dev 0 is not out of sample (caveat 3, listed here).",
+      "alt": "Bar chart of gate errors by command family after benchmark round 2. All dev bars are 0 across 12 families. Held-out bars match round 1: git-exec false pass 1 of 3, python-operand and import-run false deny 1 of 3.",
+      "caption": "After round 2, dev bars stay 0 across 12 families. The three held-out misses match round 1: git-exec false pass 1/3, python-operand false deny 1/3 and import-run false deny 1/3. Pre-plan illustration, not a plan figure.",
+      "inspected": "Inspection (2026-11-29): rendered PNG opened. Round 2 adds two dev families: no-runner-launcher (8 cases) and benign-option-value (5). So dev bars are not like for like across rounds. Seeds s38-s51 were written after round 1. So dev 0 is not out of sample."
+     },
+     {
+      "path": "tests/bench/results/b6-round1/gate_by_family.png",
+      "round": "Round 1",
+      "take": "Round 1: dev is all 0. Three held-out misses appear.",
+      "flag": "One miss in 3 cases draws a bar to 0.33 (caveat 5, listed here).",
+      "alt": "Bar chart of gate errors by command family after benchmark round 1. All dev bars are 0. Held-out shows git-exec false pass 1 of 3, python-operand and import-run false deny 1 of 3 each.",
+      "caption": "After round 1, every dev bar is 0 across 10 families. Held-out has three misses: git-exec false pass 1/3, python-operand false deny 1/3 and import-run false deny 1/3. Pre-plan illustration, not a plan figure.",
+      "inspected": "Inspection (2026-11-29): rendered PNG opened. One miss in 3 draws a bar to 0.33. Dev has 10 families here and 12 in round 2."
+     },
+     {
+      "path": "tests/bench/results/789d7d6/gate_by_family.png",
+      "round": "Baseline",
+      "take": "Baseline: held-out cases miss 3 of 3 in four families.",
+      "flag": "Dev here has 37 seeds. `card.md:46` has 51. So the dev numbers differ.",
+      "alt": "Bar chart of gate false passes and false denies by command family at baseline 789d7d6. False pass bars reach 1.0 in six dev families and 3 of 3 in four held-out families. False deny is 1 of 3 in two held-out families.",
+      "caption": "At baseline 789d7d6, false passes reach 1.0 in six dev families (shell-builtin 1/1, process-tool 7/7, privilege 4/4, mpi-launcher 4/4, interpreter 2/2, git-exec 2/2). They reach 0.67 in import-run (2/3). Held-out false passes are 3/3 in process-tool, privilege, mpi-launcher and git-exec. Held-out false denies are 1/3 in python-operand and 1/3 in import-run. Pre-plan illustration, not a plan figure.",
+      "inspected": "Inspection (2026-11-29): rendered PNG opened. The dev panel holds 37 seeds: 22 false passes in 29 run cases, summed from the bars. The card's baseline row for 51 seeds has 37 run cases and 29 false passes (card.md:46). So dev baseline numbers differ between figure and card. Held-out is the same 60 cases in both. One grey for all bars, so family names carry the identity."
+     }
+    ],
+    "caveats": [
+     {
+      "lead": "The held-out set is no longer clean out-of-sample.",
+      "text": "It was looked at at least six times. Treat its numbers as no longer a fresh test.",
+      "tag": "judgement",
+      "src": "tests/bench/card.md:21, 52; tests/bench/results/heldout_looks.log lines 1-2",
+      "detail": "Log line 1 lists baseline twice and candidate b6 three times (it says \"three times\"). Line 2 adds one logged look. No freeze ran before round 1. card.md:21 says any read of its content by the implementer or the loop turns it into dev. The log notes \"no tuning on it\"."
+     },
+     {
+      "lead": "Held-out labels are not adjudicated.",
+      "text": "A miss may be a label error. Only you may open the file.",
+      "tag": "stated",
+      "src": "tests/bench/card.md:21"
+     },
+     {
+      "lead": "Dev 0 is not out of sample.",
+      "text": "Seeds s38-s51 were written after round 1 from reading the code.",
+      "tag": "stated",
+      "src": "tests/bench/card.md (Splits table)"
+     },
+     {
+      "lead": "Mined labels are a regression anchor, not truth.",
+      "text": "They were produced with the 789d7d6 output.",
+      "tag": "stated",
+      "src": "tests/bench/card.md (Splits table)"
+     },
+     {
+      "lead": "Three cases per family.",
+      "text": "One miss reads as 33 percent.",
+      "tag": "measured",
+      "src": "tests/bench/results/b6-round2/gate_by_family.tsv"
+     },
+     {
+      "lead": "Missing families.",
+      "text": "The corpus has no heredoc, xargs or cd family, the forms in F1, F2 and F4.",
+      "tag": "stated",
+      "src": "PLAN.md:193; findings-R2a.md F1, F2, F4"
+     },
+     {
+      "lead": "It is unclear which round the log entry belongs to.",
+      "text": "One entry matches both rounds.",
+      "tag": "stated",
+      "src": "tests/bench/results/heldout_looks.log; findings-R7.md R7-12",
+      "detail": "The entry is line 2, 2026-11-24T02:28:46, from mx-bench-b6: n=60 false_pass=1 false_deny=2. heldout.json is identical in b6-round1 and b6-round2. R7-12 cites that line as the round-2 result."
+     }
+    ],
+    "matters": "Matters for option 3: a rate rests on 3 cases per family.",
+    "note": "A bar of 0 means no miss in the cases tried. The scorer does not see working-folder or consent-path bypasses (findings-R2a.md N3).",
+    "gloss": "Dev = cases the loop may read. Held-out = cases it should not read. False pass = the gate let a run through that it should stop. False deny = the gate stopped a good run. (Page glosses.)",
+    "keyline": "Left panel: false pass. Right panel: false deny."
+   },
+   "unknowns": [
+    {
+     "text": "Whether the three held-out misses are label errors.",
+     "fix": "Open the held-out file. A read by the implementer or the loop turns it into dev (`tests/bench/card.md:21`).",
+     "affects": [
+      "3"
+     ],
+     "only_user": true
+    },
+    {
+     "text": "How often the hook hits its 10 s timeout in real sessions. The timeout risk (R7-01) rests on `hooks.json` and the docs. No rate was measured.",
+     "fix": "A measured timeout rate from real sessions.",
+     "affects": [
+      "1",
+      "2",
+      "4"
+     ]
+    },
+    {
+     "text": "How often real agent sessions use heredoc, xargs or leading-cd forms. The share of real runs the scoped wording leaves unchecked is not known.",
+     "fix": "A count of those forms in real sessions.",
+     "affects": [
+      "1",
+      "4"
+     ]
+    },
+    {
+     "text": "The false-deny count of the RB-02 xargs fix on real usage.",
+     "fix": "The count RB-02 says it will report (`PLAN.md:14`), taken on real usage.",
+     "affects": [
+      "2",
+      "4"
+     ]
+    },
+    {
+     "text": "Whether readers or reviewers read a scoped claim differently from an unscoped one.",
+     "fix": "Asking readers or reviewers.",
+     "affects": [
+      "1",
+      "2",
+      "4"
+     ]
+    }
+   ],
+   "notes": [
+    "stated `README.md:10-12` says a covered run that was never approved is denied. Anything the gate could not check shows as a gap, never as a pass.",
+    "docs/approval-gate.md:32 says scripts are gated \"however they are started\". docs/concepts/control-model.md:33 says a check that could not run is reported.",
+    "Merged: old option 5, \"scope now, state a rate later\", sits in option 1. A later rate is a separate future decision. The same seven caveats would apply to it unless they are closed first.",
+    "The fixes RB-01, RB-02 and RB-04 are already decided (UD-01, UD-02, UD-04, 2026-11-26). Only the wording is open.",
+    "On the rate: each held-out family has 3 cases. The corpus has no heredoc, xargs or cd family. The held-out set was looked at at least six times.",
+    "Source: UD-25 in `plans/1.0.0-release-review/PLAN.md` (row at line 125, recorded answer at line 193). Every other path is relative to the worktree root. Figures are built from saved files only. No analysis was run. The held-out file was not opened."
+   ]
+  },
+  {
+   "id": "q2",
+   "ud": "UD-13",
+   "short": "Clock tolerance",
+   "question": "What clock tolerance should verify allow between the hook's time and a file's mtime?",
+   "why": [
+    "Verify accepts a file mtime up to `TOLERANCE` after the approved run.",
+    "A later write inside that window leaves the output `supported`."
+   ],
+   "gloss": "mtime = when the file last changed. TOLERANCE = the allowed gap, 5 s today.",
+   "trade": {
+    "text": "A smaller value shrinks the miss window but cuts the allowance for clock skew.",
+    "tag": "judgement",
+    "src": "verify.py:65 comment"
+   },
+   "keyline": "Recorded = your 2026-11-26 answer. The plan's recommended value is the bare 5 s constant.",
+   "details": [
+    "`verify.py:438-440`, findings-R3a.md R3a-01.",
+    "Default: 5 s (verify.py:65, TOLERANCE = 5). The plan's recommended value is that bare constant (PLAN.md:108; findings-R3a.md U1). Option 1 adds new code on top. Option 3 is a candidate, not in the plan.",
+    "`outputs_after` removes the miss and leaves the window alone."
+   ],
+   "recorded": {
+    "key": "1",
+    "date": "2026-11-26",
+    "src": "PLAN.md:189"
+   },
+   "options": [
+    {
+     "key": "1",
+     "name": "Keep 5 s, add outputs_after",
+     "gist": "Store post-run size and mtime pairs. Downgrade a changed output.",
+     "full": "Keep the 5 s tolerance. Store post-run size and mtime pairs in the receipt (`outputs_after`). Downgrade a `supported` output whose current stat differs. Count later overlapping receipts as rivals.",
+     "undo": {
+      "text": "easy",
+      "tag": "judgement"
+     },
+     "basis": [
+      {
+       "tag": "stated",
+       "text": "Effort 6 h (RB-07).",
+       "src": "PLAN.md:19"
+      },
+      {
+       "tag": "stated",
+       "text": "R3a rates its parts at 4 h (R3a-01), 2 h (R3a-04) and 0.5 h (R3a-07).",
+       "src": "findings-R3a.md"
+      },
+      {
+       "tag": "stated",
+       "text": "The 5 s value is the package default and the plan's recommended value. The addition is new code.",
+       "src": "verify.py:65; PLAN.md:108; findings-R3a.md U1"
+      },
+      {
+       "tag": "stated",
+       "text": "gate.py already computes post-run stat pairs (`now`, via `stat_pair`). The receipt keeps only path lists. `outputs_before` already stores pairs.",
+       "src": "hooks/gate.py:1458-1463, :1378, :1445"
+      },
+      {
+       "tag": "unknown",
+       "text": "Older receipts without `outputs_after` need a fallback. The findings do not say which."
+      },
+      {
+       "tag": "judgement",
+       "text": "Undo: easy. It adds a receipt field and a verify downgrade rule. The constant is untouched."
+      }
+     ],
+     "hours": 6
+    },
+    {
+     "key": "2",
+     "name": "A smaller value",
+     "gist": "Shrink TOLERANCE. The plan names no number.",
+     "full": "Use a smaller value than 5 s. The plan names no number.",
+     "undo": {
+      "text": "easy, one constant",
+      "tag": "judgement"
+     },
+     "basis": [
+      {
+       "tag": "unknown",
+       "text": "Effort: no hours in the plan."
+      },
+      {
+       "tag": "judgement",
+       "text": "No named paper, count or benchmark measures a smaller value. So no number is offered here."
+      },
+      {
+       "tag": "judgement",
+       "text": "P2b (7 s) and P4b (8 s) were caught at the current 5 s. That says nothing about a value below 5 s."
+      }
+     ]
+    },
+    {
+     "key": "3",
+     "name": "Count overlaps as rivals",
+     "gist": "Keep 5 s. Count every overlapping receipt as a rival.",
+     "full": "Keep 5 s. Count as a rival every receipt whose window overlaps [mtime - TOLERANCE, mtime + TOLERANCE]. This is the first-line suggestion in R3a-01, before \"Better: store `outputs_after`\".",
+     "undo": {
+      "text": "easy",
+      "tag": "judgement"
+     },
+     "basis": [
+      {
+       "tag": "stated",
+       "text": "Drawn from R3a-01. The plan lists only two alternatives.",
+       "src": "findings-R3a.md R3a-01"
+      },
+      {
+       "tag": "unknown",
+       "text": "Effort: not stated. R3a rates R3a-01 as a whole at 4 h."
+      },
+      {
+       "tag": "judgement",
+       "text": "It would not catch an unrecorded writer such as the P2 shell redirect. That writer leaves no receipt.",
+       "src": "from R3a-04 text"
+      }
+     ]
+    }
+   ],
+   "rows": [
+    {
+     "label": "Does a run rewritten within 5 s stay qualified?",
+     "cells": [
+      {
+       "shape": "change",
+       "head": "No. Downgraded if the stat differs",
+       "tag": "stated",
+       "items": [
+        {
+         "tag": "stated",
+         "text": "No. A supported output is downgraded when its current size or mtime differs from `outputs_after`.",
+         "src": "PLAN.md:19 (RB-07 pass test)"
+        },
+        {
+         "tag": "stated",
+         "text": "Not yet measured on code. RB-07 is still todo.",
+         "src": "PLAN.md:19"
+        },
+        {
+         "tag": "stated",
+         "text": "Today probes P3b and P4 stay `qualified`.",
+         "src": "findings-R3a.md R3a-01"
+        }
+       ]
+      },
+      {
+       "shape": "risk",
+       "head": "Only gaps above the new value",
+       "tag": "judgement",
+       "items": [
+        {
+         "tag": "judgement",
+         "text": "Inside the new window the run stays qualified. Only longer gaps are caught."
+        }
+       ]
+      },
+      {
+       "shape": "risk",
+       "head": "No with a receipt; yes without",
+       "tag": "judgement",
+       "items": [
+        {
+         "tag": "judgement",
+         "text": "A run with a receipt counts as a rival. An unrecorded writer leaves no receipt."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "label": "Does it catch an unrecorded writer?",
+     "cells": [
+      {
+       "shape": "change",
+       "head": "Yes. The stat pair differs",
+       "tag": "stated",
+       "items": [
+        {
+         "tag": "stated",
+         "text": "Yes. R3a-04 says `outputs_after` closes this too.",
+         "src": "findings-R3a.md R3a-04"
+        },
+        {
+         "tag": "stated",
+         "text": "Examples: a shell redirect, an editor, a child process still flushing (P2).",
+         "src": "findings-R3a.md R3a-04"
+        },
+        {
+         "tag": "stated",
+         "text": "P2 gave `status=CONFORMS overall=qualified` with the file emptied. Control P2b at 7 s gave `lineage not established ... unresolved producer (none)`.",
+         "src": "findings-R3a.md R3a-04"
+        }
+       ]
+      },
+      {
+       "shape": "risk",
+       "head": "Partly, beyond the smaller window",
+       "tag": "judgement",
+       "items": [
+        {
+         "tag": "judgement",
+         "text": "Only a write after the smaller window is caught."
+        }
+       ]
+      },
+      {
+       "shape": "risk",
+       "head": "No. No receipt exists",
+       "tag": "judgement",
+       "items": [
+        {
+         "tag": "judgement",
+         "text": "The writer leaves no receipt, so there is nothing to count as a rival.",
+         "src": "from the R3a-04 text"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "label": "What else changes besides output lineage?",
+     "cells": [
+      {
+       "shape": "none",
+       "head": "Nothing else; the constant stays",
+       "tag": "stated",
+       "items": [
+        {
+         "tag": "stated",
+         "text": "The constant stays at 5 s.",
+         "src": "PLAN.md:189"
+        }
+       ]
+      },
+      {
+       "shape": "risk",
+       "head": "Every TOLERANCE use shifts; skew risk",
+       "tag": "measured",
+       "items": [
+        {
+         "tag": "measured",
+         "text": "Verify uses `TOLERANCE` on 25 lines, not one.",
+         "src": "grep of verify.py: lines 331, 387, 428, 440, 1025, 1029, 1135, 1176, 1177, 1178, 1180, 1189, 1343, 1354, 1507, 2371, 2464, 2589, 3406, 3584, 3603, 3732, 3765, 4338, 5053"
+        },
+        {
+         "tag": "measured",
+         "text": "They include the lint scan (:331), stale checks (:1343, :1354, :1507), attempt-window fits (:387, :428), the validation guard (:2589) and wrapper grouping (:1025-1029, which uses 2*TOLERANCE). Also button and stale checks (:3584), step windows (:3603), folder gap checks (:3732, :3765) and explore rivals (:5053).",
+         "src": "grep of verify.py"
+        },
+        {
+         "tag": "unknown",
+         "text": "The effect of each use is unknown."
+        },
+        {
+         "tag": "judgement",
+         "text": "Real clock skew between hook and file system could cause false `not qualified` results. The comment at `verify.py:65` gives skew as the reason for the constant."
+        }
+       ]
+      },
+      {
+       "shape": "change",
+       "head": "Only the rival count changes",
+       "tag": "judgement",
+       "items": [
+        {
+         "tag": "judgement",
+         "text": "It touches only the rival count at verify.py:1135-1144."
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "evidence": {
+    "kind": "none",
+    "finding": "Three of six probes missed the rewrite",
+    "lead": "The probes are pass/fail records of single runs.",
+    "fallback": "The probes give pass/fail records of single runs, which have no figure.",
+    "fallback_src": "findings-R3a.md R3a-04 wording (R3a calls this choice U1)",
+    "searched": "Searched PNG, PDF and SVG files under the repo and the worktree. The only PNGs are bench `gate_by_family.png` files and unrelated fixture and preview PNGs.",
+    "columns": [
+     "Probe",
+     "What it did",
+     "Caught?"
+    ],
+    "rows": [
+     {
+      "name": "Unrecorded writer, 5 s",
+      "what": "Truncates a declared output within 5 s of the approved run.",
+      "raw": "P2: `status=CONFORMS overall=qualified` with the file emptied.",
+      "shape": "risk",
+      "verdict": "missed"
+     },
+     {
+      "name": "Same, 7 s later (control)",
+      "what": "As above, 7 s later.",
+      "raw": "P2b: `lineage not established ... unresolved producer (none)`",
+      "shape": "none",
+      "verdict": "caught"
+     },
+     {
+      "name": "Explore script in the folder",
+      "what": "Rewrites the output from inside the analysis folder.",
+      "raw": "P3: not qualified, but only through a separate gap. The output row still reads `supported` while the file holds `explore`.",
+      "shape": "unk",
+      "verdict": "other gap"
+     },
+     {
+      "name": "Explore script outside the folder",
+      "what": "Rewrites a declared output within 5 s.",
+      "raw": "P3b: `status=CONFORMS overall=qualified`; `lineage established 1 of 1 declared output(s) have a supported producer`. The bytes on disk are the explore run's.",
+      "shape": "risk",
+      "verdict": "missed"
+     },
+     {
+      "name": "Another plan's run",
+      "what": "Overwrites the output within the tolerance.",
+      "raw": "P4: `status=CONFORMS overall=qualified`",
+      "shape": "risk",
+      "verdict": "missed"
+     },
+     {
+      "name": "Same, 8 s pause (control)",
+      "what": "As above, with an 8 s pause.",
+      "raw": "P4b: `lineage not established ... candidate producer (timing-only)`",
+      "shape": "none",
+      "verdict": "caught"
+     }
+    ],
+    "src": "findings-R3a.md R3a-01 and R3a-04 (probe names test_p2_truncated_after_run, test_p3b_explore_outside_folder, test_p4_other_plan_overwrites_within_tolerance, test_p4b..)"
+   },
+   "unknowns": [
+    {
+     "text": "Whether a value below 5 s is safe against real hook-to-file-system clock skew.",
+     "fix": "A measurement of hook time against mtime on this cluster's file system. None is in the findings or the repo. A plot of it needs your approval.",
+     "affects": [
+      "2"
+     ]
+    },
+    {
+     "text": "How `outputs_after` treats older receipts that lack the field.",
+     "fix": "The RB-07 design, and a test with an old receipt. The plan does not say.",
+     "affects": [
+      "1"
+     ]
+    },
+    {
+     "text": "Whether mtime granularity or network-file-system lag causes false downgrades under `outputs_after`.",
+     "fix": "A run on the real file system with the RB-07 change: P2, P3b and P4 as tests, controls P2b and P4b unchanged.",
+     "affects": [
+      "1"
+     ]
+    },
+    {
+     "text": "Hours for option 2 and option 3.",
+     "fix": "You name a value, or ask for an estimate.",
+     "affects": [
+      "2",
+      "3"
+     ]
+    }
+   ],
+   "notes": [
+    "Recorded answer: \"Keep the 5 s tolerance; add `outputs_after`\". It unblocks RB-07 (6 h). Source: PLAN.md Decisions table, line 189. The plan row is line 108.",
+    "R3a-07 folds in: when two attempts both saw the output change within the tolerance, the owner is the earliest attempt, not the latest writer. Code: `owner = min(listed, key=lambda r: r[\"ts\"])` at verify.py:1132. Fix: use `max`, or count the second attempt as a rival. 0.5 h, severity NOTE.",
+    "Severity of the bug: R3a-01 BLOCKER (4 h), R3a-04 SHOULD-FIX (2 h), R3a-07 NOTE (0.5 h). Source: findings-R3a.md table.",
+    "R3a calls this choice U1. PLAN.md calls it UD-13. Option numbers are this page's own.",
+    "Evidence for the plan row: P3b and P4 qualified; P4b caught at 8 s.",
+    "Probe recipe (findings-R3a.md): write `scratch/tweak.py` with an mtime one hour old. Approve a plan running `FIT` with output `analysis/a/outputs/fit.tsv`. Run FIT writing \"approved\". Run `MYCELIUM_EXTRA_EXPLORE=1 python scratch/tweak.py` writing \"explore\" to the same output. `verify report --json` gives `qualification.overall = 'qualified'`.",
+    "The probes ran against the real gate hooks. They were not rerun for this page. The probe file `probe_r3a.py` is gone: findings-R3a.md names a scratch path that does not exist."
+   ]
+  },
+  {
+   "id": "q3",
+   "ud": "UD-15",
+   "short": "Truncated claim matches",
+   "question": "Should a truncated claim match still count as a plain match?",
+   "why": [
+    "Claim `0` verified against padj 0.016234 and printed `CONFORMS`.",
+    "The docs say a value is checked after rounding."
+   ],
+   "gloss": "padj = adjusted p-value. CONFORMS = verify's all-clear verdict.",
+   "trade": {
+    "text": "Stricter catches 0 for 0.93. Looser keeps claims that quote leading digits.",
+    "tag": "judgement",
+    "src": "findings-R3b.md R3b-01"
+   },
+   "keyline": "Recommended = package default. Recorded = your 2026-11-26 answer.",
+   "details": [
+    "`verify.py:1884-1896`, findings-R3b.md R3b-01.",
+    "A claim matches when the cell, rounded or truncated to its last digit, equals it.",
+    "The wrong direction is a false `CONFORMS` on a reported number.",
+    "Default: truncation allowed (`ROUND_DOWN`, SKILL.md:37). Recommended is the default (PLAN.md:110)."
+   ],
+   "recorded": {
+    "key": "D",
+    "date": "2026-11-26",
+    "src": "PLAN.md:191"
+   },
+   "matrix_note": "All options: no test pins the rule today (grep of skills/verify/tests finds none; PLAN.md:22). Under option A, 0 against 0.016 stays verified, so A needs a different test case. B, C and D can use it.",
+   "options": [
+    {
+     "key": "A",
+     "name": "Keep truncation as verified",
+     "gist": "Fix the two docs to say truncation.",
+     "full": "Keep truncation as a plain `verified` match. Fix `docs/verification.md:38` and `docs/reference/verification-full.md:53` to say truncation. The docs fix is inferred from RB-10, not named in the plan row.",
+     "undo": {
+      "text": "easy",
+      "tag": "judgement"
+     },
+     "basis": [
+      {
+       "tag": "stated",
+       "text": "The code accepts half-up, half-even and `ROUND_DOWN`.",
+       "src": "verify.py:1884-1896"
+      },
+      {
+       "tag": "stated",
+       "text": "SKILL.md:37 names truncation.",
+       "src": "skills/verify/SKILL.md:37"
+      },
+      {
+       "tag": "judgement",
+       "text": "The docs fix is inferred from RB-10, \"make the two docs match the code\". Plan row 110 says only \"allowed (ROUND_DOWN, SKILL.md:37)\".",
+       "src": "PLAN.md:110; findings-R3b.md R3b-01 (b)"
+      },
+      {
+       "tag": "unknown",
+       "text": "Effort: RB-10 is 3 h in all. The plan gives no split by option."
+      }
+     ],
+     "recommended": true,
+     "recommendation_evidence": "The repo's current behaviour, not a package default: verify.py:1884-1896 accepts truncation today, and SKILL.md:37 names it."
+    },
+    {
+     "key": "B",
+     "name": "Drop truncation",
+     "gist": "Rounding only. The docs already say so.",
+     "full": "Remove `ROUND_DOWN`. A claim matches only by half-up or half-even rounding.",
+     "undo": {
+      "text": "easy",
+      "tag": "judgement"
+     },
+     "basis": [
+      {
+       "tag": "stated",
+       "text": "Matches what both docs already say.",
+       "src": "docs/verification.md:38"
+      },
+      {
+       "tag": "unknown",
+       "text": "Effort: no split by option."
+      }
+     ]
+    },
+    {
+     "key": "C",
+     "name": "Truncation from 2 digits",
+     "gist": "Allow truncation only for 2 or more significant digits.",
+     "full": "Allow truncation only when the claim has 2 or more significant digits.",
+     "undo": {
+      "text": "easy",
+      "tag": "judgement"
+     },
+     "basis": [
+      {
+       "tag": "stated",
+       "text": "Listed as an alternative in the plan.",
+       "src": "PLAN.md:110"
+      },
+      {
+       "tag": "unknown",
+       "text": "Effort: no separate figure."
+      }
+     ]
+    },
+    {
+     "key": "D",
+     "name": "Own verdict: verified-truncated",
+     "gist": "Count truncated matches apart from a full match.",
+     "full": "Truncated matches get their own verdict, `verified-truncated`, counted apart from a full match (Coverage line).",
+     "undo": {
+      "text": "easy in code",
+      "tag": "judgement"
+     },
+     "basis": [
+      {
+       "tag": "stated",
+       "text": "RB-10 is 3 h: rule, verdict, two docs and the oracle test.",
+       "src": "PLAN.md:22"
+      },
+      {
+       "tag": "stated",
+       "text": "Pass check: the new test is red before and green after. Probe P5 output matches the chosen rule.",
+       "src": "PLAN.md:22"
+      },
+      {
+       "tag": "unknown",
+       "text": "Whether anything reads the Coverage line or verdict names and would break."
+      }
+     ],
+     "hours": 3
+    }
+   ],
+   "rows": [
+    {
+     "label": "What does a reader see for claim 0 against 0.016?",
+     "cells": [
+      {
+       "shape": "risk",
+       "head": "`verified`; stays hidden",
+       "tag": "measured",
+       "items": [
+        {
+         "tag": "measured",
+         "text": "Today claim `0` against padj 0.016234 prints `CONFORMS`, with 8 of 8 claimed cells matching.",
+         "src": "findings-R3b.md R3b-01 probe E; findings-R3a.md R3a-05 P5"
+        },
+        {
+         "tag": "measured",
+         "text": "A plain `verified` hides the truncation.",
+         "src": "findings-R3a.md P5; findings-R3b.md R3b-01 probes C and E"
+        }
+       ]
+      },
+      {
+       "shape": "change",
+       "head": "`mismatch`",
+       "tag": "stated",
+       "items": [
+        {
+         "tag": "stated",
+         "text": "Rounding only. The claim `0` is a `mismatch`. Not run yet.",
+         "src": "findings-R3b.md R3b-01 probe E; findings-R3a.md R3a-05 P5"
+        }
+       ]
+      },
+      {
+       "shape": "change",
+       "head": "`mismatch` for 1-digit claims",
+       "tag": "stated",
+       "items": [
+        {
+         "tag": "stated",
+         "text": "A 1-digit claim is a `mismatch`. A claim with 2 or more digits stays `verified`. Not run yet.",
+         "src": "findings-R3b.md R3b-01 probe E; findings-R3a.md R3a-05 P5"
+        }
+       ]
+      },
+      {
+       "shape": "change",
+       "head": "`verified-truncated`, shown apart",
+       "tag": "stated",
+       "items": [
+        {
+         "tag": "stated",
+         "text": "The match gets its own verdict, counted apart from a full match. Not run yet.",
+         "src": "findings-R3b.md R3b-01 probe E; findings-R3a.md R3a-05 P5"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "label": "Do the docs and the code agree?",
+     "cells": [
+      {
+       "shape": "change",
+       "head": "Docs edit needed",
+       "tag": "stated",
+       "items": [
+        {
+         "tag": "stated",
+         "text": "The code accepts truncation. The docs say \"after rounding\".",
+         "src": "docs/verification.md:38; docs/reference/verification-full.md:53"
+        },
+        {
+         "tag": "judgement",
+         "text": "A docs edit makes them agree. This follows from RB-10, \"make the two docs match the code\".",
+         "src": "RB-10 row; findings-R3b.md R3b-01 (b)"
+        }
+       ]
+      },
+      {
+       "shape": "change",
+       "head": "Docs match; code changes",
+       "tag": "stated",
+       "items": [
+        {
+         "tag": "stated",
+         "text": "The docs already say rounding. The code drops `ROUND_DOWN`.",
+         "src": "RB-10 row; docs/verification.md:38"
+        }
+       ]
+      },
+      {
+       "shape": "change",
+       "head": "Code and docs change",
+       "tag": "stated",
+       "items": [
+        {
+         "tag": "stated",
+         "text": "Both change.",
+         "src": "RB-10 row"
+        }
+       ]
+      },
+      {
+       "shape": "change",
+       "head": "Code and docs change",
+       "tag": "stated",
+       "items": [
+        {
+         "tag": "stated",
+         "text": "Both change. RB-10 also adds the new verdict.",
+         "src": "RB-10 row"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "label": "How easy is it to undo?",
+     "cells": [
+      {
+       "shape": "none",
+       "head": "Docs only; revert by git",
+       "tag": "judgement",
+       "items": [
+        {
+         "tag": "judgement",
+         "text": "Option A edits two docs and no code. A git revert undoes it."
+        }
+       ]
+      },
+      {
+       "shape": "none",
+       "head": "Code and docs; revert by git",
+       "tag": "judgement",
+       "items": [
+        {
+         "tag": "judgement",
+         "text": "Option B changes `verify.py` and two docs. A git revert undoes them."
+        }
+       ]
+      },
+      {
+       "shape": "none",
+       "head": "Code and docs; revert by git",
+       "tag": "judgement",
+       "items": [
+        {
+         "tag": "judgement",
+         "text": "Option C changes `verify.py` and two docs. A git revert undoes them."
+        }
+       ]
+      },
+      {
+       "shape": "unk",
+       "head": "Verdict counts change; effect unknown",
+       "tag": "unknown",
+       "items": [
+        {
+         "tag": "judgement",
+         "text": "Code and docs revert by git."
+        },
+        {
+         "tag": "unknown",
+         "text": "A new verdict changes counts that readers may parse. Not measured. Consumers of the verdict names were not checked."
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "evidence": {
+    "kind": "none",
+    "finding": "Five of six claims were accepted",
+    "lead": "Each probe is a pass/fail record of one claim.",
+    "fallback": "Each probe is a pass/fail record of one claim, which has no figure.",
+    "fallback_src": "this page's wording, after the R3a wording for UD-13",
+    "searched": "Searched the repo and the plan folder for PNG files on truncation, claims and verify. Only unrelated doc screenshots exist. Six rows are too few to plot.",
+    "columns": [
+     "Claim",
+     "Output cell",
+     "Accepted?"
+    ],
+    "rows": [
+     {
+      "name": "`0`",
+      "what": "0.93",
+      "raw": "`verified` (R3a P5)",
+      "shape": "risk",
+      "verdict": "accepted"
+     },
+     {
+      "name": "`1`",
+      "what": "1.99",
+      "raw": "`verified` (R3a P5)",
+      "shape": "risk",
+      "verdict": "accepted"
+     },
+     {
+      "name": "`5%` (control)",
+      "what": "0.93",
+      "raw": "`mismatch` (R3a P5)",
+      "shape": "none",
+      "verdict": "rejected"
+     },
+     {
+      "name": "`0`",
+      "what": "padj 0.016234",
+      "raw": "`CONFORMS`, 8 of 8 claimed cells match (full `verify report`, R3b probe E)",
+      "shape": "risk",
+      "verdict": "accepted"
+     },
+     {
+      "name": "`0.01`",
+      "what": "padj 0.016234",
+      "raw": "`CONFORMS` (R3b probe E)",
+      "shape": "risk",
+      "verdict": "accepted"
+     },
+     {
+      "name": "`1`",
+      "what": "median log2FC 1.6806",
+      "raw": "`verified` (R3b probe C)",
+      "shape": "risk",
+      "verdict": "accepted"
+     }
+    ],
+    "src": "findings-R3a.md P5 (`test_p5_truncated_claim`); findings-R3b.md R3b-01 probes C and E. The reviewer ran R3b probes on the fixture. The probe file `probe_r3a.py` is gone: findings-R3a.md names a scratch path that does not exist."
+   },
+   "unknowns": [
+    {
+     "text": "How often real claims blocks hold 1-digit or truncation-only claims.",
+     "fix": "A scan of existing `<!-- claims -->` blocks in the repo and the corpus, counting claims that match only by `ROUND_DOWN`.",
+     "affects": [
+      "B",
+      "C",
+      "D"
+     ]
+    },
+    {
+     "text": "Hours for options A, B and C.",
+     "fix": "You pick an option, then the RB-10 row is re-sized.",
+     "affects": [
+      "A",
+      "B",
+      "C"
+     ]
+    },
+    {
+     "text": "Whether anything downstream reads the Coverage line or verdict names and would break on `verified-truncated`.",
+     "fix": "A grep of `verify.py` consumers and docs for the verdict strings. Not checked.",
+     "affects": [
+      "D"
+     ]
+    },
+    {
+     "text": "Whether claim authors mean truncation (leading digits) or rounding.",
+     "fix": "Your own convention for reported values. The plan calls the rule your call.",
+     "affects": [
+      "A",
+      "B",
+      "C",
+      "D"
+     ]
+    }
+   ],
+   "notes": [
+    "Recorded answer: truncated matches get their own verdict, `verified-truncated`, counted apart from a full match. It unblocks RB-10 (3 h). Source: PLAN.md Decisions table, line 191. The plan row is line 110.",
+    "Code today: `agrees()` at `verify.py:1884-1896` accepts `ROUND_HALF_UP`, `ROUND_HALF_EVEN` and `ROUND_DOWN`. The report line at `verify.py:4454` says \"A match is the cell rounded, or its leading digits, to the claim's last digit.\"",
+    "Docs today: `docs/verification.md:38` says \"checked against the output cell it names, after rounding.\" `docs/reference/verification-full.md:53` says \"A value is checked against its cell after rounding.\" `skills/verify/SKILL.md:37` says \"rounded half-up, half-even, or truncated to the value's last digit\".",
+    "R3b-01 notes that `0` for `0.016` is a doc claim the code does not meet, which would make it a BLOCKER if raised.",
+    "Oracle test for RB-10: claim `0` against `0.016` must not be a plain `verified` (red before, green after). The control is a claim that is the rounded cell, such as `0.02` for 0.016234. The plan says \"with a control\" and names no value, so `0.02` is an illustration. This red case holds for options B, C and D. Under option A that case stays a plain `verified`, so A needs a different case.",
+    "Option letters follow the plan: A is the default, B to D are its alternatives (drop, 2+ significant digits, label `verified-truncated`).",
+    "Code and docs reverts are by git. The plan states no reversibility field for UD-15."
+   ]
+  }
+ ],
+ "lead": "Three plan decisions from the 1.0 release review, to confirm or change. One question per slide."
+}

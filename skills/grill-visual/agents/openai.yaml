@@ -1,0 +1,6 @@
+interface:
+  display_name: "Mycelium Extra Grill Visual"
+  short_description: "Show a grill's open decisions as a slide deck with figures and consequences per option"
+  default_prompt: "Use $mycelium-extra:grill-visual to turn the open grill questions into a deck I can answer from."
+policy:
+  allow_implicit_invocation: false

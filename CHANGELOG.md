@@ -4,6 +4,10 @@ All notable changes to mycelium-extra are listed here, newest first. The format 
 
 ## [Unreleased]
 
+### Added
+
+- Grill-visual: a skill you type that turns a grill's open decisions into one slide deck (the Artifact tool publishes it from `.mycelium-extra-artifacts/grill-<slug>.html`): per question the options, a consequences matrix with an evidence tag and source on every line, one saved and inspected figure or an honest "no saved figure" slide, and a copy button per answer. `scripts/build_deck.py` validates the questions JSON and fails on an untagged or unsourced consequence, a missing or stub figure, a recommendation that is neither a package default nor backed by named evidence, and a duplicate id. The page grants nothing; answers return as pasted lines and grill records them.
+
 ### Fixed
 
 - Docs: the README headline and `docs/concepts/control-model.md` now say the gate denies an unapproved covered run "of the command forms it reads", link to Limits for what it does not read (`make`, an unlisted `bash script.sh`, a host timeout, `on_error: allow`), and promise gaps only for what `verify` checks; `docs/approval-gate.md` says "of the command forms the gate reads" after "however they are started"; no rate is stated (UD-25; 1.0 review RB-13, R5-01, R7-01, R7-12).

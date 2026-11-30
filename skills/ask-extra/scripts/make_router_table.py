@@ -24,7 +24,7 @@ GROUPS = [
     ("I lost track", ["where", "focus", "re-pitch", "handoff", "handoff-resume"]),
     (
         "I am starting something",
-        ["new-analysis", "grill", "analysis-map", "research-note", "glossary", "questionnaire", "setup-wizard", "repo-setup", "init", "idea-triage"],
+        ["new-analysis", "grill", "grill-visual", "analysis-map", "research-note", "glossary", "questionnaire", "setup-wizard", "repo-setup", "init", "idea-triage"],
     ),
     ("I am exploring", ["prototype-analysis", "iterate", "package-loop", "plot-first", "check-first"]),
     ("Something looks wrong", ["diagnose-result", "verify", "track-changes"]),

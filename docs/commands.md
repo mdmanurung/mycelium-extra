@@ -69,6 +69,7 @@ Claude Code and OpenCode: `/mycelium-extra:<skill>`. Codex: `$mycelium-extra:<sk
 | `idea` | Parks an idea in one line. The model can invoke it. |
 | `idea-triage` (you) | Ranks parked ideas. |
 | `questionnaire` (you) | Turns questions only someone else can answer into a questionnaire. |
+| `grill-visual` (you) | Shows a grill's open decisions as a slide deck with saved figures and the consequences of each option; you paste the answers back. Claude Code only. |
 
 ## Limits
 
