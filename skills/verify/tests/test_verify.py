@@ -3869,6 +3869,47 @@ class QualificationTest(unittest.TestCase):
         row, = json.loads(self.verify("status", "--json"))
         self.assertEqual(row["reportable"], "qualified")
 
+    def test_status_marks_a_qualified_record_stale_when_something_changed(self):  # RS-05, R3a probe P8
+        digest = self.approve(plan("run `{}`".format(FIT), outputs=self.OUT))
+        self.run_cmd("python " + FIT, writes={self.OUT: "x\n"})
+        self.verify("write", digest, "--analysis-dir", "analysis/a")
+        self.assertEqual(json.loads(self.verify("status", "--json"))[0]["reportable"], "qualified")
+        self.write(FIT, "print(2)\n")
+        row, = json.loads(self.verify("status", "--json"))
+        self.assertEqual((row["stale"], row["reportable"]), ("1 change(s)", "qualified (stale)"))
+        self.assertIn("| qualified (stale) |", self.verify("status"))
+
+    def test_status_does_not_call_an_interrupted_bundle_qualified(self):  # RS-05, R3b probe in R3b-04
+        digest = self.approve(plan("run `{}`".format(FIT), outputs=self.OUT))
+        self.run_cmd("python " + FIT, writes={self.OUT: "x\n"})
+        self.verify("write", digest, "--analysis-dir", "analysis/a")
+        with open(os.path.join(self.root, "analysis/a/provenance/receipts-{}.jsonl".format(digest)), "a") as handle:
+            handle.write(" \n")  # a hand edit: the bundle's checksum no longer holds
+        row, = json.loads(self.verify("status", "--json"))
+        self.assertIn("interrupted", row["verified"])
+        self.assertEqual(row["reportable"], "not established (bundle interrupted)")
+
+    def test_report_compares_each_output_with_the_sha256_saved_by_write(self):  # RS-05, R3b-07 probe D
+        digest, rel = self.verified_output()
+        clean = self.verify("report", digest)
+        self.assertNotIn("differs from the SHA256 saved", clean)
+        path = os.path.join(self.root, rel)
+        info = os.stat(path)
+        with open(path, "w") as handle:
+            handle.write("y\n")  # same size; the time is restored to the nanosecond, as `cp -p` would leave it
+        os.utime(path, ns=(info.st_atime_ns, info.st_mtime_ns))
+        out = self.verify("report", digest)
+        self.assertIn("Output `{}` differs from the SHA256 saved in `analysis/a/provenance/outputs-{}.tsv`".format(
+            rel, digest), out)
+        self.assertTrue(out.rstrip().endswith("Verify status: CONFORMS_WITH_GAPS"), out)
+
+    def test_default_stale_says_loudly_that_content_was_not_checked(self):  # RS-05, UD-19
+        digest, rel = self.verified_output()
+        out = self.verify("stale")
+        self.assertTrue(out.startswith("0 of 1 verified plans stale"), out)
+        self.assertIn("Not content-checked", out)
+        self.assertNotIn("Not content-checked", self.verify("stale", "--content"))
+
     # ---- stale --content
 
     def verified_output(self, name="fit.tsv", text="x\n"):

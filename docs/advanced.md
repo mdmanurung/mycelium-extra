@@ -165,7 +165,7 @@ When a link cannot be established the trace says so instead of choosing. A row w
 
 After a planned run in a Mycelium repository, the gate suggests writing the finding's Evidence Ledger Run/Session cell as `<session-id>; plan <hash>`, and ending its Result cell with `[agent-derived: <output path>]`. Mycelium reads only the ledger's date cell.
 
-`verify stale` reads only committed provenance, so it works without the gate on any clone. By default outputs are compared by size and time, and the result says `metadata checked`: a same-size file with its old modification time looks unchanged. `verify stale --content` instead hashes each output and compares it with the SHA256 verify saved (in `outputs-<hash>.tsv`), so such a change is caught and a file merely touched is not reported. A file with no saved SHA256, or one the `--hash-mb` or `--seconds` budget did not reach, is `content not checked` and keeps the size and time check; the summary counts both. A notebook output is hashed as the raw file (its executed results), not as its code cells, which are the right identity for the code that ran. Bundles written before this change recorded a notebook's code-cell hash, so those entries can read as changed until the next `write`.
+`verify stale` reads only committed provenance, so it works without the gate on any clone. By default outputs are compared by size and time, and the result says `Not content-checked` and `metadata checked`: a same-size file with its old modification time looks unchanged. `verify stale --content` instead hashes each output and compares it with the SHA256 verify saved (in `outputs-<hash>.tsv`), so such a change is caught and a file merely touched is not reported. A file with no saved SHA256, or one the `--hash-mb` or `--seconds` budget did not reach, is `content not checked` and keeps the size and time check; the summary counts both. A notebook output is hashed as the raw file (its executed results), not as its code cells, which are the right identity for the code that ran. Bundles written before this change recorded a notebook's code-cell hash, so those entries can read as changed until the next `write`.
 
 ### Plans that pinned a file
 
@@ -176,7 +176,7 @@ After a planned run in a Mycelium repository, the gate suggests writing the find
 `verify status` is an on-request overview, with one row per approved or verified plan. Each row shows:
 
 - its analysis folder, runs, verify status, and staleness (size and time only; use `stale --content` for content);
-- whether the saved report was `qualified` for reporting (the `Reportable` column);
+- whether the saved report was `qualified` for reporting (the `Reportable` column), shown as `qualified (stale)` once a script, input or output has changed since, and `not established (bundle interrupted)` when the bundle's checksum failed;
 - the lint verify recorded (`N finding(s)`, `M approved threshold(s)` for threshold findings the plan approved, `clean`, `not run`, `not recorded`; a missing or unreadable linter shows as a gap, never `clean`);
 - the verify status from `PROVENANCE.md` with the bundle's state appended (`CONFORMS (complete)`; `legacy producers` for a table from an older verify);
 - the folder's `ANALYSIS_MANIFEST.md` entry: `listed: <first status word>`, `listed`, or `not listed`. It reads Mycelium's YAML `status:`, `**Status**:` lines, and a table's Status cell.

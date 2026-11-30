@@ -3252,6 +3252,37 @@ def explain_figure(root, analysis_dir, figure):
     return "figure missing", "which is not a file"
 
 
+def saved_output_hashes(root, analysis_dir, digest):
+    """{output path: SHA256} from the `outputs-<hash>.tsv` an earlier `write` saved for this plan, else {}."""
+    table = os.path.join(root, analysis_dir or ".", "provenance", "outputs-{}.tsv".format(digest))
+    saved = {}
+    if analysis_dir and os.path.isfile(table):
+        with open(table, encoding="utf-8", errors="replace") as handle:
+            for line in list(handle)[1:]:
+                row = line.rstrip("\n").split("\t")
+                if len(row) > 3 and row[3]:
+                    saved[os.path.normpath(row[0])] = row[3]
+    return saved
+
+
+def compare_saved_outputs(root, analysis_dir, digest, outputs, report):
+    """A gap for each output whose content no longer matches the SHA256 saved by `write`. Size and time can be
+    restored (`cp -p`, `rsync -t`), so a same-size rewrite shows only in the bytes."""
+    saved = saved_output_hashes(root, analysis_dir, digest)
+    for row in outputs:
+        then = saved.get(os.path.normpath(row["path"]))
+        now = (row.get("record") or {}).get("sha256")
+        if not then:
+            continue
+        where = "`{}`".format(os.path.join(analysis_dir, "provenance", "outputs-{}.tsv".format(digest)))
+        if not now:
+            report.add("gap", "Output `{}` could not be hashed now (time or size budget), so it was not compared "
+                              "with the SHA256 saved in {}.".format(row["path"], where))
+        elif now != then:
+            report.add("gap", "Output `{}` differs from the SHA256 saved in {}: it changed after `write` saved the "
+                              "record, so the saved record does not describe the file.".format(row["path"], where))
+
+
 def explain_producer(root, analysis_dir, figure, outputs, receipts, mine):
     """(verdict, why) for a figure that exists: who wrote it. A figure a matched run of this plan wrote under the
     plan's `Outputs:` is `figure found`. One an explore run wrote is exploration and blocks, as for claims; any
@@ -3430,7 +3461,8 @@ def render_reproduce(result):
 
 
 def check(root, digest, analysis_dir=None, sacct="sacct", hash_mb=2000, seconds=120, scilintr="scilintr",
-          rscript="Rscript", claims=(), instance=None, resolve_citations=False, contact=None):
+          rscript="Rscript", claims=(), instance=None, resolve_citations=False, contact=None,
+          compare_saved=True):
     config = gate.load_config(root)
     approval = read_approval(gate.state_path(root, "approvals", digest + ".json"))
     if approval is None:
@@ -3908,6 +3940,8 @@ def check(root, digest, analysis_dir=None, sacct="sacct", hash_mb=2000, seconds=
     wrapped_rule_env_gaps(root, smk, mine, report)
     linted = lint(root, code_files(root, analysis_dir, planned), report, scilintr, rscript, seconds,
                   choices=[(" ".join(row.values()), row.get("choice", "")) for row in plan_rows(plan)[0].values()])
+    if compare_saved:  # `write` is about to replace the saved table, so it has nothing to be compared with
+        compare_saved_outputs(root, analysis_dir, digest, outputs, report)
     claimed = check_claims(root, analysis_dir, outputs, claims, report, budget["bytes"])
     decided = decision_log(root, analysis_dir, plan, report, approved_at)
     knob_coverage(root, planned, plan, report)
@@ -4989,7 +5023,8 @@ def stale(root, hash_mb, seconds, content=False):
 def stale_note(result):
     """How the outputs were checked: by size and time (metadata checked), or by saved SHA256 with what was not."""
     if result.get("mode") != "content":
-        return "Outputs: metadata checked (size and modification time), not content; `stale --content` compares the saved SHA256."
+        return ("Not content-checked. Outputs: metadata checked (size and modification time), not content; a rewrite "
+                "of the same size with its time restored is not seen. `stale --content` compares the saved SHA256.")
     return "Outputs: {} file(s) content checked against the saved SHA256{}.".format(
         result["content_checked"], "; content not checked for {} (no saved SHA256, or the --hash-mb/--seconds budget "
                                    "ran out), which keep the size and time check".format(result["content_unchecked"])
@@ -5103,8 +5138,12 @@ def status(root, hash_mb, seconds):
         approved, verified = plan["recorded_approved"], plan["recorded_verified"]
         runs = sum(1 for r in read_jsonl(os.path.join(root, rel)) if not r.get("explore") and not r.get("not_a_run"))
         row = rows.setdefault(plan["hash"], {"hash": plan["hash"], "approved": approved, "epoch": 0, "runs": runs})
-        row.update(analysis_dir=plan["analysis_dir"], lint=plan["recorded_lint"],
-                   reportable=recorded_qualification(folder, plan["hash"]),
+        reportable = recorded_qualification(folder, plan["hash"])
+        if plan["bundle"] == "interrupted":  # its checksum failed, so the saved Qualification line proves nothing
+            reportable = "not established (bundle interrupted)"
+        elif reportable == "qualified" and any(not c.startswith("provenance bundle ") for c in plan["changes"]):
+            reportable = "qualified (stale)"  # it was qualified when saved; a script, input or output has changed since
+        row.update(analysis_dir=plan["analysis_dir"], lint=plan["recorded_lint"], reportable=reportable,
                    verified=verified + " (" + plan["bundle"] + (", legacy producers" if plan.get("producers") == "legacy" else "") + ")",
                    stale="{} change(s)".format(len(plan["changes"])) if plan["changes"] else "no",
                    changes=plan["changes"])
@@ -6187,7 +6226,7 @@ def main(argv):
     recorded = gate.lint_tools(root)
     result = check(root, args.hash, args.analysis_dir, args.sacct, args.hash_mb, args.seconds,
                    args.scilintr or recorded[0], args.rscript or recorded[1], args.claims, args.instance,
-                   args.resolve_citations, args.contact)
+                   args.resolve_citations, args.contact, compare_saved=args.action != "write")
     result["qualification"] = qualify(root, result)
     result["rerun"] = rerun_evidence(root, result)
     if args.action == "disclose":  # read-only: a draft for the researcher to edit, never written
