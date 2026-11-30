@@ -36,6 +36,10 @@ class ColdReader(unittest.TestCase):
                        "not a sandbox", "Host without subagents", "after the user says so"):
             self.assertIn(needle, REFERENCE, needle)
 
+    def test_results_figure_paths_are_staged(self):
+        self.assertIn("`Results:` line", REFERENCE)
+        self.assertIn("stage_cold_reader.py", REFERENCE)
+
     def test_command_listed(self):
         self.assertIn("`handoff test`", read(REPO, "docs", "commands.md"))
 

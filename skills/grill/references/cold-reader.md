@@ -8,9 +8,9 @@ The test is read-only. The reader reports gaps. The agent changes the document o
 
 The reader gets one folder and nothing else.
 
-1. Make an empty folder in the scratchpad (else `mktemp -d`). Never use the project folder.
+1. Make an empty folder in the scratchpad (else `mktemp -d`). Never use the project folder. For a `HANDOFF.md`, `python3 skills/handoff/scripts/stage_cold_reader.py HANDOFF.md <folder>` does steps 2 to 4.
 2. Copy the document into it.
-3. Copy each file the document points to, at the same relative path. For `HANDOFF.md`, those are the `path:line` pointers under Read first, the Next action and the Pending plan file. For a `.qmd`, they are the PNGs and other files it cites.
+3. Copy each file the document points to, at the same relative path. For `HANDOFF.md`, those are the `path:line` pointers under Read first, the Next action and the Pending plan file, and the figure path in each `Results:` line. For a `.qmd`, they are the PNGs and other files it cites.
 4. A pointer to a file that does not exist is not copied. Write its name to `MISSING.txt` in the folder, one per line. The reader reports each as a missing file.
 5. Do not copy anything the document does not point to. Do not copy the `.git` folder, `.mycelium-extra/` or `.living/`, unless the document names a file inside them.
 
