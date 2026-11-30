@@ -41,9 +41,10 @@ if _HERE not in sys.path:
 # here, so `gate.tokenize`, `gate.plan_table` and the rest keep working for tests and other modules.
 from shellwords import (  # noqa: F401
     CONTAINERS, DIRECT_LAUNCHERS, DURATION, HEAD_SKIP, LAUNCHERS, LOADS_FOLDER, MYCELIUM_SEES, NON_EXEC, PATHLIKE, PAYLOAD_FLAGS,
-    PLUGIN_ROOT_VAR, PY_IMPORT, RUNNERS, SCRIPT_EXT, SHELL_C, SHELLS, VALUE_FLAGS, WRAPPER_FLAGS, WRAPPER_OPTIONS, WRAPPERS, UnknownFolder,
-    ansi_literal, cd_target, gated_rel, imported_modules, is_assignment, is_separator, move_folder, operand_exists, paths_in_text,
-    reads_code, repo_relative, scoped_segments, segments, split_option, substitutions, tokenize)
+    PLUGIN_ROOT_VAR, PY_IMPORT, RUNNERS, SCRIPT_EXT, SHELL_C, SHELLS, STRING_IMPORT, VALUE_FLAGS, WRAPPER_FLAGS, WRAPPER_OPTIONS, WRAPPERS, UnknownFolder,
+    ansi_literal, cd_target, expand_user, gated_rel, imported_modules, is_assignment, is_separator, module_files, move_folder,
+    operand_exists, paths_in_text, read_scripts, reads_code, repo_relative, scoped_segments, segments, split_option,
+    substitutions, tokenize)
 from plantable import (  # noqa: F401
     MAX_SCRIPT_PINS, SOURCE_CITATION, TABLE_ROW, TABLE_RULE, covered_scripts, names_command, path_in_plan,
     plan_grants, plan_paths, plan_paths_in, plan_rows, plan_table, table_cells)
@@ -441,7 +442,10 @@ def _classify(tokens, root, cwd, config, info=None):
     while i < len(tokens) and (tokens[i] in HEAD_SKIP or is_assignment(tokens[i])):
         if tokens[i] == EXPLORE_VAR + "=1":
             explore = True
-        i += 2 if tokens[i] == "function" else 1  # `function NAME { ...`: the name is not the command
+        step = 2 if tokens[i] == "function" else 1  # `function NAME { ...`: the name is not the command
+        if is_assignment(tokens[i]) and tokens[i].count("`") % 2:  # x=`cmd args`: the words up to the closing backtick
+            step = next((j - i + 1 for j in range(i + 1, len(tokens)) if "`" in tokens[j]), 1)  # are its value
+        i += step
     previous, wrapper, unknown = "", None, False
     while i < len(tokens):
         word = os.path.basename(tokens[i])
@@ -463,7 +467,7 @@ def _classify(tokens, root, cwd, config, info=None):
                     import shlex
                     return explore, "recurse", [" ".join(shlex.quote(t) for t in tokens[j:])], cwd
             return explore, None, [], cwd
-        if (RUNNERS.match(word) or word in config["gated_commands"] or word in ("eval", "find", "tmux", "ssh")
+        if (RUNNERS.match(word) or word in config["gated_commands"] or word in ("eval", "find", "tmux", "ssh", "trap")
                 or re.search(r"[$`]", tokens[i]) and "/" not in tokens[i]):  # `$p x.py`: an unresolved command
             break
         if "/" in tokens[i] and not is_assignment(tokens[i]) and not (
@@ -534,6 +538,13 @@ def _classify(tokens, root, cwd, config, info=None):
         return explore, word, paths + ["wrap:" + w for w in wraps], cwd
     if word == "eval":  # `eval "python analysis/x.py"`: the arguments are the command, as writes_state reads them
         return explore, "recurse", [" ".join(rest)], cwd
+    if word == "trap":  # `trap 'python analysis/x.py' EXIT`: the first operand is a command line the shell runs later
+        operands = [t for t in rest if t != "--"]
+        while operands and operands[0].startswith("-") and operands[0] != "-":  # `-p`, `-l`: they list traps
+            operands.pop(0)
+        if operands and operands[0] != "-" and not operands[0].isdigit():
+            return explore, "recurse", [operands[0]], cwd
+        return explore, None, [], cwd
     if word == "find":  # `find DIR -exec CMD {} \;`: CMD runs once per file; `{}` is an operand the gate cannot resolve
         for k, token in enumerate(rest):
             if token in ("-exec", "-execdir", "-ok", "-okdir"):
@@ -564,6 +575,10 @@ def _classify(tokens, root, cwd, config, info=None):
             else:  # the host
                 return (explore, "recurse", [" ".join(rest[k + 1:])], cwd) if rest[k + 1:] else (explore, None, [], cwd)
         return explore, None, [], cwd
+    if re.match(r"^(\$\(.*\)|`.*`)$", head, re.S):  # `$(cat analysis/run.sh)`: what the command prints runs as shell code
+        fed = [r for inner in substitutions(head) for r in read_scripts(root, cwd, inner, config)]
+        if fed:
+            return explore, "bash", fed, cwd
     if re.search(r"[$`]", head) and "/" not in head:  # `$p analysis/x.py`: an unresolved command on a gated script
         named = [r for r in (gated_rel(root, cwd, t, config) for t in rest) if r and SCRIPT_EXT.search(r)]
         if named:
@@ -571,9 +586,14 @@ def _classify(tokens, root, cwd, config, info=None):
     if RUNNERS.match(word):
         positional = None
         skip = False
+        # `PYTHONPATH=analysis python3 -c 'import a'`: the shell puts those folders on the module search path
+        search = [d for t in tokens[:i] if t.startswith("PYTHONPATH=") for d in t.split("=", 1)[1].split(":") if d]
         for j, token in enumerate(rest):
             if skip:
                 skip = False
+                continue
+            if token.startswith("<(") and token.endswith(")"):  # `bash <(cat analysis/run.sh)`: that output is the script
+                paths += [r for inner in substitutions(token) for r in read_scripts(root, cwd, inner, config)]
                 continue
             if token in ("<", ">", ">>", "<<", "<<-") or re.match(r"^\d?>&?\d*$", token):
                 skip = token in ("<", ">", ">>", "<<", "<<-") or token.endswith(">")
@@ -581,7 +601,7 @@ def _classify(tokens, root, cwd, config, info=None):
             if word in SHELLS and re.match(r"^-[A-Za-z]*c[A-Za-z]*$", token) and j + 1 < len(rest):
                 return explore, "recurse", [rest[j + 1]], cwd
             if (token in ("-c", "-e", "--eval") or token == "<<<" and word not in SHELLS) and j + 1 < len(rest):
-                paths += paths_in_text(root, cwd, rest[j + 1], config)
+                paths += paths_in_text(root, cwd, rest[j + 1], config, search)
                 skip = True
                 continue
             if token == "-m" and j + 1 < len(rest):
@@ -593,6 +613,7 @@ def _classify(tokens, root, cwd, config, info=None):
                 rel = gated_rel(root, cwd, dotted + ".py", config) or gated_rel(root, cwd, dotted, config)
                 if rel:
                     paths.append(rel)
+                paths += [r for r in module_files(root, cwd, dotted, config, search) if r not in paths]
                 skip = True
                 continue
             value = token.split("=", 1)[1] if token.startswith("-") and "=" in token else token
@@ -601,6 +622,7 @@ def _classify(tokens, root, cwd, config, info=None):
             first = positional is None and not token.startswith("-")
             if first:
                 positional = token
+            value = re.sub(r"^~-(?=/|$)", "$OLDPWD", value)  # `~-` is the previous folder, which the gate cannot resolve
             rel = script_rel(value)
             if (rel is None and (first or SCRIPT_EXT.search(value)) and (re.search(r"[$`]", value) or value == "{}")
                     and not PLUGIN_ROOT_VAR.match(value)):
@@ -691,11 +713,52 @@ def job_cwd(tokens, cwd):
     return move_folder(cwd, folders[-1]) if folders else cwd
 
 
+def note_copies(tokens, root, cwd, config, copies):
+    """Record the gated scripts one segment copies, moves, links or redirects out (`cp analysis/a.py /tmp/b.py`,
+    `ln -s ../analysis/a.py scripts/z.py`, `cat analysis/a.py > /tmp/b.py`) in `copies`, keyed by the new path.
+    Running the new path later in the same command is a run of the original; nothing tracks it across calls."""
+    plain = tokens[next((k for k, t in enumerate(tokens) if not is_assignment(t)), len(tokens) - 1):]
+    word = os.path.basename(plain[0])
+    if RUNNERS.match(word) or word in config["gated_commands"]:
+        return
+    sources, dests = [], []
+    if word in ("cp", "mv", "ln", "install"):
+        operands, folder = [], None
+        for k, t in enumerate(plain[1:], 1):
+            if t in ("-t", "--target-directory") and k + 1 < len(plain):
+                folder = plain[k + 1]
+            elif t.startswith("--target-directory="):
+                folder = t.split("=", 1)[1]
+            elif not t.startswith("-") and (k < 2 or plain[k - 1] not in ("-t", "--target-directory")):
+                operands.append(t)
+        if folder is not None:
+            sources, dests = operands, [folder]
+        elif len(operands) >= 2:
+            sources, dests = operands[:-1], [operands[-1]]
+        symbolic = word == "ln" and any(t == "--symbolic" or re.match(r"^-[A-Za-z]*s[A-Za-z]*$", t) for t in plain[1:])
+    else:
+        symbolic = False
+        for k, t in enumerate(plain[:-1]):
+            if t in (">", ">>", ">|"):
+                dests.append(plain[k + 1])
+        sources = [t for t in plain[1:] if t not in dests]
+    for dest in dests:
+        target = os.path.normpath(os.path.join(cwd, expand_user(cwd, dest)))
+        for source in sources:
+            # a symbolic link's text is read from the link's folder; other copies read it from where they ran
+            for base in ((os.path.dirname(target), cwd) if symbolic else (cwd,)):
+                rel = gated_rel(root, base, source, config)
+                if rel and SCRIPT_EXT.search(rel):
+                    copies[target] = copies[os.path.join(target, os.path.basename(source))] = rel
+                    break
+
+
 def analyse_command(command, root, cwd, config):
     """Yield (explore, label, paths, segment, tokens, cwd) for each gated segment."""
     bodies = []
     parts = list(scoped_segments(command, bodies))
     virtual_cwd, stack, dirs = cwd, [], []  # stack: folders saved on `(`; dirs: folders saved on `pushd`
+    pythonpath, copies = "", {}  # PYTHONPATH exported so far; gated scripts copied to a path, for a later run of the copy
     for index, (tokens, opened, closed, own, before) in enumerate(parts):
         for _ in range(closed):
             virtual_cwd = stack.pop() if stack else virtual_cwd
@@ -715,6 +778,11 @@ def analyse_command(command, root, cwd, config):
         for inner in substitutions(" ".join(tokens)):  # `x=$(Rscript analysis/a.R)` runs that script
             for result in analyse_command(inner, root, virtual_cwd, config):
                 yield result
+        if all(is_assignment(t) for t in tokens) or plain[0] == "export":
+            for t in tokens:
+                if t.startswith("PYTHONPATH="):
+                    pythonpath = t.split("=", 1)[1]
+        ctokens = ["PYTHONPATH=" + pythonpath] + tokens if pythonpath else tokens  # what classify reads
         # code that arrives on stdin: a heredoc or a pipe into a shell or a runner reading `-`
         following = parts[index + 1][0] if index + 1 < len(parts) else None
         code = list(own) if reads_code(tokens) else []
@@ -725,13 +793,13 @@ def analyse_command(command, root, cwd, config):
         for text in code:
             for result in analyse_command(text, root, virtual_cwd, config):
                 yield result
-        explore, label, paths, run_cwd = classify(tokens, root, virtual_cwd, config)
+        explore, label, paths, run_cwd = classify(ctokens, root, virtual_cwd, config)
         if label is None and before in ("|", "|&"):
             # a runner that names no script but is piped one (`cat analysis/x.py | python3 -`) is that script's
             # run; a heredoc or echoed text is another language's data, not read (see the tests)
             info = {}
-            _classify(tokens, root, virtual_cwd, config, info)
-            head = os.path.basename(tokens[info["head"]]) if "head" in info else ""
+            _classify(ctokens, root, virtual_cwd, config, info)
+            head = os.path.basename(ctokens[info["head"]]) if "head" in info else ""
             if RUNNERS.match(head) and head not in SHELLS:
                 fed = [r for r in (gated_rel(root, virtual_cwd, t, config) for t in parts[index - 1][0][1:]
                                    if SCRIPT_EXT.search(t)) if r]
@@ -740,8 +808,8 @@ def analyse_command(command, root, cwd, config):
         if label is None and own:
             # a heredoc into a non-shell runner (`python3 - <<'EOF'`) is inline code, read like its `-c` form
             info = {}
-            _classify(tokens, root, virtual_cwd, config, info)
-            head = os.path.basename(tokens[info["head"]]) if "head" in info else ""
+            _classify(ctokens, root, virtual_cwd, config, info)
+            head = os.path.basename(ctokens[info["head"]]) if "head" in info else ""
             if RUNNERS.match(head) and head not in SHELLS:
                 fed = [r for body in own for r in paths_in_text(root, virtual_cwd, body, config)]
                 if fed:
@@ -750,10 +818,10 @@ def analyse_command(command, root, cwd, config):
             # a runner under `xargs`/`parallel` with no operand and no inline code takes its script from stdin,
             # which no plan can cover: read as an unresolved operand (docs/reference/gate.md, "Forms the gate does not trace")
             info = {}
-            _classify(tokens, root, virtual_cwd, config, info)
+            _classify(ctokens, root, virtual_cwd, config, info)
             if "head" in info:
-                head = os.path.basename(tokens[info["head"]])
-                rest = tokens[info["head"] + 1:]  # drop redirects: the `2` of `2>`, the operator, and its target
+                head = os.path.basename(ctokens[info["head"]])
+                rest = ctokens[info["head"] + 1:]  # drop redirects: the `2` of `2>`, the operator, and its target
                 args, skip = [], False
                 for k, t in enumerate(rest):
                     if skip:
@@ -763,10 +831,24 @@ def analyse_command(command, root, cwd, config):
                     elif not re.match(r"^&?[<>]", t) and not (
                             t.isdigit() and k + 1 < len(rest) and re.match(r"^[<>]", rest[k + 1])):
                         args.append(t)
-                fed = any(os.path.basename(t) in ("xargs", "parallel") for t in tokens[:info["head"]])
+                fed = any(os.path.basename(t) in ("xargs", "parallel") for t in ctokens[:info["head"]])
                 if fed and RUNNERS.match(head) and not any(
                         not t.startswith("-") or t in ("-c", "-e", "-m", "--eval") for t in args):
                     label, paths = head, []
+        if label is None and copies:
+            # a gated script copied, moved, linked or written out earlier in this command, then run from there
+            info = {}
+            _classify(ctokens, root, virtual_cwd, config, info)
+            if "head" in info:
+                head_token = ctokens[info["head"]]
+                operands = [t for t in ctokens[info["head"] + 1:] if not t.startswith("-")]
+                if not RUNNERS.match(os.path.basename(head_token)):
+                    operands = [head_token]
+                ran = [copies[d] for d in (os.path.normpath(os.path.join(virtual_cwd, expand_user(virtual_cwd, t)))
+                                           for t in operands) if d in copies]
+                if ran:
+                    label, paths = os.path.basename(head_token), ran
+        note_copies(tokens, root, virtual_cwd, config, copies)
         if label == "recurse":
             for inner in analyse_command(paths[0], root, run_cwd, config):
                 yield (inner[0] or explore,) + inner[1:]

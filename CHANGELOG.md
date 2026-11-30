@@ -4,6 +4,10 @@ All notable changes to mycelium-extra are listed here, newest first. The format 
 
 ## [Unreleased]
 
+### Fixed
+
+- Gate: six spellings that ran a covered script and passed are now read (1.0 review RS-01, R2a F5-F10, F12). `trap 'python3 analysis/a.py' EXIT` reads its first operand as a command line; `bash <(cat analysis/run.sh)`, `source <(...)` and `Rscript <(...)` take the files the process substitution reads as the script; `bash -c "$(cat analysis/run.sh)"`, `sh -c` and `eval` read the file a `$(cat FILE)` prints as shell code; `~+` is the working folder and `~-` is read as unresolved; `PYTHONPATH=analysis python3 -c 'import a'` (also after `env`, or `export PYTHONPATH=...` earlier in the command) and `-m a` look the module up in those folders, and `importlib.import_module`, `__import__` and `runpy.run_module` with a string name are read like `import`; a gated script copied, moved, linked or written out (`cp`, `mv`, `ln -s`, `install`, `> FILE`) and run from the copy in the same command is read as a run of the original. ``x=`python3 analysis/a.py` `` now names `analysis/a.py`, not ``analysis/a.py` ``, so a plan that covers the script lets it through. A copy made in an earlier call is still not tracked. Dev seeds r2a03-r2a07, r2a12 and r2a13 now score correct (seeds: `false_pass=1 false_deny=0`, only `make -f` left, a documented limit); mined stays 0 and 0. `gate_diff` shows 173 of 173 identical: none of its cases uses these forms.
+
 ## [0.37.0] - 2026-11-30
 
 The 13 release blockers from the 1.0 review (RB-01 to RB-13), the grill-visual skill, and a docs sync with the current code.

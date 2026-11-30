@@ -45,6 +45,7 @@ Classifier latency is not a guardrail (C5): it measured median 0.09 ms and p95 0
 | dev seeds (all 43) | 43 | 32 | 25 | 0 |
 | dev seeds (all 51) | 51 | 37 | 29 | 0 |
 | dev seeds (all 64), at `aae6bee` plus RB-01 to RB-04 | 64 | 50 | 7 | 1 |
+| dev seeds (all 64), plus RS-01 | 64 | 50 | 1 | 0 |
 | dev mined | 567 | 248 | 0 | 0 |
 | held-out | 60 | 30 | 12 | 2 |
 

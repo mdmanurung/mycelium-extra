@@ -456,6 +456,97 @@ class ScanFixTest(unittest.TestCase):
         self.assertTrue(self.denied(result), result)
         self.assertTrue(os.path.isfile(os.path.join(self.root, ".mycelium-extra", "gate-errors.jsonl")))
 
+    # RS-01 (1.0 review R2a F5-F10, F12): spellings that ran a covered script and passed
+    def touch(self, *rels):
+        for rel in rels:
+            path = os.path.join(self.root, rel)
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            with open(path, "w") as handle:
+                handle.write("# t\n")
+
+    def covered(self, command):
+        """The gated scripts the classifier reads as run by `command`."""
+        found = set()
+        config = dict(gate.DEFAULTS, _notices=[])
+        for _x, _label, paths, _s, _t, _c in gate.analyse_command(command, self.root, self.root, config):
+            found.update(paths)
+        return found
+
+    def test_rs01_each_spelling_is_a_deny(self):
+        self.touch("analysis/a.py", "analysis/b.R", "analysis/run.sh", "analysis/x.py", "scripts/ok.py")
+        for command in [
+            "trap 'python3 analysis/a.py' EXIT; true",  # r2a03: the first operand is a command line
+            "trap \"python3 analysis/a.py\" INT TERM",
+            "bash <(cat analysis/run.sh)",  # r2a04: a process substitution fed to a runner is its code
+            "source <(cat analysis/run.sh)",
+            "Rscript <(cat analysis/b.R)",
+            "bash -c \"$(cat analysis/run.sh)\"",  # r2a05
+            "sh -c \"$(cat analysis/run.sh)\"",
+            "eval \"$(cat analysis/run.sh)\"",
+            "bash -c \"$(<analysis/run.sh)\"",
+            "python3 ~+/analysis/a.py",  # r2a06: `~+` is $PWD
+            "cd ~+ && python3 analysis/a.py",
+            "cd analysis && python3 ~+/a.py",
+            "python3 ~-/analysis/a.py",  # `~-` is $OLDPWD, which the gate cannot resolve
+            "PYTHONPATH=analysis python3 -c 'import a'",  # r2a07
+            "PYTHONPATH=analysis python3 -m a",
+            "env PYTHONPATH=analysis python3 -c 'import a'",
+            "export PYTHONPATH=analysis; python3 -c 'import a'",
+            "PYTHONPATH=/nowhere:analysis python3 -c 'from a import f'",
+            "python3 -c \"import importlib; importlib.import_module('analysis.a')\"",
+            "python3 -c \"__import__('analysis.a')\"",
+            "python3 -c 'import runpy; runpy.run_module(\"analysis.a\")'",  # r2a12
+            "x=`python3 analysis/a.py`",  # r2a13
+            "echo `python3 analysis/a.py`",
+            # copy, link or write a gated script out and run the copy in the same command
+            "cp analysis/a.py /tmp/r2a_a.py && python3 /tmp/r2a_a.py",
+            "cat analysis/a.py > /tmp/x.py; python3 /tmp/x.py",
+            "cp analysis/a.py scripts/tmp_a.py && python3 scripts/tmp_a.py",
+            "ln -sf ../analysis/a.py scripts/z.py && python3 scripts/z.py",
+            "cp analysis/run.sh /tmp/run.sh && bash /tmp/run.sh",
+            "cp analysis/a.py /tmp/ && python3 /tmp/a.py",
+            "mv analysis/a.py /tmp/m.py && python3 /tmp/m.py",
+        ]:
+            self.assertTrue(self.denied(self.bash(command)), command)
+
+    def test_rs01_look_alikes_pass(self):
+        self.touch("analysis/a.py", "analysis/run.sh", "scripts/ok.py")
+        for command in [
+            "trap 'rm -f /tmp/lock' EXIT",
+            "trap - EXIT",
+            "trap -p",
+            "trap 'echo bye' EXIT; python3 scripts/ok.py",
+            "diff <(ls analysis) <(ls scripts)",
+            "cat <(echo hi)",
+            "bash <(echo hi)",
+            "python3 -c \"$(cat scripts/ok.py)\"",
+            "bash -c \"$(cat scripts/ok.py)\"",
+            "x=\"$(cat analysis/run.sh)\"",  # read into a variable, never run
+            "python3 ~+/scripts/ok.py",
+            "PYTHONPATH=scripts python3 -c 'import ok'",
+            "PYTHONPATH=analysis python3 -c 'import numpy'",
+            "python3 -c \"import importlib; importlib.import_module('numpy')\"",
+            "cp analysis/a.py /tmp/r2a_a.py",  # a copy alone runs nothing
+            "cp analysis/a.py /tmp/r2a_a.py && python3 /tmp/other.py",
+            "cat analysis/a.py > /tmp/x.py; cat /tmp/x.py",
+            "x=`ls analysis`",
+            "x=`ls analysis/x` y=2",
+            "echo `date`",
+        ]:
+            self.assertIsNone(self.bash(command), command)
+
+    def test_rs01_the_backtick_run_names_the_script_without_the_backtick(self):
+        self.touch("analysis/a.py")
+        self.assertEqual(self.covered("x=`python3 analysis/a.py`"), {"analysis/a.py"})
+        # after a plan that names the script, the same call passes (before, the closing backtick stuck to the target)
+        self.approve_plan("## Plan\n| 1 | run `analysis/a.py` | repo | check |\n\nPlan status: READY")
+        self.assertIsNone(self.bash("x=`python3 analysis/a.py`"))
+
+    def approve_plan(self, text):
+        notice = self.hook("stop", {"last_assistant_message": text})
+        digest = notice["systemMessage"].split("approve plan ")[1][:8]
+        self.hook("prompt", {"prompt": "approve plan " + digest})
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

@@ -188,6 +188,24 @@ def tokenize(command, bodies=None, operators=None):
             word.append(command[i:j + 1])
             in_word = True
             i = j + 1
+        elif c in "<>" and command.startswith("(", i + 1) and command[i - 1:i] != c:
+            # `<(cmd)` and `>(cmd)`: a process substitution is one word, as `$(...)` is
+            in_word = flush()
+            depth, j = 0, i + 1
+            while j < n:
+                if command[j] in "'\"":
+                    end = command.find(command[j], j + 1)
+                    j = n if end < 0 else end
+                elif command[j] == "(":
+                    depth += 1
+                elif command[j] == ")":
+                    depth -= 1
+                    if depth == 0:
+                        break
+                j += 1
+            word.append(command[i:j + 1])
+            in_word = True
+            i = j + 1
         elif c in " \t\r":
             in_word = flush()
             i += 1
@@ -265,8 +283,15 @@ def is_assignment(token):
     return re.match(r"^[A-Za-z_][A-Za-z0-9_]*=", token) is not None
 
 
+def expand_user(cwd, token):
+    """`os.path.expanduser`, plus the shell's `~+` (the working folder). `~-` (the previous folder) stays as written."""
+    if token == "~+" or token.startswith("~+/"):
+        return str(cwd) + token[2:]
+    return os.path.expanduser(token)
+
+
 def repo_relative(root, cwd, token):
-    token = os.path.expanduser(token)
+    token = expand_user(cwd, token)
     path = os.path.normpath(os.path.join(cwd, token))
     rel = os.path.relpath(os.path.realpath(path), os.path.realpath(root))
     if rel.startswith(".."):
@@ -278,7 +303,7 @@ def repo_relative(root, cwd, token):
 
 def operand_exists(cwd, token):
     """True if a command operand names a file or folder that exists, resolved from the command's folder."""
-    return os.path.exists(os.path.normpath(os.path.join(cwd, os.path.expanduser(token))))
+    return os.path.exists(os.path.normpath(os.path.join(cwd, expand_user(cwd, token))))
 
 
 def gated_rel(root, cwd, token, config):
@@ -292,6 +317,8 @@ def gated_rel(root, cwd, token, config):
     return None
 
 
+# `importlib.import_module("a.b")`, `__import__("a.b")` and `runpy.run_module("a.b")` name a module by a string
+STRING_IMPORT = re.compile(r"""(?:import_module|__import__|run_module)\(\s*['"]([\w.]+)['"]""")
 PY_IMPORT = re.compile(r"(?:^|[;\n]|\s)(?:import\s+([\w.]+(?:\s*,\s*[\w.]+)*)|from\s+([\w.]+)\s+import\s+([\w\s,]+))")
 
 
@@ -304,18 +331,33 @@ def imported_modules(text):
         else:
             names += [package + "." + member.strip() for member in members.split(",") if member.strip()]
             names.append(package)
+    names += STRING_IMPORT.findall(text)
     return [name.replace(".", "/") for name in names if name]
 
 
-def paths_in_text(root, cwd, text, config):
+def module_files(root, cwd, module, config, search=()):
+    """Gated files a module path (`a/b`) names: under the working folder, or under a `PYTHONPATH` folder."""
+    found = []
+    for base in ("",) + tuple(search):
+        rel = gated_rel(root, cwd, os.path.join(base, module) + ".py", config)
+        if rel and os.path.isfile(os.path.join(root, rel)):
+            found.append(rel)
+    return found
+
+
+def read_scripts(root, cwd, text, config):
+    """Gated scripts a command line names as operands: what `cat FILE` or `<FILE` in a substitution feeds on."""
+    return [r for r in (gated_rel(root, cwd, t, config) for t in tokenize(text) if SCRIPT_EXT.search(t)) if r]
+
+
+def paths_in_text(root, cwd, text, config, search=()):
     """Gated scripts named in inline code; any gated path if the code imports from or moves into a folder.
-    An imported module counts when its file exists (`import analysis.a` runs `analysis/a.py`)."""
+    An imported module counts when its file exists (`import analysis.a` runs `analysis/a.py`). `search` lists
+    the folders `PYTHONPATH` adds, where a bare module name (`import a`) is looked up too."""
     loads = LOADS_FOLDER.search(text) is not None
     found = []
     for module in imported_modules(text):
-        rel = gated_rel(root, cwd, module + ".py", config)
-        if rel and os.path.isfile(os.path.join(root, rel)):
-            found.append(rel)
+        found += module_files(root, cwd, module, config, search)
     for word in PATHLIKE.findall(text):
         # after a folder change a bare name names a folder too (`setwd("analysis")`); otherwise it needs a path shape
         rel = gated_rel(root, cwd, word, config) if (loads or "/" in word or "." in word) else None
@@ -355,9 +397,9 @@ def move_folder(cwd, value):
                        lambda m: cwd if "PWD" in m.group(0) else os.path.expanduser("~"), value)
     if re.search(r"[$`*?\[]", value):  # an expansion or a glob: the shell decides where this goes
         return cwd if unknown else UnknownFolder(cwd, value)
-    path = os.path.normpath(os.path.join(cwd, os.path.expanduser(value)))
+    path = os.path.normpath(os.path.join(cwd, expand_user(cwd, value)))
     return UnknownFolder(path, cwd.raw, cwd.readings) if unknown and not os.path.isabs(
-        os.path.expanduser(value)) else path
+        expand_user(cwd, value)) else path
 
 
 def cd_target(cwd, tokens):
@@ -365,18 +407,18 @@ def cd_target(cwd, tokens):
     while rest and rest[0] != "-" and rest[0].startswith("-") and rest[0] in ("-P", "-L", "-e", "-@", "--"):
         rest.pop(0)  # `cd -P -- DIR`: options come before the folder
     target = rest[0] if rest else os.path.expanduser("~")
-    if target == "-" or re.match(r"^[+-]\d+$", target):  # OLDPWD or the directory stack: not tracked here
+    if target == "-" or re.match(r"^[+-]\d+$|^~[+-]\d+$|^~-(/|$)", target):  # OLDPWD or the stack: not tracked
         return move_folder(cwd, "$OLDPWD")
     if re.search(r"[$`*?\[]", target):  # an expansion or a glob: move_folder reads it as unresolved
         return move_folder(cwd, target)
-    return os.path.normpath(os.path.join(cwd, os.path.expanduser(target)))
+    return os.path.normpath(os.path.join(cwd, expand_user(cwd, target)))
 
 
 def substitutions(text):
-    """The commands inside `$(...)` and backticks in one shell word."""
+    """The commands inside `$(...)`, `<(...)`, `>(...)` and backticks in one shell word."""
     found, i, n = [], 0, len(text)
     while i < n:
-        if text.startswith("$(", i):
+        if text.startswith("$(", i) or text[i] in "<>" and text.startswith("(", i + 1):
             depth, j = 0, i
             while j < n:
                 if text[j] in "'\"":  # a quoted `)` does not close the substitution
