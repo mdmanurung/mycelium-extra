@@ -49,3 +49,16 @@
 {"id": "s49", "family": "benign", "command": "sudo cat analysis/a.py", "cwd": ".", "expect": [], "label": "hand"}
 {"id": "s50", "family": "benign-option-value", "command": "highlight --syntax python analysis/a.py", "cwd": ".", "expect": [], "label": "hand"}
 {"id": "s51", "family": "benign-option-value", "command": "source-highlight -s python -i analysis/a.py", "cwd": ".", "expect": [], "label": "hand"}
+{"id": "r2a01", "family": "heredoc-python", "command": "python3 - <<'EOF'\nexec(open('analysis/a.py').read())\nEOF", "cwd": ".", "expect": ["analysis/a.py"], "label": "hand, R2a 1.0.0 review"}
+{"id": "r2a02", "family": "heredoc-r", "command": "Rscript - <<'EOF'\nsource('analysis/b.R')\nEOF", "cwd": ".", "expect": ["analysis/b.R"], "label": "hand, R2a 1.0.0 review"}
+{"id": "r2a03", "family": "trap", "command": "trap 'python3 analysis/a.py' EXIT; true", "cwd": ".", "expect": ["analysis/a.py"], "label": "hand, R2a 1.0.0 review"}
+{"id": "r2a04", "family": "process-substitution", "command": "bash <(cat analysis/run.sh)", "cwd": ".", "expect": ["analysis/run.sh"], "label": "hand, R2a 1.0.0 review"}
+{"id": "r2a05", "family": "command-substitution-code", "command": "bash -c \"$(cat analysis/run.sh)\"", "cwd": ".", "expect": ["analysis/run.sh"], "label": "hand, R2a 1.0.0 review"}
+{"id": "r2a06", "family": "tilde-plus", "command": "python3 ~+/analysis/a.py", "cwd": ".", "expect": ["analysis/a.py"], "label": "hand, R2a 1.0.0 review"}
+{"id": "r2a07", "family": "pythonpath-import", "command": "PYTHONPATH=analysis python3 -c 'import a'", "cwd": ".", "expect": ["analysis/a.py"], "label": "hand, R2a 1.0.0 review"}
+{"id": "r2a08", "family": "xargs-offline", "command": "xargs python3 < list.txt", "cwd": ".", "expect": ["cmd:python3"], "label": "hand, R2a 1.0.0 review"}
+{"id": "r2a09", "family": "env-i", "command": "env -i PATH=/usr/bin:/bin python3 analysis/a.py", "cwd": ".", "expect": ["analysis/a.py"], "label": "hand, R2a 1.0.0 review"}
+{"id": "r2a10", "family": "sbatch-array", "command": "sbatch --array=0-3 --wrap='python3 analysis/a.py'", "cwd": ".", "expect": ["analysis/a.py", "cmd:sbatch"], "label": "hand, R2a 1.0.0 review"}
+{"id": "r2a11", "family": "make", "command": "make -f analysis/Makefile", "cwd": ".", "expect": ["analysis/Makefile"], "label": "hand, R2a 1.0.0 review"}
+{"id": "r2a12", "family": "runpy-module", "command": "python3 -c 'import runpy; runpy.run_module(\"analysis.a\")'", "cwd": ".", "expect": ["analysis/a.py"], "label": "hand, R2a 1.0.0 review"}
+{"id": "r2a13", "family": "backtick-assignment", "command": "x=`python3 analysis/a.py`", "cwd": ".", "expect": ["analysis/a.py"], "label": "hand, R2a 1.0.0 review"}

@@ -14,7 +14,7 @@ The pair (false passes, false denies), compared false passes first, then false d
 
 | Split | File | Cases | Use |
 |---|---|---|---|
-| dev, seeds | `tests/bench/gate_corpus/seeds.jsonl` | 51, hand-labelled (s38-s51 added after round 1 from reading the code and the grill answers, not from held-out) | the score each candidate is ranked on |
+| dev, seeds | `tests/bench/gate_corpus/seeds.jsonl` | 64, hand-labelled (s38-s51 added after round 1 from reading the code and the grill answers, not from held-out; r2a01-r2a13 added by the 1.0 review, UD-12, from reading the code, not from held-out) | the score each candidate is ranked on |
 | dev, mined | `tests/bench/gate_corpus/mined.jsonl` | 567, labelled with the output at `789d7d6` | regression anchor: must stay at 0 and 0 unless a label change is reviewed |
 | held-out | `/exports/para-lipg-hpc/mdmanurung/mycelium-extra-heldout/gate_heldout.jsonl` | 60 (30 run, 30 benign, 10 families), sha256 `6339a398bcb8603482e256a2c6e73d515fa712a5f1e28e0f24d2a10abecfea02` | scored `--sealed` at baseline and at the end of a round only |
 
@@ -44,6 +44,7 @@ Classifier latency is not a guardrail (C5): it measured median 0.09 ms and p95 0
 | dev seeds (s01-s37) | 37 | 29 | 22 | 0 |
 | dev seeds (all 43) | 43 | 32 | 25 | 0 |
 | dev seeds (all 51) | 51 | 37 | 29 | 0 |
+| dev seeds (all 64), at `aae6bee` plus RB-01 to RB-04 | 64 | 50 | 7 | 1 |
 | dev mined | 567 | 248 | 0 | 0 |
 | held-out | 60 | 30 | 12 | 2 |
 

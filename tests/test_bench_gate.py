@@ -76,6 +76,11 @@ class ScorerTest(unittest.TestCase):
         for name in ("seeds.jsonl", "mined.jsonl"):
             self.assertTrue(score_gate.read_cases(os.path.join(CORPUS, name)))
 
+    def test_seeds_hold_the_1_0_review_cases(self):
+        # UD-12: the 13 R2a cases are dev seeds; the freeze manifest of round 2 is untouched
+        ids = {c["id"] for c in score_gate.read_cases(os.path.join(CORPUS, "seeds.jsonl"))}
+        self.assertTrue({"r2a%02d" % i for i in range(1, 14)} <= ids)
+
     def test_mined_corpus_matches_the_classifier(self):
         # mined labels are today's decisions; a change here is a decision change to review, then remine
         report = json.loads(run(os.path.join(CORPUS, "mined.jsonl"), "--json"))["mined.jsonl"]
