@@ -4,6 +4,10 @@ All notable changes to mycelium-extra are listed here, newest first. The format 
 
 ## [Unreleased]
 
+## [0.37.0] - 2026-11-30
+
+The 13 release blockers from the 1.0 review (RB-01 to RB-13), the grill-visual skill, and a docs sync with the current code.
+
 ### Added
 
 - Grill-visual: a skill you type that turns a grill's open decisions into one slide deck, with the options, their consequences, one saved figure per slide and a copy button per answer. The page grants and approves nothing; answers return as pasted lines in chat and grill records them.
