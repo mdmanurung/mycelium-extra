@@ -4,10 +4,13 @@ All notable changes to mycelium-extra are listed here, newest first. The format 
 
 ## [Unreleased]
 
+## [0.39.1] - 2026-11-30
+
+Two `xargs` gate fixes and a re-sealed round-2 benchmark freeze.
+
 ### Fixed
 
 - Gate: `echo analysis.x | xargs python3 -m` is denied. A trailing `-m`, `-c`, `-e` or `--eval` under `xargs` or `parallel` takes its module or code from stdin, which no plan can cover.
-
 - Gate: `xargs python3 -V`, `--version`, `-h`, `--help` and `-VV`, and `xargs bash --version` / `--help`, are no longer denied, because the flag ends the run before it reads a script xargs appends. Any extra argument, and `Rscript`, `sh`, `perl`, `node` and the rest, stay denied.
 
 ### Changed
