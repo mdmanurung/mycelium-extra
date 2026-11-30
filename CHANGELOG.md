@@ -4,6 +4,10 @@ All notable changes to mycelium-extra are listed here, newest first. The format 
 
 ## [Unreleased]
 
+## [0.39.0] - 2026-11-30
+
+The 2026-11-13 hardening sweep (branch round3-land), ported onto 0.38.0. Most fixes close ways a gated run or a gate-state write got past the gate.
+
 ### Fixed
 
 - Gate: a Bash command is read as the shell reads it. A `cd` inside a `for`, `while`, `if` or `case` body, `$PWD/analysis/x/run.sh`, a `$(...)` that holds a quote, `bash -c -l` and `dash -c` no longer hide a gated run. A commit message with `python analysis/x.py` in backticks inside single quotes is no longer denied. A heredoc written to a file (`cat <<EOF > a.sh`) is not read as shell input, so `bash a.sh` after it passes.
