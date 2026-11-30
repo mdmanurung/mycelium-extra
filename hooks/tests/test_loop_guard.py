@@ -41,7 +41,8 @@ class LoopGuardTest(unittest.TestCase):
 
     def freeze_a(self):
         self.tree("add", "base", "--run-cmd", "python code/run.py", "--readout", "auc",
-                  "--repair-cap", "2", "--stop-after", "3", "--stop-rule", "stop after 3 not better")
+                  "--repair-cap", "2", "--stop-after", "3", "--stop-rule", "stop after 3 not better",
+                  "--replicates", "3", "--margin", "0.01 auc")
         self.tree("add", "a", "--parent", "base")
         self.tree("run", "a", "--exit", "0")
         self.tree("answer", "a", "--outcome", "worse", "--summary", "no gain")

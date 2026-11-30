@@ -1,6 +1,6 @@
 # Loop rules and the values to offer
 
-The four plan rows are the user's. Show each as a question with no recommended value, and list a sourced option only when it has a source. Do not write any value into the tree until the user approves the row.
+The five plan rows are the user's. Show each as a question with no recommended value, and list a sourced option only when it has a source, labelled as in the grill skill's package-defaults-first rule. Replicates and seeds get no option and no value. Do not write any value into the tree until the user approves the row.
 
 ## The rows
 
@@ -8,10 +8,11 @@ The four plan rows are the user's. Show each as a question with no recommended v
 |---|---|---|
 | Run command | The one command every node runs. Nodes never change it. | None. It is the analysis's own command. |
 | Readout | The metric or log line that decides better, same or worse, and where it is read. | None. It depends on the question. |
+| Noise floor | How many runs (replicates or seeds) each node gets, and the margin in the readout that counts as `better`. One run per node, with no margin, lets a seed-to-seed swing pick the winner. A winner picked this way needs data it was not picked on. | None. Replicates, margin and seeds are the user's. |
 | Repair cap | How many in-place repairs a failed node gets before you ask. | 2: Idea from OpenResearch (MIT, alphaXiv). |
 | Stop rule | When the loop ends by itself. `tree.py` counts answered nodes in a row, newest last, that were not `better`; it stops when the count reaches N. | 3: Idea from OpenResearch (MIT, alphaXiv), which stops after three failed or regressed runs. |
 
-State the counting rule when you show the stop row, so the user knows `same` counts with `worse`. A stop rule of another shape (a metric target, a time budget) is a user decision too. Record the user's approved words in `--stop-rule` and leave out `--stop-after`: the words are the plan row. `tree.py` cannot judge such a rule, so `stop-check` exits 3 and tells you to ask the user. Run `tree.py stop --reason rule` only after the user says the rule is met.
+State the counting rule when you show the stop row, so the user knows `same` counts with `worse`. A stop rule of another shape (a metric target, a time budget) is a user decision too. Record the noise floor with `--replicates N --margin "<the row's words>"`; `stop-check` names it while either is missing. Record the user's approved words in `--stop-rule` and leave out `--stop-after`: the words are the plan row. `tree.py` cannot judge such a rule, so `stop-check` exits 3 and tells you to ask the user. Run `tree.py stop --reason rule` only after the user says the rule is met.
 
 ## What the tree keeps
 

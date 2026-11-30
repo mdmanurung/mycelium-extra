@@ -4,12 +4,13 @@ Method mode is for building a method against a benchmark: a model, a score, a fe
 
 ## The plan rows
 
-Method mode asks for five user rows: the run command, the readout, the repair cap, the iteration floor and the benchmark card. It has no stop count or stop rule; the floor is the stop. Each row is an impactful choice. Show each as a question with no recommended value.
+Method mode asks for seven user rows: the run command, the readout, the noise floor (replicates per node and margin, as in `loop-rules.md`), the repair cap, the iteration floor, the benchmark card and the sealed test split. It has no stop count or stop rule; the floor is the stop. Each row is an impactful choice. Show each as a question with no recommended value.
 
 | Row | What it fixes | Sourced option to show |
 |---|---|---|
 | Iteration floor | How many candidates must be answered before the loop may end by itself. | 50: Idea from tusoskill (no licence line), which sets a floor of 50 iterations. |
 | Benchmark card | A file in the repository that names the metric, its direction, the splits and the protected files. | None. It belongs to the task. |
+| Sealed test split | A split no candidate is scored on during the loop, scored once on the promoted winner. The user may answer `none`. | None. It belongs to the task. |
 | Rubric (arena only) | 3 to 6 gradeable criteria for comparing sibling candidates, fixed before the runs. | Idea from pstack's `arena` (MIT, cursor/plugins), which derives the rubric before candidates are produced. |
 
 The repair cap and the readout work as in `loop-rules.md`.
@@ -21,6 +22,7 @@ A plain file, for example `bench/card.md`, with these lines:
 - the metric and which direction is better;
 - how the data are split and which split each candidate is scored on;
 - the protected files: the scorer, the split lists, the labels;
+- the sealed test split, scored once at promotion, or `none` (record it with `--test-split`);
 - what a candidate may change.
 
 `tree.py` reads none of it. It hashes the card and the files you pass with `--file`, so write the protected files into the `freeze-evaluator` call yourself. A folder is hashed file by file, including folders behind a symlink; a dangling link in a folder is refused. A card that is a folder is watched like any other folder.

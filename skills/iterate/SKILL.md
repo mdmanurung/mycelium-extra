@@ -10,17 +10,17 @@ Try a variant, measure it, keep or drop it, repeat, without losing track. Each v
 
 Ideas from OpenResearch (MIT, alphaXiv). The tree state is this plugin's own; no OpenResearch code is used.
 
-## 1. Fix four plan rows
+## 1. Fix five plan rows
 
-The run command, the readout, the repair cap and the stop rule each change what the loop concludes. Each is an impactful choice: put it in a `grill` plan as its own `user` row and wait for the user to approve. Never fill one in yourself. See `references/loop-rules.md` for the sourced values to show as options.
+The run command, the readout, the noise floor, the repair cap and the stop rule each change what the loop concludes. Each is an impactful choice: put it in a `grill` plan as its own `user` row and wait for the user to approve. Never fill one in yourself. See `references/loop-rules.md` for the sourced values to show as options.
 
 Then write the root node from the approved rows:
 
 ```bash
-<skill-dir>/../../hooks/mxpy - --analysis analysis/<name> add <slug> --run-cmd "<cmd>" --readout "<name>" --repair-cap <N> --stop-after <N> --stop-rule "<the row's words>" < <skill-dir>/scripts/tree.py
+<skill-dir>/../../hooks/mxpy - --analysis analysis/<name> add <slug> --run-cmd "<cmd>" --readout "<name>" --replicates <N> --margin "<the row's words>" --repair-cap <N> --stop-after <N> --stop-rule "<the row's words>" < <skill-dir>/scripts/tree.py
 ```
 
-Done when `tree.py status` shows all four rows and no `not set`. A stop rule of another shape (a metric target, a time budget) goes in `--stop-rule` with no `--stop-after`; `tree.py` cannot judge it, so `stop-check` exits 3 and says to ask the user. A missing row makes `stop-check` exit 3 and name the row to ask for. Once the user confirms a missing row, or a changed one such as a higher repair cap, record it with `tree.py plan --<row> ...`.
+Done when `tree.py status` shows all five rows and no `not set`. A stop rule of another shape (a metric target, a time budget) goes in `--stop-rule` with no `--stop-after`; `tree.py` cannot judge it, so `stop-check` exits 3 and says to ask the user. A missing row makes `stop-check` exit 3 and name the row to ask for. Once the user confirms a missing row, or a changed one such as a higher repair cap, record it with `tree.py plan --<row> ...`.
 
 ## 2. Make a node
 
@@ -52,7 +52,7 @@ Promote the winner with `grill`'s promote-explore path: a full plan, a re-run un
 
 ## 7. Method mode
 
-For a method built against a benchmark, add the root with `--mode method`. Read `references/method-mode.md` first. It swaps the stop rule for an iteration floor and adds four steps.
+For a method built against a benchmark, add the root with `--mode method`. Read `references/method-mode.md` first. It swaps the stop rule for an iteration floor and adds a sealed test split row and four steps.
 
 - **Card and freeze.** A benchmark card fixes the metric, the splits and the protected files. `tree.py freeze-evaluator --file <path> ...` writes SHA-256 hashes of the card and those files. `check-evaluator` compares them. No node runs before the freeze, and a run or an answer is refused while a hashed file differs.
 - **Baseline and sanity.** Add a node `--kind baseline` and one `--kind sanity` (constant output, shuffled labels or no signal). A candidate counts toward the floor only after both have run.

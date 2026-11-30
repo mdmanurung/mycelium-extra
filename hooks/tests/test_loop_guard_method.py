@@ -55,7 +55,8 @@ class EvaluatorTest(Base):
             with open(os.path.join(self.analysis, "bench", name), "w") as handle:
                 handle.write(text)
         self.tree("add", "base", "--kind", "baseline", "--mode", "method", "--run-cmd", "python bench/score.py",
-                  "--readout", "auc", "--repair-cap", "2", "--floor", "2", "--card", "bench/card.md")
+                  "--readout", "auc", "--repair-cap", "2", "--floor", "2", "--card", "bench/card.md",
+                  "--replicates", "3", "--margin", "0.01 auc", "--test-split", "none")
         self.tree("freeze-evaluator", "--file", "bench/score.py")
         self.score = os.path.join(self.analysis, "bench", "score.py")
 

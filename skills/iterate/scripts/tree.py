@@ -7,11 +7,13 @@ Nothing edits or deletes a line; every view is a replay. A node added after a st
 
 Commands
   plan [--run-cmd C] [--readout R] [--repair-cap N] [--stop-after N] [--stop-rule TEXT]
+       [--replicates N] [--margin TEXT] [--test-split TEXT]
         sets or changes plan rows on the root, after the user confirms them (each change is a logged event)
   add SLUG [--parent P] [--question T] [--kind candidate|baseline|sanity]   a node, branch exp/SLUG.
         The root also takes the plan rows:
         [--run-cmd C] [--readout R] [--repair-cap N] [--stop-after N] [--stop-rule TEXT]
-        and, for method mode: [--mode method] [--floor N] [--card PATH] [--rubric TEXT]
+        [--replicates N] [--margin TEXT]   the noise floor: runs per node, and the margin that counts as better
+        and, for method mode: [--mode method] [--floor N] [--card PATH] [--rubric TEXT] [--test-split TEXT]
   run SLUG (--receipt N | --exit CODE) [--commit SHA] [--run-id ID] [--readout-value V] [--log PATH]
   answer SLUG --outcome better|same|worse --summary T [--figure PATH ...]   freezes the node
   repair SLUG [--note T]                 a failed run is repaired in place, up to the cap
@@ -45,8 +47,9 @@ TREE = os.path.join("plans", "tree.jsonl")
 RECEIPTS = os.path.join(".mycelium-extra", "receipts.jsonl")
 SLUG = re.compile(r"^[a-z0-9]([a-z0-9._-]*[a-z0-9_-])?$")
 EVENTS = ("add", "run", "answer", "repair", "stop", "plan", "evaluator", "arena")
-PLAN_KEYS = ("run_cmd", "readout", "repair_cap", "stop_after", "stop_rule", "mode", "floor", "card", "rubric")
-METHOD_KEYS = ("floor", "card", "rubric")
+PLAN_KEYS = ("run_cmd", "readout", "repair_cap", "stop_after", "stop_rule", "mode", "floor", "card", "rubric",
+             "replicates", "margin", "test_split")
+METHOD_KEYS = ("floor", "card", "rubric", "test_split")
 RESEARCH_KEYS = ("stop_after", "stop_rule")
 MODES = ("research", "method")
 KINDS = ("candidate", "baseline", "sanity")
@@ -54,9 +57,9 @@ STATUSES = ("ok", "failed", "unknown")
 REQUIRED = {"add": ("node",), "run": ("node",), "answer": ("node", "outcome"), "repair": ("node",),
             "evaluator": ("hashes",), "arena": ("nodes", "winner")}
 TEXT_KEYS = ("node", "parent", "branch", "question", "run_cmd", "readout", "stop_rule", "note", "summary", "outcome",
-             "reason", "commit", "run_id", "readout_value", "log", "mode", "card", "rubric", "kind", "winner",
+             "reason", "commit", "run_id", "readout_value", "log", "mode", "card", "rubric", "margin", "test_split", "kind", "winner",
              "seen_status", "receipt_exit_status")
-INT_KEYS = ("repair_cap", "stop_after", "receipt", "exit", "floor")
+INT_KEYS = ("repair_cap", "stop_after", "receipt", "exit", "floor", "replicates")
 OUTCOMES = ("better", "same", "worse")
 REASONS = ("user", "blocker", "rule")
 NO_FIGURE = "unsupported: no inspected figure"
@@ -244,10 +247,13 @@ def missing_rows(plan):
     Research mode needs the run command, readout, repair cap and stop rule. The rule is the user's words
     (`--stop-rule`); a count (`--stop-after`) is optional, and without one tree.py cannot judge the rule. Method mode swaps the stop rule for the iteration floor and the benchmark card.
     """
+    # The noise floor and the sealed test split are the user's rows too, with no default: ask, never fill.
+    noise = plan.get("replicates") and plan.get("margin")
     rows = [("run command", plan.get("run_cmd")), ("readout", plan.get("readout")),
-            ("repair cap", plan.get("repair_cap"))]
+            ("noise floor (replicates per node and margin)", noise), ("repair cap", plan.get("repair_cap"))]
     if is_method(plan):
-        rows += [("iteration floor", plan.get("floor")), ("benchmark card", plan.get("card"))]
+        rows += [("iteration floor", plan.get("floor")), ("benchmark card", plan.get("card")),
+                 ("sealed test split", plan.get("test_split"))]
     else:
         rows.append(("stop rule", plan.get("stop_rule")))
     return [name for name, value in rows if value in (None, "")]
@@ -437,7 +443,7 @@ def need_tree(args):
 
 def bad_numbers(event):
     """A message when the repair cap is below 0 (0 means no repairs) or the stop-after or floor count is below 1."""
-    for key, floor in (("repair_cap", 0), ("stop_after", 1), ("floor", 1)):
+    for key, floor in (("repair_cap", 0), ("stop_after", 1), ("floor", 1), ("replicates", 1)):
         if event.get(key) is not None and event[key] < floor:
             return "--{} must be {} or more".format(key.replace("_", "-"), floor)
     return ""
@@ -467,7 +473,7 @@ def cmd_plan(args):
     event = dict({"ev": "plan"}, **{key: getattr(args, key) for key in PLAN_KEYS if key != "mode"})
     if all(event[key] is None for key in PLAN_KEYS if key != "mode"):
         return fail("give at least one of --run-cmd --readout --repair-cap --stop-after --stop-rule "
-                    "--floor --card --rubric")
+                    "--replicates --margin --floor --card --rubric --test-split")
     wrong = wrong_mode_rows(tree["plan"], event)
     if wrong:
         return fail(wrong)
@@ -796,10 +802,11 @@ def cmd_status(args):
         return 0
     plan = tree["plan"]
     unset = lambda key: plan[key] if plan.get(key) is not None else "not set"  # noqa: E731
-    print("run command: {}; readout: {}; repair cap: {}; {}".format(
-        plan.get("run_cmd") or "not set", plan.get("readout") or "not set", unset("repair_cap"),
-        "mode method; iteration floor: {}; benchmark card: {}; evaluator: {}; rubric: {}".format(
-            unset("floor"), unset("card"),
+    print("run command: {}; readout: {}; noise floor: {} replicate(s), margin {}; repair cap: {}; {}".format(
+        plan.get("run_cmd") or "not set", plan.get("readout") or "not set", unset("replicates"),
+        plan.get("margin") or "not set", unset("repair_cap"),
+        "mode method; iteration floor: {}; benchmark card: {}; sealed test split: {}; evaluator: {}; rubric: {}".format(
+            unset("floor"), unset("card"), plan.get("test_split") or "not set",
             "{} file(s) hashed".format(len(tree["evaluator"]["hashes"])) if tree["evaluator"] else "not frozen",
             plan.get("rubric") or "not set") if is_method(plan) else "stop after: {}".format(
                 unset("stop_after") if plan.get("stop_after") is not None or not plan.get("stop_rule")
@@ -853,6 +860,9 @@ def parser():
     add.add_argument("--run-cmd")
     add.add_argument("--readout")
     add.add_argument("--repair-cap", type=int)
+    add.add_argument("--replicates", type=int)
+    add.add_argument("--margin")
+    add.add_argument("--test-split")
     add.add_argument("--stop-after", type=int)
     add.add_argument("--stop-rule")
     add.add_argument("--mode", choices=MODES)
@@ -883,7 +893,8 @@ def parser():
     status.add_argument("--json", action="store_true")
     plan = sub.add_parser("plan")
     for flag, kind in (("--run-cmd", str), ("--readout", str), ("--repair-cap", int), ("--stop-after", int),
-                       ("--stop-rule", str), ("--floor", int), ("--card", str), ("--rubric", str)):
+                       ("--stop-rule", str), ("--floor", int), ("--card", str), ("--rubric", str),
+                       ("--replicates", int), ("--margin", str), ("--test-split", str)):
         plan.add_argument(flag, type=kind)
     plan.set_defaults(mode=None)
     freeze = sub.add_parser("freeze-evaluator")

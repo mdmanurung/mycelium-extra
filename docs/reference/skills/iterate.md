@@ -36,7 +36,7 @@ The stop rule counts the answered nodes in a row, newest last, that were not `be
 
 Add the root with `--mode method` to build a method against a benchmark. Ideas from tusoskill (no licence line), rewritten with no copied code or text, and from pstack's `arena` (MIT, cursor/plugins). The guide is `skills/iterate/references/method-mode.md`.
 
-Method mode has five user rows: the run command, the readout, the repair cap, the **iteration floor** and the **benchmark card**. Each has no default. tusoskill's floor of 50 is shown as one sourced option. The stop count and stop rule do not apply; the loop stops at the floor.
+Method mode has seven user rows: the run command, the readout, the **noise floor**, the repair cap, the **iteration floor**, the **benchmark card** and the **sealed test split**. Each has no default. tusoskill's floor of 50 is shown as one sourced option. The stop count and stop rule do not apply; the loop stops at the floor.
 
 | Command | What it does |
 |---|---|
@@ -74,6 +74,6 @@ The bridge message names `record-blocker --kind user` for the agent to run when 
 | The evaluator hashes, the floor, the baseline and sanity gate | Enforced: `tree.py` |
 | That the card lists every protected file, and that a shell command does not rewrite one | The agent's instruction; a rewrite shows up at the next `check-evaluator` or turn end |
 | Branch per node, nodes differ only in committed code, results read from logs | The agent's instruction |
-| The four plan rows are yours | The agent's instruction; the plan itself is the gate's |
+| The five plan rows are yours | The agent's instruction; the plan itself is the gate's |
 
 See [glossary](glossary.md) for loops with no metric, [grill](grill.md) for the plan and the promote-explore path, and [verify](verify.md) for the checked record.

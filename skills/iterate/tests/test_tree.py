@@ -31,7 +31,7 @@ class TreeTest(unittest.TestCase):
 
     def root(self, **plan):
         rows = {"run-cmd": "python code/run.py", "readout": "auc", "repair-cap": "2", "stop-after": "3",
-                "stop-rule": "stop after 3 not better"}
+                "stop-rule": "stop after 3 not better", "replicates": "3", "margin": "0.01 auc"}
         rows.update(plan)
         args = ["add", "base"]
         for key, value in rows.items():
@@ -203,6 +203,27 @@ class TreeTest(unittest.TestCase):
         self.assertEqual((plan["run_cmd"], plan["repair_cap"], plan["stop_after"]), ("python code/run.py", 0, 3))
         self.assertEqual(self.call("plan", "--repair-cap", "5")[0], 0)
         self.assertEqual(tree.load(self.analysis)["plan"]["repair_cap"], 5)
+
+    def test_noise_floor_is_a_required_row_with_no_default(self):
+        self.root(replicates=None, margin=None)
+        code, text = self.call("stop-check")
+        self.assertEqual(code, 3)
+        self.assertIn("noise floor", text)
+        self.assertIn("replicates per node and margin", text)
+        self.assertIn("not set", self.call("status")[1])
+        self.call("plan", "--replicates", "3")
+        self.assertIn("noise floor", self.call("stop-check")[1])
+        self.assertEqual(self.call("plan", "--replicates", "0")[0], 1)
+        self.assertEqual(self.call("plan", "--margin", "0.01 auc")[0], 0)
+        plan = tree.load(self.analysis)["plan"]
+        self.assertEqual((plan["replicates"], plan["margin"]), (3, "0.01 auc"))
+        self.assertNotIn("noise floor", self.call("stop-check")[1])
+        self.assertIn("noise floor: 3 replicate(s), margin 0.01 auc", self.call("status")[1])
+
+    def test_test_split_belongs_to_method_mode(self):
+        code, text = self.root(**{"test-split": "bench/test_ids.txt"})
+        self.assertNotEqual(code, 0)
+        self.assertIn("--test-split", text)
 
     def test_readout_and_stop_rule_words_are_required_rows(self):
         self.root(readout=None)

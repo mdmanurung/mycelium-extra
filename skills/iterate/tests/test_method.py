@@ -37,7 +37,8 @@ class MethodTest(unittest.TestCase):
 
     def root(self, **plan):
         rows = {"mode": "method", "run-cmd": "python bench/score.py", "readout": "auc", "repair-cap": "2",
-                "floor": "2", "card": "bench/card.md"}
+                "floor": "2", "card": "bench/card.md", "replicates": "3", "margin": "0.01 auc",
+                "test-split": "bench/test_ids.txt, scored once at promotion"}
         rows.update(plan)
         args = ["add", "base", "--kind", "baseline"]
         for key, value in rows.items():
@@ -60,6 +61,16 @@ class MethodTest(unittest.TestCase):
         self.assertIn("iteration floor", text)
         self.assertIn("benchmark card", text)
         self.assertIn("no default", text)
+
+    def test_sealed_test_split_is_a_required_row_with_no_default(self):
+        self.root(**{"test-split": None})
+        code, text = self.call("stop-check")
+        self.assertEqual(code, 3)
+        self.assertIn("sealed test split", text)
+        self.assertIn("sealed test split: not set", self.call("status")[1])
+        self.assertEqual(self.call("plan", "--test-split", "none, user agreed")[0], 0)
+        self.assertNotIn("sealed test split", self.call("stop-check")[1])
+        self.assertIn("sealed test split: none, user agreed", self.call("status")[1])
 
     def test_floor_card_and_rubric_belong_to_method_mode(self):
         code, text = self.call("add", "base", "--run-cmd", "x", "--floor", "5")
@@ -205,7 +216,7 @@ class MethodTest(unittest.TestCase):
     def test_status_shows_the_method_rows(self):
         self.root()
         text = self.call("status")[1]
-        self.assertIn("mode method; iteration floor: 2; benchmark card: bench/card.md; evaluator: not frozen", text)
+        self.assertIn("mode method; iteration floor: 2; benchmark card: bench/card.md; sealed test split: bench/test_ids.txt, scored once at promotion; evaluator: not frozen", text)
         self.assertIn("baseline", text)
 
     def test_folder_freeze_skips_pycache_and_sees_added_files(self):
