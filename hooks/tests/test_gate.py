@@ -2475,7 +2475,7 @@ class CompatibilityTest(unittest.TestCase):
         with open(os.path.join(os.path.dirname(GATE), "hooks.json")) as handle:
             hooks = json.load(handle)["hooks"]
         self.assertEqual(hooks["PostToolUseFailure"], hooks["PostToolUse"][:1])
-        self.assertEqual(hooks["PostToolUse"][0]["matcher"], "Bash")
+        self.assertEqual(hooks["PostToolUse"][0]["matcher"], "Bash|Monitor")  # Monitor runs a shell command like Bash
         self.assertEqual(hooks["PostToolUse"][1]["matcher"], "Write|Edit|MultiEdit|NotebookEdit")  # lint on write
         self.assertIn('gate_run.py" post;', hooks["PostToolUse"][0]["hooks"][0]["command"])
 

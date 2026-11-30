@@ -264,6 +264,22 @@ test("a session outside the gated repo still reaches the gate (RB-05)", async (t
   await before({ tool: "shell", sessionID: "s", id: "d", input: { command: "ls" } })
 })
 
+test("a relative shell workdir is read against the session folder (RS-02)", async (t) => {
+  if (!PYTHON) return t.skip("needs python3.9+")
+  const repo = gatedRepo()
+  mkdirSync(join(repo, "analysis"), { recursive: true })
+  assert.equal(__test__.requestedDir({ tool: "shell" }, { workdir: "analysis" }, repo), join(repo, "analysis"))
+  assert.equal(__test__.requestedDir({ tool: "shell" }, { workdir: "/abs/dir" }, repo), "/abs/dir")
+  assert.equal(__test__.requestedDir({ tool: "shell" }, {}, repo), repo)
+  assert.equal(__test__.requestedDir({ tool: "write" }, { workdir: "analysis" }, repo), repo)
+  const { ctx, handlers } = fakeCtx(repo)
+  await plugin.setup(ctx)
+  // `python3 x.py` in `analysis` is the gated analysis/x.py; read from the repo root it named nothing and passed
+  await assert.rejects(handlers.before[0]({ tool: "shell", sessionID: "s", id: "w1",
+    input: { command: "python3 x.py", workdir: "analysis" } }), /mycelium-extra/)
+  await handlers.before[0]({ tool: "shell", sessionID: "s", id: "w2", input: { command: "ls", workdir: "analysis" } })
+})
+
 test("an open focus line reaches the prompt even beside a hint", () => {
   const focus = "mycelium-extra focus: analysis/a. Stay on this analysis."
   const hint = { systemMessage: "mycelium-extra hint: this fits /mycelium-extra:handoff",

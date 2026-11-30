@@ -19,7 +19,7 @@
  */
 import { spawn } from "node:child_process"
 import { existsSync, readdirSync, readFileSync, realpathSync } from "node:fs"
-import { dirname, join } from "node:path"
+import { dirname, join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 
 const TOOLS = new Set(["shell", "edit", "write", "patch"])
@@ -176,6 +176,15 @@ function gateCwd(cwd, place) {
   return cwd || place || null
 }
 
+/** The folder a call runs in: a shell call's `workdir`, else the session folder. A relative `workdir` is
+ *  relative to the session folder, not to the plugin process (the server is shared across folders). */
+function requestedDir(event, input, place) {
+  if (event.tool === "shell" && typeof input.workdir === "string" && input.workdir) {
+    return place ? resolve(place, input.workdir) : input.workdir
+  }
+  return place
+}
+
 /** One command per skill folder, mirroring `/mycelium-extra:<skill>` in Claude Code. The
  *  description is the skill's own first sentence, so the command list reads like the skills. */
 function skillCommands(root) {
@@ -293,8 +302,7 @@ export default {
     await ctx.tool.hook("execute.before", async (event) => {
       if (!TOOLS.has(event.tool)) return
       const input = event.input && typeof event.input === "object" ? event.input : {}
-      const requested = event.tool === "shell" && typeof input.workdir === "string" && input.workdir
-        ? input.workdir : place
+      const requested = requestedDir(event, input, place)
       const cwd = gateCwd(requested, place)
       if (!cwd) return
       const reply = await runGate(paths, "tool", toolEvent(event, cwd), TIMEOUTS.tool)
@@ -331,8 +339,7 @@ export default {
     await ctx.tool.hook("execute.after", async (event) => {
       if (!TOOLS.has(event.tool)) return
       const input = event.input && typeof event.input === "object" ? event.input : {}
-      const requested = event.tool === "shell" && typeof input.workdir === "string" && input.workdir
-        ? input.workdir : place
+      const requested = requestedDir(event, input, place)
       const notice = notes.get(event.id)
       notes.delete(event.id)
       const cwd = gateCwd(requested, place)
@@ -463,5 +470,5 @@ export default {
 // Pure helpers, exercised by opencode/tests/gate.test.js under `node --test`.
 export const __test__ = {
   appendContent, blockedPromptText, commandText, contentText, denyReason, eventLocation, gateFailure, onErrorDeny, toolNotice,
-  executionEnded, findRoot, gateCwd, idleSession, promptMessage, runGate, samePlace, skillCommands, textEnded,
+  executionEnded, findRoot, gateCwd, idleSession, requestedDir, promptMessage, runGate, samePlace, skillCommands, textEnded,
 }

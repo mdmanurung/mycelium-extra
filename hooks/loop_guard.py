@@ -36,7 +36,7 @@ import time
 sys.dont_write_bytecode = True
 HERE = os.path.dirname(os.path.abspath(__file__))
 STATE_DIR = ".mycelium-extra"
-BASH_TOOLS = ("Bash", "shell", "exec_command", "shell_command")
+BASH_TOOLS = ("Bash", "Monitor", "shell", "exec_command", "shell_command")  # Monitor runs a shell command like Bash
 SEEN = "loop_guard_seen.json"
 EDIT_TOOLS = ("Write", "Edit", "MultiEdit", "NotebookEdit", "apply_patch", "write", "edit", "patch")
 PATCH_FILE = re.compile(r"^\*\*\* (?:Add File|Update File|Delete File|Move to):\s*(.+?)\s*$", re.M)

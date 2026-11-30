@@ -314,6 +314,9 @@ def run(argv):
     try:
         decoded = json.loads(text)
         if isinstance(decoded, dict):
+            monitor = decoded.get("tool_input")
+            if decoded.get("tool_name") == "Monitor" and isinstance(monitor, dict) and isinstance(monitor.get("command"), str):
+                decoded["tool_name"] = "Bash"  # Claude Code's Monitor runs a shell command like Bash: gate it the same way
             if host == "codex":
                 decoded.setdefault("session_id", decoded.get("thread_id"))
                 import re

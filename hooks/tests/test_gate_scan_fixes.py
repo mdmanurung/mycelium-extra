@@ -547,6 +547,36 @@ class ScanFixTest(unittest.TestCase):
         digest = notice["systemMessage"].split("approve plan ")[1][:8]
         self.hook("prompt", {"prompt": "approve plan " + digest})
 
+    # RS-02 (1.0 review R2b-S4): Claude Code's Monitor tool runs a shell command, so it is gated like Bash
+    def launcher(self, event, payload):
+        payload = dict(payload, session_id="s1", cwd=self.root)
+        proc = subprocess.run([sys.executable, LAUNCHER, event], input=json.dumps(payload).encode("utf-8"),
+                              stdout=subprocess.PIPE, stderr=subprocess.PIPE, cwd=self.root)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        return json.loads(proc.stdout.decode("utf-8")) if proc.stdout.strip() else None
+
+    def monitor(self, command):
+        return {"tool_name": "Monitor", "tool_input": {"command": command, "description": "d", "timeout_ms": 60000}}
+
+    def test_rs02_a_monitor_command_is_gated_like_bash(self):
+        self.assertTrue(self.denied(self.launcher("tool", self.monitor("python3 analysis/x.py"))))
+        self.assertTrue(self.denied(self.launcher("tool", self.monitor("cp x .mycelium-extra/approvals/x.json"))))
+        self.assertIsNone(self.launcher("tool", self.monitor("tail -f log.txt")))
+        self.assertIsNone(self.launcher("tool", {"tool_name": "Monitor", "tool_input": {  # a socket source has no command
+            "ws": {"url": "wss://x"}, "description": "d", "timeout_ms": 60000}}))
+
+    def test_rs02_every_bash_matcher_also_lists_monitor_and_the_loop_guard_reads_it(self):
+        with open(os.path.join(HERE, "..", "hooks.json")) as handle:
+            hooks = json.load(handle)["hooks"]
+        for event in ("PreToolUse", "PostToolUseFailure"):
+            for entry in hooks[event]:
+                self.assertIn("Monitor", entry["matcher"].split("|"), event)
+        self.assertIn("Monitor", hooks["PostToolUse"][0]["matcher"].split("|"))
+        sys.path.insert(0, os.path.join(HERE, ".."))
+        import loop_guard
+        self.assertEqual(loop_guard.command_of({"tool_name": "Monitor", "tool_input": {"command": "git commit -m x"}}),
+                         "git commit -m x")
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
