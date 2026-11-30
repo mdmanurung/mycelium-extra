@@ -1076,6 +1076,27 @@ class VerifyTest(unittest.TestCase):
         self.assertEqual((data["revisions"], data["counts"]["explore before"]), (2, 3))
         self.assertIn("no approved plan", self.verify("multiplicity", "0" * 8, fails=True))
 
+    def test_multiplicity_orders_by_first_freeze_and_marks_overlapping_runs(self):
+        def choice(value):
+            return plan("run `{}`".format(FIT)).replace("| x |", "| {} |".format(value))
+        a = self.approve(choice("BH 0.05"))
+        self.run_cmd("python " + FIT)
+        b = self.approve(choice("BH 0.2"))
+        self.run_cmd("python " + FIT)
+        self.assertEqual(self.approve(choice("BH 0.05")), a)  # re-approval rewrites A's approved_at
+        self.run_cmd("python " + FIT)
+        view_b = self.verify("multiplicity", b)
+        self.assertIn("1 earlier plan revision(s)", view_b)
+        self.assertIn("| plan {} | first plan |".format(a), view_b)
+        self.assertIn("step 1 choice: `BH 0.05` -> `BH 0.2`", view_b)
+        self.assertIn("run (plans {}, {}: ambiguous)".format(b, a), view_b)
+        self.assertEqual(json.loads(self.verify("multiplicity", b, "--json"))["counts"]["mine"], 1)
+        view_a = self.verify("multiplicity", a)
+        self.assertIn("0 earlier plan revision(s)", view_a)
+        self.assertIn("run (plans {}, {}: ambiguous)".format(a, b), view_a)
+        counts = json.loads(self.verify("multiplicity", a, "--json"))["counts"]
+        self.assertEqual((counts["mine"], counts["ambiguous"]), (2, 1))
+
     def test_stale_lists_what_changed_since_provenance(self):
         self.assertIn("No verified plans", self.verify("stale"))
         self.write("data/samples.tsv", "a\n")

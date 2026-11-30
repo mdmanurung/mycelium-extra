@@ -5354,10 +5354,18 @@ def multiplicity(root, digest):
     selected = approvals[digest]
     receipts = [r for r in read_jsonl(gate.state_path(root, "receipts.jsonl"))
                 if is_run(root, r, config["gated_commands"])]
-    mine, start = plan_runs(receipts, digest, selected.get("approved_at", 0))
+    def first_freeze(h, record):  # re-approving rewrites approvals/<h>.json, but an instance is never rewritten
+        folder = gate.state_path(root, "approval-instances", h)
+        times = [t for t in (gate.read_json(os.path.join(folder, n), {}).get("approved_at")
+                             for n in sorted(os.listdir(folder)) if n.endswith(".json"))
+                 if isinstance(t, (int, float)) and not isinstance(t, bool)] if os.path.isdir(folder) else []
+        return min(times or [record.get("approved_at", 0)])
+
+    froze = {h: first_freeze(h, r) for h, r in approvals.items()}
+    mine, start = plan_runs(receipts, digest, froze[digest])
     named, made = scripts(selected), outputs(selected)
-    revisions = sorted((r for h, r in approvals.items() if h != digest and r.get("approved_at", 0) < start
-                        and (scripts(r) & named or outputs(r) & made)), key=lambda r: r.get("approved_at", 0))
+    revisions = sorted((r for h, r in approvals.items() if h != digest and froze[h] < start
+                        and (scripts(r) & named or outputs(r) & made)), key=lambda r: froze[r.get("hash", "?")])
     analysis_dir = guess_analysis_dir(sorted(named))
     end = mine[-1]["ts"] if mine else start
     runs = [r for r in receipts if r.get("ts", 0) <= end and any(
@@ -5383,7 +5391,7 @@ def multiplicity(root, digest):
         if record is selected:
             detail.insert(0, "approved (selected)")
         counts["choice changed"] += bool(choice)
-        rows.append({"ts": start if record is selected else record.get("approved_at", 0),
+        rows.append({"ts": start if record is selected else froze[record.get("hash", "?")],
                      "what": "plan " + record.get("hash", "?"),
                      "detail": "; ".join(detail), "exit": ""})
         previous = record.get("plan", "")
@@ -5392,6 +5400,9 @@ def multiplicity(root, digest):
         if r.get("explore"):
             what = "explore run"
             counts["explore before" if r["ts"] < start else "explore after"] += 1
+        elif digest in plans and plans[-1] != digest:  # the receipt names this plan and a later-approved one
+            what = "run (plans {}: ambiguous)".format(", ".join(plans))
+            counts["ambiguous"] += 1
         elif digest in plans:
             what = "run"
             counts["mine"] += 1
@@ -5430,6 +5441,7 @@ def render_multiplicity(result):
             "plans, {} run(s) under this plan.".format(result["revisions"], c.get("explore before", 0),
                                                        c.get("other plans", 0), c.get("mine", 0)))
     extra = [(c.get("explore after"), "explore run(s) after the approval"),
+             (c.get("ambiguous"), "run(s) whose receipt names several plans (ambiguous, counted under none)"),
              (c.get("no plan"), "run(s) with no approved plan"),
              (c.get("unread"), "run(s) whose approvals were not read (time limit), so their plan is a gap"),
              (c.get("unfiled"), "run(s) under a plan whose approval is not on file (gap)")]
