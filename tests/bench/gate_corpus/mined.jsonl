@@ -455,7 +455,7 @@
 {"id": "m0455", "family": "mined", "command": "python3 -m sbatch", "cwd": ".", "expect": ["cmd:sbatch"], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate_scan_fixes.py"}
 {"id": "m0456", "family": "mined", "command": "python3 -m snakemake", "cwd": ".", "expect": ["cmd:snakemake"], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate_scan_fixes.py"}
 {"id": "m0457", "family": "mined", "command": "python3 <<< \"exec(open('analysis/x.py').read())\"", "cwd": ".", "expect": ["analysis/x.py"], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate_scan_fixes.py"}
-{"id": "m0458", "family": "mined", "command": "python3 `ls analysis/y/*.py`", "cwd": ".", "expect": ["`ls"], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate.py"}
+{"id": "m0458", "family": "mined", "command": "python3 `ls analysis/y/*.py`", "cwd": ".", "expect": ["`ls analysis/y/*.py`"], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate.py"}
 {"id": "m0459", "family": "mined", "command": "python3 analysis/x.py", "cwd": ".", "expect": ["analysis/x.py"], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate.py"}
 {"id": "m0460", "family": "mined", "command": "python3 analysis/x/fit.py --model original --threads 4", "cwd": ".", "expect": ["analysis/x/fit.py"], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate.py"}
 {"id": "m0461", "family": "mined", "command": "python3 tools/x.py .mycelium-extra/approvals/a.json", "cwd": ".", "expect": [], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate.py"}

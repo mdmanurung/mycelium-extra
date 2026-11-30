@@ -52,3 +52,5 @@ Classifier latency is not a guardrail (C5): it measured median 0.09 ms and p95 0
 Figure: `tests/bench/results/789d7d6/gate_by_family.png` (37 seeds), with source data `gate_by_family.tsv` beside it, drawn by `tests/bench/plot_gate_baseline.R`.
 
 Every sealed look is logged in `tests/bench/results/heldout_looks.log`. Round 1 looked three times before the log existed, without tuning on the result. No freeze ran before round 1. Round 2 is frozen by the sha256 manifest `tests/bench/results/freeze-round2.sha256`; the `iterate` tree freeze comes with B7.
+
+On 2026-11-30 the round-2 manifest was re-sealed for `mined.jsonl` (m0458 relabelled for the 0.39.0 tokenizer), `seeds.jsonl` (13 R2a cases) and `card.md`.

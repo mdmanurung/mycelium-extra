@@ -8,6 +8,10 @@ All notable changes to mycelium-extra are listed here, newest first. The format 
 
 - Gate: `xargs python3 -V`, `--version`, `-h`, `--help` and `-VV`, and `xargs bash --version` / `--help`, are no longer denied, because the flag ends the run before it reads a script xargs appends. Any extra argument, and `Rscript`, `sh`, `perl`, `node` and the rest, stay denied.
 
+### Changed
+
+- Benchmark: the m0458 label in `mined.jsonl` is refreshed for the 0.39.0 tokenizer (the deny now names `` `ls analysis/y/*.py` ``), and the round-2 freeze manifest is re-sealed for `mined.jsonl`, `seeds.jsonl` and `card.md`. The held-out line is unchanged.
+
 ## [0.39.0] - 2026-11-30
 
 The 2026-11-13 hardening sweep (branch round3-land), ported onto 0.38.0. Most fixes close ways a gated run or a gate-state write got past the gate.

@@ -84,14 +84,7 @@ class ScorerTest(unittest.TestCase):
     def test_mined_corpus_matches_the_classifier(self):
         # mined labels are today's decisions; a change here is a decision change to review, then remine
         report = json.loads(run(os.path.join(CORPUS, "mined.jsonl"), "--json"))["mined.jsonl"]
-        # Reviewed label drift: the shell reads a backtick substitution as one word, so the deny now names the whole
-        # word (m0458: python3 `ls analysis/y/*.py`). The decision is the same (deny); the frozen label stays as mined,
-        # because mined.jsonl is pinned by tests/bench/results/freeze-round2.sha256.
-        reviewed = {"m0458": (["`ls"], ["`ls analysis/y/*.py`"])}
-        failures = [c for c in report["failures"]
-                    if reviewed.get(c["id"]) != (c["false_pass"], c["false_deny"])]
-        self.assertEqual((failures, report["errors"]), ([], 0), failures[:5])
-        self.assertEqual(report["false_pass"], len(report["failures"]) - len(failures))
+        self.assertEqual((report["failures"], report["errors"]), ([], 0), report["failures"][:5])
 
 
 if __name__ == "__main__":
