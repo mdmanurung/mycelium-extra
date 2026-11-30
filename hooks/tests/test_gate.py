@@ -885,6 +885,11 @@ class GateTest(unittest.TestCase):
         plain = self.card(PLAN + "\nOutputs: `...pairs.csv`\n")
         self.assertIn("  Shorthand, not read: ...pairs.csv; name the full path", plain)
 
+    def test_card_says_an_outputs_word_with_no_path_is_not_read(self):  # RB-09, P9b
+        card = self.card(PLAN + "\nOutputs: figures\n")
+        self.assertIn("Outputs not read: `figures`", card)
+        self.assertNotIn("not read", self.card(PLAN + "\nOutputs: none\n"))
+
     def test_card_without_choice_or_validation_columns_is_the_plain_card(self):
         card = self.card(PLAN)
         self.assertIn("  Runs allowed", card)

@@ -927,6 +927,12 @@ def plan_outputs(plan):
     return words
 
 
+def unread_output_words(plan):
+    """Words on the `Outputs:` lines that name no path (no `/`, no `.`), `none` aside."""
+    found = gate.read_outputs(plan)[0]
+    return gate.plain_output_words(found) if found else []
+
+
 def expand_outputs(root, words):
     """Map each named output to (its files, whether it names one file exactly).
 
@@ -3718,6 +3724,9 @@ def check(root, digest, analysis_dir=None, sacct="sacct", hash_mb=2000, seconds=
     if words is None:
         report.add("gap", "The plan has no `Outputs:` line, so its results cannot be tied to its runs.")
     else:
+        for word in unread_output_words(plan):
+            report.add("gap", "Output `{}` has no `/` or `.`, so it names no path and is not read; name the full "
+                              "path on the `Outputs:` line.".format(word))
         for word in gate.read_outputs(plan)[1]:
             report.add("gap", "Output `{}` is shorthand that names no path; name the full path on the "
                               "`Outputs:` line.".format(word))
@@ -3877,7 +3886,7 @@ def check(root, digest, analysis_dir=None, sacct="sacct", hash_mb=2000, seconds=
             "analysis_dir": analysis_dir, "git": gate.git_state(root),
             "git_repo": gate.git(root, "rev-parse", "--git-dir") is not None, "runs": len(mine),
             "scripts": scripts, "folders": folders, "commands": commands, "inputs": inputs,
-            "outputs": outputs, "outputs_named": words, "findings": report.findings, "lint": linted, "envs": envs, "rule_envs": rule_env_list,
+            "outputs": outputs, "outputs_named": words, "outputs_unread": unread_output_words(plan), "findings": report.findings, "lint": linted, "envs": envs, "rule_envs": rule_env_list,
             "claims": claimed, "decisions": decided, "explain": explained, "citations": cited, "recovery": recovery, "validation": validated,
             "validation_binding": binding, "evidence": evidence_checked,
             "status": report.status(), "plan": plan, "plan_intact": plan_intact,
@@ -4058,13 +4067,15 @@ def qualify(root, result):
     add("code and input identity", problems, "{} script(s) and input(s) unchanged, compared by content hash".format(strong))
 
     words = result["outputs_named"]
-    if words is not None and not words:
+    if words is not None and not words and not result.get("outputs_unread"):
         add("lineage", [], "", applicable=False)
         dims[-1]["reason"] = "the plan declares no output (`Outputs: none`)"
     else:
         rows = result["outputs"]
         problems = ["the plan has no `Outputs:` line"] if words is None else \
             ["declared output `{}` does not exist".format(w) for w in missing_outputs(root, words, result["analysis_dir"])]
+        problems += ["`Outputs:` word `{}` names no path and was not read".format(w)
+                     for w in result.get("outputs_unread") or []]
         problems += ["`{}` has {} producer ({})".format(r["path"], r["strength"], r["evidence_method"]) if not r["explore"]
                      else "`{}` was written by an explore run".format(r["path"])
                      for r in rows if r["strength"] != "supported" or r["explore"]]

@@ -3694,6 +3694,15 @@ class QualificationTest(unittest.TestCase):
         dims, _ = self.qual(digest)
         self.assertEqual(dims["lineage"][0], "not applicable")
 
+    def test_an_outputs_word_with_no_path_is_a_gap_and_not_none(self):  # RB-09, P9
+        digest = self.approve(plan("run `{}`".format(FIT), outputs="figures"))
+        self.run_cmd("python " + FIT)
+        dims, record = self.qual(digest)
+        self.assertNotEqual(dims["lineage"][0], "not applicable")
+        self.assertIn("figures", dims["lineage"][1])
+        self.assertNotEqual(record["overall"], "qualified")
+        self.assertRegex(self.verify("report", digest, "--json"), r"Output `figures` has no `/` or `.`")
+
     def claim_plan(self, written_in_run):
         digest = self.approve(plan("run `{}`".format(FIT), outputs="analysis/a/outputs/de.tsv"))
         table = "gene\tlog2fc\nIL7R\t1.235\n"
@@ -4146,7 +4155,7 @@ class DecisionTraceTest(unittest.TestCase):
         keys = set(json.loads(before_json))
         self.assertEqual(keys, {
             "hash", "approved_at", "start", "session_id", "instance", "scope", "analysis_dir", "git", "git_repo", "runs", "scripts",
-            "folders", "commands", "inputs", "outputs", "outputs_named", "findings", "lint", "envs", "rule_envs", "claims",
+            "folders", "commands", "inputs", "outputs", "outputs_named", "outputs_unread", "findings", "lint", "envs", "rule_envs", "claims",
             "citations", "recovery", "validation", "validation_binding", "status", "plan", "plan_intact", "receipts",
             "qualification", "rerun", "evidence", "decisions", "explain"})
         # Calling the trace must not perturb what the plain report and --json print, byte for byte.

@@ -1964,7 +1964,19 @@ def read_outputs_notes(text):
             piece = re.sub(r"<[\w-]+>", "*", OUTPUT_SHORTHAND.sub(" ", piece))
             piece = OUTPUT_BRACES.sub(lambda m: " ".join(expand(m.group(0))) or " ", piece)
             words += OUTPUT_WORD.findall(piece)
+    for word in plain_output_words(words):
+        notes.append(path_note(word, "has no `/` or `.`, so it names no path; name the full path"))
     return words, shorthand, notes
+
+
+def plain_output_words(words):
+    """The words from an `Outputs:` line that name no path (no `/` and no `.`), `none` aside."""
+    plain = []
+    for word in words:
+        word = word.rstrip(".,;:")
+        if word and word.lower() != "none" and "/" not in word and "." not in word and word not in plain:
+            plain.append(word)
+    return plain
 
 
 def read_outputs(text):
