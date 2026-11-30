@@ -35,7 +35,7 @@ def _write_bundle(root, result, folder):
         sys.exit("verify: analysis folder {} does not exist.".format(result["analysis_dir"]))
     os.makedirs(folder, exist_ok=True)
     digest = result["hash"]
-    stamp = time.strftime("%Y-%m-%d %H:%M", time.localtime())
+    stamp = time.strftime("%Y-%m-%d %H:%M %z", time.localtime())
     paths = {"plan": "plan-{}.md".format(digest), "receipts": "receipts-{}.jsonl".format(digest),
              "outputs": "outputs-{}.tsv".format(digest), "report": "verify-{}.md".format(digest),
              "lint": "lint-{}.txt".format(digest)}

@@ -202,8 +202,11 @@ def parse_iso(text):
     return seconds
 
 
+SHOW_ZONE = False  # `write` sets it (in `main`), so every time saved under provenance/ carries its zone
+
+
 def when(ts):
-    return time.strftime("%Y-%m-%d %H:%M", time.localtime(ts)) if ts else "?"
+    return time.strftime("%Y-%m-%d %H:%M" + (" %z" if SHOW_ZONE else ""), time.localtime(ts)) if ts else "?"
 
 
 def read_approval(path):
@@ -3649,8 +3652,11 @@ def check(root, digest, analysis_dir=None, sacct="sacct", hash_mb=2000, seconds=
                     report.add("block", "`{}` was edited after its run at {}, so its outputs may not "
                                         "match the code.{}".format(path, when(last["ts"]),
                                                                    " " + covered if covered else ""))
-                if not recorded.get("sha256") or not now.get("sha256"):
+                if not recorded.get("sha256"):  # the receipt holds no hash of the executed content
                     report.add("gap", "Script `{}` has a metadata-only fingerprint; its executed content is unverified.".format(path))
+                elif now.get("unhashed"):  # the receipt has the hash; the file now could not be hashed in budget
+                    report.add("gap", "Script `{}` could not be re-hashed now ({}), so its current content was not "
+                                      "compared with the recorded hash.".format(path, now["unhashed"]))
                 approved = approved_script_pin(root, digest, frozen or approval, path)
                 if approved.get("sha256") and recorded.get("sha256") and approved["sha256"] != recorded["sha256"]:
                     row["unfrozen"] = True  # the gate re-pinned an edit; no approval froze these bytes
@@ -3791,8 +3797,11 @@ def check(root, digest, analysis_dir=None, sacct="sacct", hash_mb=2000, seconds=
                 rel, gate.describe(pin), gate.describe(now)))
         elif now.get("skipped"):
             report.add("gap", "Input `{}` could not be re-checked (time limit).".format(rel))
-        elif not pin.get("sha256") or not now.get("sha256"):
+        elif not pin.get("sha256"):
             report.add("gap", "Input `{}` has a metadata-only fingerprint; unchanged content is unverified.".format(rel))
+        elif not now.get("sha256"):
+            report.add("gap", "Input `{}` could not be re-hashed now ({}), so its current content was not compared "
+                              "with the pinned hash.".format(rel, now.get("unhashed") or "no hash"))
 
     outputs = []
     lineage = lineage_actions(root, start, time.time())
@@ -3962,6 +3971,8 @@ def check(root, digest, analysis_dir=None, sacct="sacct", hash_mb=2000, seconds=
         report.add("gap", "The plan's approval record could not be read for the count of earlier plan revisions and "
                           "explore runs, so what was tried before this approval is not stated.")
     scope["tries"] = tries
+    scope["environment"] = bool(envs or rule_env_list or any(
+        r.get("lockfiles") or r.get("command_env") or r.get("env_lines") for r in mine))
     scope["observation"] = {"gate_errors": gate_errors, "open_attempts": open_attempts, "off_contract": off_contract,
                             "steps": completion_steps(root, scripts, latest, commands, folders, granted, mine, jobs, shared)}
     return {"hash": digest, "approved_at": approved_at, "start": start, "session_id": session,
@@ -4317,6 +4328,10 @@ def render_scope(result):
     if scope.get("tries"):
         lines.append("- Tried before: {}; `multiplicity {}` lists them.".format(
             tries_line(scope["tries"]), result["hash"]))
+    if scope["runs"] and scope.get("environment") is False:
+        lines.append("- Not recorded: environment. No conda environment, lockfile or job-script environment line was "
+                     "recorded for these runs, so the interpreter and package versions behind them cannot be "
+                     "rebuilt from this record.")
     if scope["outputs"]:
         lines.append("- Producers: {} of {} output(s) have a supported producer; {} candidate, {} unresolved "
                      "(only a supported producer is named).".format(
@@ -4649,7 +4664,7 @@ def stamp(value, with_time=False):
         when = time.localtime(float(value))
     except (TypeError, ValueError):
         return None
-    return time.strftime("%Y-%m-%d %H:%M" if with_time else "%Y-%m-%d", when)
+    return time.strftime("%Y-%m-%d %H:%M %z" if with_time else "%Y-%m-%d", when)
 
 
 def render_disclosure(root, result):
@@ -4661,7 +4676,7 @@ def render_disclosure(root, result):
     instances = os.path.join(".mycelium-extra", "approval-instances", digest)
     receipts = os.path.join(".mycelium-extra", "receipts.jsonl")
     repins = os.path.join(".mycelium-extra", "repins", digest + ".jsonl")
-    checked = "verify report for plan {} run on {}".format(digest, time.strftime("%Y-%m-%d %H:%M"))
+    checked = "verify report for plan {} run on {}".format(digest, time.strftime("%Y-%m-%d %H:%M %z"))
     lines = ["# AI-use disclosure draft for plan " + digest, "",
              "## Each line below is one sentence and ends with the record it came from; fill in every "
              "`[BLANK: ...]` from what you know, and delete whatever you do not want to send", ""]
@@ -6223,6 +6238,8 @@ def main(argv):
         return 0
     if args.action == "write" and not args.analysis_dir:
         sys.exit("verify: `write` needs --analysis-dir, confirmed by the user.")
+    global SHOW_ZONE
+    SHOW_ZONE = args.action == "write"  # before the check, so findings quoted into the saved report carry it too
     recorded = gate.lint_tools(root)
     result = check(root, args.hash, args.analysis_dir, args.sacct, args.hash_mb, args.seconds,
                    args.scilintr or recorded[0], args.rscript or recorded[1], args.claims, args.instance,

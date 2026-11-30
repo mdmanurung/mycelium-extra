@@ -71,7 +71,7 @@ def _published(folder, digest):
     """The date `verify write` saved the bundle, from the index row in its completion marker."""
     marker = _read_json(os.path.join(folder, "complete-{}.json".format(digest)))
     row = (marker or {}).get("index_row", "")
-    found = re.findall(r"\|\s*(\d{4}-\d{2}-\d{2}) \d{2}:\d{2}\s*(?=\|)", row)
+    found = re.findall(r"\|\s*(\d{4}-\d{2}-\d{2}) \d{2}:\d{2}(?: [+-]\d{4})?\s*(?=\|)", row)  # the zone is absent in old bundles
     if len(found) < 2:
         raise CrateError("the completion marker of plan {} has no write date".format(digest))
     return found[1]  # the row reads: plan | approved | verified | ...

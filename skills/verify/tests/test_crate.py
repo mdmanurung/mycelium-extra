@@ -245,6 +245,15 @@ class SyntheticBundleTest(unittest.TestCase):
         self.assertTrue(any("no run action" in g for g in gaps))
         self.assertFalse([e for e in doc["@graph"] if e["@type"] == "CreateAction"])
 
+    def test_the_write_date_reads_with_and_without_a_zone(self):  # RS-06: `write` now stamps its times with the zone
+        folder = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, folder)
+        for row in ("| ab12cd34 | 2026-11-30 09:00 +0100 | 2026-11-30 10:30 +0100 | CONFORMS | x |",
+                    "| ab12cd34 | 2026-11-30 09:00 | 2026-11-30 10:30 | CONFORMS | x |"):
+            with open(os.path.join(folder, "complete-ab12cd34.json"), "w") as handle:
+                json.dump({"index_row": row}, handle)
+            self.assertEqual(crate._published(folder, "ab12cd34"), "2026-11-30")
+
 
 if __name__ == "__main__":
     unittest.main()

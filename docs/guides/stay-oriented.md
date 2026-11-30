@@ -56,7 +56,7 @@ Attention  3
   ⚠ Plan step 1 choice: minimum 500 cells per donor → minimum 200 cells per donor
   ⚠ Execution record: 3 run(s), 1 failed, 0 unmatched
 Also       1 authorized change(s) · 1 routine
-Unknown    shell-made edits; file reads; scripts no approval pinned and no run touched; edits to other analyses (no transcript read) · 2 coverage limit(s) in the brief
+Unknown    shell-made edits; file reads; scripts no approval pinned and no run touched; pinned inputs (use verify report); edits to other analyses (no transcript read) · 2 coverage limit(s) in the brief
 ▶ decide whether the plan change is intended; `/mycelium-extra:grill` revises it
 Files      .mycelium-extra/track-changes/analysis__pbmc-ifn (brief.md, report.html: open the HTML in a browser)
 ```
@@ -72,7 +72,7 @@ Potential
 
 Unknown
   Why the plan changed is not recorded here.
-  not observed anywhere in this report: shell-made edits; file reads; scripts no approval pinned and no run touched; edits to other analyses (no transcript read)
+  not observed anywhere in this report: shell-made edits; file reads; scripts no approval pinned and no run touched; pinned inputs (use verify report); edits to other analyses (no transcript read)
 
 Authorization
   The current plan was approved by the researcher, so this is a later authorized revision, not an unexplained deviation.; focus relation within_path; difference observed

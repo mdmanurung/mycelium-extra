@@ -409,6 +409,53 @@ class VerifyTest(unittest.TestCase):
         out = self.verify("report", digest)
         self.assertIn("metadata-only fingerprint", out)
 
+    def test_a_run_outside_conda_gets_a_not_recorded_environment_line_and_no_gap(self):  # RS-06, R3b probe A
+        digest = self.approve(plan("run `{}`".format(FIT), outputs=self.OUT))
+        self.run_cmd("python " + FIT, writes={self.OUT: "x\n"})
+        out = self.verify("report", digest)
+        self.assertEqual(len([x for x in out.splitlines() if x.startswith("- Not recorded: environment")]), 1, out)
+        self.assertTrue(out.rstrip().endswith("Verify status: CONFORMS"), out)  # a line, not a gap (UD-21)
+        self.assertIs(json.loads(self.verify("report", digest, "--json"))["scope"]["environment"], False)
+        self.verify("write", digest, "--analysis-dir", "analysis/a")
+        with open(os.path.join(self.root, "analysis/a/provenance/evidence-{}.json".format(digest))) as handle:
+            handoff = json.load(handle)
+        self.assertTrue(any(x.startswith("Not recorded: environment") for x in handoff["limitations"]), handoff)
+        self.assertEqual(handoff["coverage"]["environment"], "not recorded")
+
+    def test_a_run_with_a_lockfile_has_no_not_recorded_environment_line(self):  # RS-06 control
+        digest = self.approve(plan("run `{}`".format(FIT), outputs=self.OUT))
+        self.run_cmd("python " + FIT, writes={self.OUT: "x\n"})
+        self.rewrite_receipts(lambda r: r.update(lockfiles=[{"path": "analysis/a/conda-lock.yml", "sha256": "ab" * 32}]))
+        self.assertNotIn("Not recorded: environment", self.verify("report", digest))
+
+    def test_saved_times_carry_the_zone_and_the_zone_follows_tz(self):  # RS-06, R3b-09
+        os.environ["TZ"] = "Etc/GMT-5"  # POSIX sign: UTC+5, so every saved time must read +0500
+        digest = self.approve(plan("run `{}`".format(FIT), outputs=self.OUT))
+        self.run_cmd("python " + FIT, writes={self.OUT: "x\n"})
+        self.verify("write", digest, "--analysis-dir", "analysis/a")
+        folder = os.path.join(self.root, "analysis/a/provenance")
+        for name in ("verify-{}.md".format(digest), "PROVENANCE.md"):
+            with open(os.path.join(folder, name)) as handle:
+                text = handle.read()
+            self.assertRegex(text, r"\d{4}-\d{2}-\d{2} \d{2}:\d{2} \+0500", name)
+            self.assertEqual(re.findall(r"[^\n]{0,40}\d{4}-\d{2}-\d{2} \d{2}:\d{2}(?! \+0500)(?!:)[^\n]{0,20}", text), [], name)
+        self.assertRegex(self.verify("disclose", digest, "--analysis-dir", "analysis/a"),
+                         r"approved that plan on \d{4}-\d{2}-\d{2} \d{2}:\d{2} \+0500")
+
+    def test_an_edited_script_with_a_recorded_hash_is_not_called_metadata_only(self):  # RS-06, R3b-08
+        digest = self.approve(plan("run `{}`".format(FIT), outputs=self.OUT))
+        self.run_cmd("python " + FIT, writes={self.OUT: "x\n"})
+        self.write(FIT, "print(1)\nprint(2)\n", mtime=time.time() + 100)  # a different size: the gate skips the hash
+        out = self.verify("report", digest)
+        self.assertIn("was edited after its run", out)
+        self.assertNotIn("metadata-only fingerprint", out)
+
+    def test_a_receipt_without_a_script_hash_is_still_metadata_only(self):  # RS-06 control
+        digest = self.approve(plan("run `{}`".format(FIT), outputs=self.OUT))
+        self.run_cmd("python " + FIT, writes={self.OUT: "x\n"})
+        self.rewrite_receipts(lambda r: r["script"].pop("sha256", None))
+        self.assertIn("Script `{}` has a metadata-only fingerprint".format(FIT), self.verify("report", digest))
+
     def test_interrupted_first_save_is_visible_to_status_and_stale(self):
         digest = self.approve(plan("run `{}`".format(FIT)))
         folder = os.path.join(self.root, "analysis", "a", "provenance")

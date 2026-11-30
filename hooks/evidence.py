@@ -86,6 +86,8 @@ def project(result, version="unknown", generated_at=None, references=None):
     coverage = {k: scope[k] for k in ("runs", "outputs", "supported", "candidate", "unresolved") if k in scope}
     coverage["launch"] = {k: scope.get("launch", {}).get(k) for k in ("matched", "unmatched", "ambiguous", "legacy")}
     observation = scope.get("observation") or {}
+    if scope.get("environment") is not None:
+        coverage["environment"] = "recorded" if scope["environment"] else "not recorded"
     coverage["observation"] = {k: observation[k] for k in ("gate_errors", "open_attempts", "off_contract") if k in observation}
     coverage["observation"]["steps"] = [
         {"step": "[withheld step label; see original report]", "complete": row.get("complete"), "why": text(row.get("why"))}
@@ -100,7 +102,9 @@ def project(result, version="unknown", generated_at=None, references=None):
              "outputs": outputs, "findings": clean(result.get("findings") or []),
              "coverage": clean(coverage),
              "limitations": ["Evidence linkage is not scientific validity.",
-                              "Missing SHA256 is not content identity; size/mtime is weak."],
+                              "Missing SHA256 is not content identity; size/mtime is weak."] + (
+                 ["Not recorded: environment (no conda environment, lockfile or job-script environment line for these runs)."]
+                 if scope.get("runs") and scope.get("environment") is False else []),
              "references": {k: path(v) for k, v in (references or {}).items()},
              "withheld": sorted(withheld | {"transcripts", "commands and arguments", "environment values", "raw data"})}
     value = clean(value)

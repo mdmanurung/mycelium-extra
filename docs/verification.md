@@ -31,6 +31,7 @@ Below the rows, the report lists:
 - **Each planned script:** ran, failed, no receipt, edited or deleted since it ran, or only passed to other code.
 - **Command and folder runs** credited to the plan, such as an approved `snakemake` or `sbatch`.
 - **Other runs:** explore runs, runs under another plan, and scripts that ran but are not in the plan.
+- **Environment:** a run with no conda environment, lockfile or job-script environment line gets a `Not recorded: environment` line in the Scope block. It is not a gap. Times saved by `write` carry their zone.
 - **Tried before:** one counts line in the Scope block, `N earlier plan revision(s) and M explore run(s) before this approval`, even when both are 0. `verify multiplicity <hash>` lists them, and `verify disclose` repeats the counts in one sentence. A figure cited in an `<!-- explain -->` line is graded by its producer: a figure an explore run drew blocks, and a figure no run of the plan is recorded as writing is a gap.
 - **Pinned inputs** that changed since approval.
 - **Outputs:** each file on the `Outputs:` line, when it was written, and which run wrote it. Only a `supported` producer is named; otherwise it reads `unresolved` with its candidates. A folder or glob with no file written since the approval, and a word with no `/` or `.` (`Outputs: figures`), are each a gap. Once `write` has saved a record, `report` also compares each output with the SHA-256 saved in `outputs-<hash>.tsv`; a file whose bytes differ is a gap, even when its size and time were restored.

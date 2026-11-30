@@ -30,7 +30,7 @@ Invoke with `/mycelium-extra:track-changes`. Run from stdin, never by path.
 
 ## What it compares
 
-Original and current approved plans; scripts against what each approval pinned (with diffs); the runs the gate recorded; declared outputs older than the code; and, with a transcript, direct editor-tool edits to other analyses while a focus was open. The plans' inputs, outputs and validation blocks are not compared here; `verify diff <old> <new>` does that.
+Original and current approved plans; scripts against what each approval pinned (with diffs); the runs the gate recorded; declared outputs older than the code; and, with a transcript, direct editor-tool edits to other analyses while a focus was open. The plans' inputs, outputs and validation blocks are not compared here, and a changed pinned input is not reported (the `Unknown` line says `pinned inputs (use verify report)`); `verify diff <old> <new>` does that.
 
 ## Output
 

@@ -541,6 +541,11 @@ class ReviewFixesTest(Base):
         self.assertIn("scripts no approval pinned and no run touched", data["coverage"]["not_observed"])
 
 
+    def test_pinned_inputs_are_listed_as_not_observed(self):  # RS-06, R3b-03: a changed input is not compared here
+        data = self.collect(analysis="analysis/a")
+        self.assertIn("pinned inputs (use verify report)", data["coverage"]["not_observed"])
+
+
 class ExplainTest(Base):
     def edited(self):
         first, second = self.two_plans()

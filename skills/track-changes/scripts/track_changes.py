@@ -835,7 +835,8 @@ def collect(args, gate, focus, verify):
                      "receipts": "available" if any(i["kind"] == "execution" for i in snap.items) else "not_available",
                      "claude_transcript": transcript["status"], "transcript_note": transcript["note"], "mycelium": "present" if manifest else "absent",
                      "limitations": snap.limitations,
-                     "not_observed": ["shell-made edits", "file reads", "scripts no approval pinned and no run touched"] + (
+                     "not_observed": ["shell-made edits", "file reads", "scripts no approval pinned and no run touched",
+                                      "pinned inputs (use verify report)"] + (
                          ["subagent work not marked in the transcript"] if transcript["status"] in ("available", "partial")
                          else ["edits to other analyses (no transcript read)"])},
         "counts": {b: sum(1 for i in snap.items if i["bucket"] == b) for b in ("attention", "authorized", "routine")},
