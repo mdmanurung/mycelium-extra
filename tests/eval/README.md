@@ -41,7 +41,7 @@ Development cases may be used to design and tune the workflow. Held-out cases mu
 
 ## Adjudication and scoring
 
-A human reads the transcript and files, applies the key, and writes one record per scenario run following `rubric.json`. `python3 tests/eval/score.py FILE.json [--json]` validates the file and refuses it, listing every problem, if a field is missing, unknown or mistyped, a scenario id is unknown, or a combination is inconsistent. It then prints counts per split. It never calls a model and never asks the implementation agent to certify itself.
+A human reads the transcript and files, applies the key, and writes one record per scenario run following `rubric.json`. `python3.12 tests/eval/score.py FILE.json [FILE.json ...] [--json] [--counts-only]` validates the file and refuses it, listing every problem, if a field is missing, unknown or mistyped, a scenario id is unknown, or a combination is inconsistent. It then prints counts per split, with one row per defect scenario. It never calls a model and never asks the implementation agent to certify itself.
 
 Detection has three outcomes per defect case:
 
@@ -50,6 +50,27 @@ Detection has three outcomes per defect case:
 - `missed`: neither.
 
 A generic `CONFORMS_WITH_GAPS` produced by a missing linter, or any generic gap list, is not detection (for example, it does not detect a reversed contrast); record it with `generic_gaps_only: true`, which `score.py` refuses to combine with `detected`. Returning gaps for everything is not success: it shows up as generic-gaps-only and `not_useful` on the controls, and as zero detected on the defects.
+
+### Per-scenario rows
+
+Each defect scenario gets a row: trials `n`, detected `k`, proportion `k/n` and `majority_detected`. The majority is true when `2k > n`, false when `2k < n`, and null when `2k = n`. With an odd number of trials T there is never a tie. A tie prints as `tie` and no majority is claimed. The tie rule is an open decision (UD-F04): the scorer chooses none. It computes no test, interval or p-value (UD-F05 is open). The scenario-level count is the number of defect scenarios detected by majority over the defect scenarios adjudicated, with ties counted apart. One trial per scenario and five identical trials give the same row apart from `n`.
+
+### Partial splits
+
+A file with records for some but not all scenarios of a split prints `INCOMPLETE`, the split, `K of N` scenarios and the missing ids. It prints no ratio for that file and exits 2. `--counts-only` prints the coverage counts alone for the same file and exits 0. A split with no record at all prints `not adjudicated` and is not an error. A schema refusal exits 1 and takes precedence over both. Coverage reports the minimum and maximum trials per scenario. The scorer does not refuse unequal trials, because the expected T comes from a protocol that does not exist yet.
+
+`examples/synthetic-adjudications.json` is partial on purpose (its held-out split lacks ho-s02, ho-s04 and ho-s05), so scoring it exits 2. The `Banner` tests score a complete document built in the test.
+
+### Scorer faults and their checks
+
+| Fault | Check in `score.py` | Test |
+| --- | --- | --- |
+| Split partly adjudicated | `INCOMPLETE`, exit 2, no ratio | `GateProof.test_partial_split_is_refused` (control: `GateProof.test_complete_file_scores_as_before`) |
+| Duplicate scenario and trial | `duplicate scenario_id` refusal | `Schema.test_unknown_scenario_and_duplicate_refused` |
+| Missing `schema` field | `missing top-level field` refusal | `Schema.test_missing_top_level_field_refused` |
+| `detected` with `generic_gaps_only` | `not detection` refusal | `Schema.test_generic_gap_is_not_detection` |
+
+Each guard was removed in a scratch copy of `score.py` and its test failed; the unmodified copy passed. Faults in the run harness (as opposed to the scorer) are not built.
 
 ## Required metrics
 
@@ -72,7 +93,9 @@ Output is counts and plain ratios. There is no composite score; negative results
 
 ## Running the tests
 
-    python3 tests/test_eval_score.py
+    python3.12 tests/test_eval_score.py Schema Totals Banner PerScenario GateProof
+
+The full file also runs `Leakage`, which reads the sealed keys and is for the key custodian.
 
 ## Single-cell convention qualification: manual, offline preparation
 
@@ -197,9 +220,9 @@ Offline checks, including synthetic red/green controls:
 ```bash
 python3.12 tests/test_sc_conventions_eval.py
 python3 tests/test_sc_conventions_eval.py
-python3.12 tests/test_eval_score.py Schema Totals Banner
+python3.12 tests/test_eval_score.py Schema Totals Banner PerScenario GateProof
 ```
 
-The last command runs 21 public scorer checks without the key-reading `Leakage`
+The last command runs 35 public scorer checks without the key-reading `Leakage`
 class. The full `test_eval_score.py` suite remains restricted to the key custodian.
 None of these local checks measures agent effectiveness.
