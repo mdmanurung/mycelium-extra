@@ -17,7 +17,7 @@ The `.jsonl` logs and `explore.log` only grow. Nothing trims them.
 
 | Path | Written by | Read by | Holds | Proposed 1.x |
 |---|---|---|---|---|
-| `gate.json` | you (`init` creates it once) | gate, `init --diagnose`, `verify` | the settings ([gate.json](gate-json.md)) | Yes: the 19 keys |
+| `gate.json` | you (`init` creates it once) | gate, `init --diagnose`, `verify` | the settings ([gate.json](gate-json.md)) | Yes: the 23 keys |
 | `write-pending/<id>.json` | `confirm_write.py prepare` (a skill) | gate | a write awaiting `confirm write <id>` | No |
 | `write-consent/<id>.json` | gate, on your `confirm write <id>` | the skill | the consent, valid 1 h | No |
 | `approvals/<hash>.json` | gate, on your `approve` | gate, `verify`, `track-changes` | the approved plan text, its pins and script pins, session, time. Never deleted. | Yes, readable forever |
@@ -80,7 +80,7 @@ Written only by `verify write <hash> --analysis-dir <folder>`, after you confirm
 
 | Path | Written by | Notes |
 |---|---|---|
-| `.gitignore` | `init` | gains `.mycelium-extra/`, `**/provenance/.publish.lock` and `**/provenance/.transactions/` |
+| `.gitignore` | `init` | gains `.mycelium-extra/`, `.mycelium-extra-artifacts/`, `**/provenance/.publish.lock` and `**/provenance/.transactions/` |
 | `HANDOFF.md` (project root) | `handoff` | overwritten each time |
 | `todo/<slug>.md`, `todo/TODO_REGISTRY.md` | `idea`; `idea-triage` annotates items and sets one status | Mycelium's own todo format |
 | `.living/decisions.md` | `decision-status` | one appended entry, after you confirm |

@@ -94,8 +94,8 @@ The truth file lets you check this: the hits should be the 8 IFN genes and nothi
 ```text
 # Verify plan 84bb5fce: CONFORMS
 
-Ran as planned  3 of 3 steps ran, 3 run(s), all completed
-Numbers match   8 of 8 claimed cells match
+Ran as planned  yes: 3 of 3 steps ran, 3 run(s), all completed
+Numbers match   yes: 8 of 8 claimed cells match
 …
 ```
 

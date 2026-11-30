@@ -29,7 +29,7 @@ codex plugin marketplace add mdmanurung/mycelium-extra
 codex plugin add mycelium-extra@mycelium-extra
 ```
 
-Then open `/hooks`, trust every Mycelium Extra hook (five entries on four events), fully exit Codex and start a new task. Run `$mycelium-extra:grill <task>`. `/hooks` is a CLI command; the desktop app has no such trust step.
+Then open `/hooks`, trust every Mycelium Extra hook (seven entries on four events), fully exit Codex and start a new task. Run `$mycelium-extra:grill <task>`. `/hooks` is a CLI command; the desktop app has no such trust step.
 
 Update with `codex plugin marketplace upgrade mycelium-extra` and `codex plugin add mycelium-extra@mycelium-extra`, then trust the hooks again: the plugin path and its trust record can change.
 :::

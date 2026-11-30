@@ -22,7 +22,7 @@ A run of this kind is not denied and leaves no receipt. `verify` reports it only
 
 - build tools outside `gated_commands`, such as `make`;
 - `bash script.sh` or `./run.sh` outside `gated_paths`: what a script runs inside is not read;
-- `runpy`, `ipython`, `pypy`, and `eval` of a variable;
+- `python -m runpy` and `runpy.run_module(...)`, and `eval` of a variable;
 - a script written in an earlier call and then run;
 - code run through an MCP notebook tool (`nb_*_execute`) or any other tool the gate does not match. It bypasses both the gate and the lineage;
 - a file a script sources or imports, unless you list it on the plan's `Inputs:` line.
@@ -69,7 +69,7 @@ The tool checks that what ran matches what you approved, and it shows what it co
 Two independent reviews of 0.14.0 found, among others, these limits. Version 0.14.1 fixed some of them, and the rest stay documented here:
 
 - **Fixed in 0.14.1:** combined shell flags such as `bash -lc` could write an approval record; loops, `$VAR`, `pushd` and container wrappers slipped past unseen; a citation past the 40th was never flagged; a frozen plan's text was never re-hashed.
-- **Still true:** some state-deleting commands are not seen (above); `make` and `bash <script>` are untraced; the OpenCode adapter depends on the plugin being loaded; native Claude Code and Codex sessions, and hook timeouts, were not tested in the review. A host started from Bash does fire the prompt hook (native evidence of 2026-10-16), so the gate denies a Bash call whose `claude`, `codex` or `opencode` prompt is a consent phrase; a host started from inside a script or an interpreter's code is not read, and so is a phrase built at run time (`$(echo approve)`, or a shell variable other than a `for` loop's), passed through `tee`, read from a file an earlier call wrote (`claude -p < file`), or placed after an option value such as `sudo -u x`. The gate does read an argument, a here-string, a heredoc, text piped through any stages or a brace group, a file the same command wrote, `if`/`while`/`do` bodies and a `for` loop's values.
+- **Still true:** some state-deleting commands are not seen (above); `make` and `bash <script>` are untraced; the OpenCode adapter depends on the plugin being loaded; native Claude Code and Codex sessions, and hook timeouts, were not tested in the review. A host started from Bash does fire the prompt hook (native evidence of 2026-10-16), so the gate denies a Bash call whose `claude`, `codex` or `opencode` prompt is a consent phrase; a host started from inside a script or an interpreter's code is not read, and so is a phrase built at run time (`$(echo approve)`, or a shell variable other than a `for` loop's), written to a file by `tee` and read back with `<`, handed on by `xargs`, read from a file an earlier call wrote (`claude -p < file`), or placed after an option value such as `sudo -u x`. The gate does read an argument, a here-string, a heredoc, text piped through any stages or a brace group, a file the same command wrote, `if`/`while`/`do` bodies and a `for` loop's values.
 - **Validated on one version only:** `verify`'s per-rule conda environment record for `snakemake --use-conda` was checked against one real run (Snakemake 9.27.0 with conda 24.9.2). Other versions are not validated, and a run wrapped in a script is a gap, not a record.
 
 For what the tool does promise, see [The control model](control-model.md) and [Gaps and passes](gaps-and-passes.md).

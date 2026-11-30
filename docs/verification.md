@@ -32,7 +32,7 @@ Below the rows, the report lists:
 - **Command and folder runs** credited to the plan, such as an approved `snakemake` or `sbatch`.
 - **Other runs:** explore runs, runs under another plan, and scripts that ran but are not in the plan.
 - **Pinned inputs** that changed since approval.
-- **Outputs:** each file on the `Outputs:` line, when it was written, and which run wrote it. Only a `supported` producer is named; otherwise it reads `unresolved` with its candidates.
+- **Outputs:** each file on the `Outputs:` line, when it was written, and which run wrote it. Only a `supported` producer is named; otherwise it reads `unresolved` with its candidates. A folder or glob with no file written since the approval, and a word with no `/` or `.` (`Outputs: figures`), are each a gap.
 - **Launch evidence:** a run is a *checked launch* only when the gate saw both its start and its end.
 - **Lint** of the analysis code, with every waiver listed.
 - **Claims:** each `<!-- claims -->` value is checked against the output cell it names, after rounding. A value that matches only when the cell is cut to its last digit (`0` for 0.93) is `verified-truncated`, counted apart.

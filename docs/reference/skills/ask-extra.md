@@ -24,12 +24,12 @@ If you did not say what is going on, one question: lost track, starting somethin
 
 | Group | Skills it points to |
 |---|---|
-| I lost track | `where`, `focus`, `re-pitch`, `handoff` |
+| I lost track | `where`, `focus`, `re-pitch`, `handoff`, `handoff-resume` |
 | I am starting something | `new-analysis`, `grill`, `grill-visual`, `analysis-map`, `research-note`, `glossary`, `questionnaire`, `setup-wizard`, `repo-setup`, `init`, `idea-triage` |
-| I am exploring | `prototype-analysis`, `plot-first`, `check-first` |
+| I am exploring | `prototype-analysis`, `iterate`, `package-loop`, `plot-first`, `check-first` |
 | Something looks wrong | `diagnose-result`, `verify`, `track-changes` |
 | I want to report | `analysis-report`, `verify`, `manuscript-audit` |
-| I want the structure cleaner | `improve-structure`, `skill-style`, `harden` |
+| I want the structure cleaner | `improve-structure`, `skill-style`, `harden`, `reflect` |
 
 The full table, with each skill's own one-line summary, is `skills/ask-extra/references/router-table.md`.
 

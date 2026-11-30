@@ -1,6 +1,6 @@
 # Reference
 
-One page per skill, then the pages about the gate, its settings and its files. Each entry states what the code does at this version. For how to do a task, use the guides. For why the tool is built this way, use the concepts pages.
+One page per skill, then the pages about the gate, its settings and its files. Each entry states what the code does at this version. `plot-first` is guidance only and has no reference page; its row links its `SKILL.md`. For how to do a task, use the guides. For why the tool is built this way, use the concepts pages.
 
 ## Skills
 
@@ -29,6 +29,19 @@ Every skill is a slash command in Claude Code (`/mycelium-extra:<name>`), a `$` 
 | [harden](skills/harden.md) | Ship a learning's check as a test | a test file and one `.living/learnings.md` entry, after you confirm |
 | [iterate](skills/iterate.md) | Run a tree of experiments on one fixed command until a stop rule you chose is met | `plans/tree.jsonl`, `exp/<slug>` git branches |
 | [package-loop](skills/package-loop.md) | Develop a package as a loop of small units, each ending on a green check | nodes of an `iterate` tree |
+| [where](skills/where.md) | Show a short card for one analysis | `.mycelium-extra/now/` card |
+| [re-pitch](skills/re-pitch.md) | Rewrite the last message in short plain sentences | nothing |
+| [handoff-resume](skills/handoff-resume.md) | Write the handoff and arm the next session to read it first | `HANDOFF.md`, `.mycelium-extra/resume.json` |
+| [ask-extra](skills/ask-extra.md) | Name the skills that fit your situation | nothing |
+| [analysis-map](skills/analysis-map.md) | Chart a large research program as a map of decision tickets | nothing itself; tickets and notes you agree |
+| [research-note](skills/research-note.md) | Write one cited note on a sourced question in the background | one Markdown note |
+| [glossary](skills/glossary.md) | Sharpen an analysis's terms and log exploratory loops | `GLOSSARY.md`, `plans/ITERATIONS.md` |
+| [setup-wizard](skills/setup-wizard.md) | Generate a bash wizard for cluster setup steps only you can do | `setup/<topic>.sh` |
+| [prototype-analysis](skills/prototype-analysis.md) | Build a throwaway prototype that answers one analytic question | `scratch/prototype_<question>/`, one plan-log line |
+| [check-first](skills/check-first.md) | Write the check for a deciding step before its code | a check file |
+| [diagnose-result](skills/diagnose-result.md) | Find why a result looks wrong, surprising or unstable | tagged debug files in a scratch folder, removed after |
+| [improve-structure](skills/improve-structure.md) | Review how an analysis folder is organised and offer candidates | nothing in the repository |
+| [skill-style](skills/skill-style.md) | Audit the documents agents read | nothing |
 | [reflect](skills/reflect.md) | Turn a finished stretch of work into approved learnings | `.living/learnings.md` entries, after you confirm |
 
 ## Gate and files
@@ -36,7 +49,7 @@ Every skill is a slash command in Claude Code (`/mycelium-extra:<name>`), a `$` 
 | Page | What it covers |
 |---|---|
 | [Gate](gate.md) | hook events on each host, typed commands, every allow, deny and notice, what the gate does not trace |
-| [gate.json](gate-json.md) | all 19 settings with default, type and validation |
+| [gate.json](gate-json.md) | all 23 settings with default, type and validation |
 | [State files](state-files.md) | every file under `.mycelium-extra/` and `provenance/`, who writes and reads it, and the proposed 1.x compatibility surface |
 
 ## Reading the "confirmation" lines

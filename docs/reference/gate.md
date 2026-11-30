@@ -2,7 +2,7 @@
 
 The gate is the part of mycelium-extra that runs as host hooks. It sees your prompts, the agent's tool calls and the end of each turn. It checks covered runs against the plans you approved, answers a few typed commands itself, and writes the records `verify` reads later. It catches execution mistakes and shows gaps. It is not a security boundary: see [What the tool does not guarantee](../concepts/not-guaranteed.md) and [How control works](../concepts/control-model.md).
 
-The gate is off in a repository until `.mycelium-extra/gate.json` exists ([init](skills/init.md), [gate.json](gate-json.md)). Every hook first looks for that file, walking up from the working folder, and returns at once without it.
+The gate is off in a repository until `.mycelium-extra/gate.json` exists ([init](skills/init.md), [gate.json](gate-json.md)). Every hook first looks for that file, walking up from the working folder. A tool call from a folder with no gate.json is also checked against the repository of a leading `cd`/`pushd` target or of a path the call names (`cd proj && python3 analysis/a.py`, `/abs/repo/analysis/a.py`); with none found the hook returns at once.
 
 ## Hook events
 
@@ -95,7 +95,7 @@ While a focus is open, one advisory line is added to a prompt's context.
 
 | Answer | When |
 |---|---|
-| **Deny** | a Write, Edit, `apply_patch` or Bash write into `.mycelium-extra/`; a gated run that no active approval covers; the explore prefix without `allow explore`; a scoped explore run outside the plan's analysis paths; a pinned input changed since the plan was shown; a pinned validation or exact-execution file changed, or a run that differs from a frozen step; the `max_runs_per_approval` limit reached; `lint_before_run: "block"` with open findings; reading `approvals/` took longer than 5 s; a malformed approval record or script-pin ledger; a gate error with `on_error: "deny"` |
+| **Deny** | a Write, Edit, `apply_patch` or Bash write into `.mycelium-extra/`; a gated run that no active approval covers; a Bash call that hands a consent phrase (`approve`, `gate off`, `freeze <hash>`, ...) to `claude`, `codex` or `opencode`; a runner under `xargs` or `parallel` with no script operand or inline code; the explore prefix without `allow explore`; a scoped explore run outside the plan's analysis paths; a pinned input changed since the plan was shown; a pinned validation or exact-execution file changed, or a run that differs from a frozen step; the `max_runs_per_approval` limit reached; `lint_before_run: "block"` with open findings; reading `approvals/` took longer than 5 s; a malformed approval record or script-pin ledger; a gate error with `on_error: "deny"` |
 | **Allow with a notice** | a script the plan lists was edited (re-pinned, with the lines and numbers that moved); pinned inputs not re-checked because of the time limit; a first-run script pin; a scoped explore run, or an edit of a protected test file under a scoped grant; `lint_before_run: "warn"` with open findings; an invalid `gate.json` value |
 | **Silent allow** | everything else. The gate never auto-approves a tool call, so your host's own permission prompts still apply. |
 
@@ -125,7 +125,7 @@ If the gate itself breaks, or cannot be loaded, the hook fails open and prints a
 
 These are listed so you know where a run can happen with no denial and no receipt. `verify` reports such a run only when it can see its outputs.
 
-- Not traced: `make` and other build tools outside `gated_commands`; `bash script.sh` or `./run.sh` outside `gated_paths` (what a script runs inside is not read); `runpy`, `ipython`, `pypy`; `eval` of a variable; a script written in an earlier call and then run.
+- Not traced: `make` and other build tools outside `gated_commands`; `bash script.sh` or `./run.sh` outside `gated_paths` (what a script runs inside is not read); `python -m runpy` and `runpy.run_module(...)`; `eval` of a variable; a script written in an earlier call and then run.
 - Unresolved, therefore denied unless a plan covers the literal text: a runner whose script is a shell expansion (`python3 $f`, `python3 $(ls ...)`, a loop variable, a variable set earlier), `find -exec` (`{}` is an operand like `$f`), a `$VAR` command word on a gated script, an `xargs`/`parallel` target not named on the line, and a `cd` or `pushd` into an expansion or a glob. Write script paths literally.
 - ANSI-C quoted paths decode basic escapes, ASCII octal/hex escapes and four/eight-digit Unicode escapes. Unsupported escapes remain unresolved. `ionice` and `setsid` are read as launch wrappers, including their documented value options and flags.
 - Tools other than Bash and the file-edit tools are not gated. Code run through an MCP notebook tool (`nb_*_execute`) or any other tool the gate does not match bypasses both the gate and the lineage.

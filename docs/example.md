@@ -158,8 +158,8 @@ Approved 2026-10-19 13:27 - analysis folder `analysis/vaccine-response` - 3 run(
 
 ## Claims
 
-- `analysis/vaccine-response/VACCINE_RESPONSE.md`: 8 verified (0 via transform), 0 mismatch, 0 unverified, 0 explore-only; 8 other number(s) not claimed
-  - Coverage: 1 block(s), 8 claim line(s); 8 cell(s) checked, 8 matched, 0 mismatched, 0 unverified; 8 prose number(s) listed, not checked.
+- `analysis/vaccine-response/VACCINE_RESPONSE.md`: 8 verified (0 via transform), 0 verified-truncated, 0 mismatch, 0 unverified, 0 explore-only; 8 other number(s) not claimed
+  - Coverage: 1 block(s), 8 claim line(s); 8 cell(s) checked, 8 matched, 0 truncated, 0 mismatched, 0 unverified; 8 prose number(s) listed, not checked. A match is the cell rounded to the claim's last digit; a truncated match is its own count, not a full match.
 
 ## Citations
 
