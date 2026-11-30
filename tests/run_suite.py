@@ -122,7 +122,7 @@ def unit_shards(root, python):
 
 def link_files(root):
     out = subprocess.run(
-        ["git", "ls-files", "*.md", ":!:mycelium-extra-improvements/**"],
+        ["git", "ls-files", "*.md"],
         cwd=root, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
     )
     if out.returncode != 0:

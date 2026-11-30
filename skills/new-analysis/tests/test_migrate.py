@@ -17,7 +17,6 @@ SKILL = os.path.join(HERE, "..")
 SCRIPT = os.path.join(SKILL, "scripts", "new_analysis.py")
 TEMPLATES = os.path.join(SKILL, "templates")
 FIXTURE = os.path.join(HERE, "..", "..", "..", "tests", "fixtures", "migrate", "trim-hto")
-HPC_SNAKEMAKE = "/exports/archive/hg-funcgenom-research/mdmanurung/conda/envs/snakemake/bin/snakemake"
 sys.path.insert(0, os.path.join(SKILL, "..", "..", "hooks"))
 import analysis_paths as ap  # noqa: E402
 
@@ -26,7 +25,7 @@ BASELINE, GATECHECK = "run_20261111_baseline", "run_20261112_gatecheck"
 
 
 def snakemake_path():
-    found = os.environ.get("MX_SNAKEMAKE") or (HPC_SNAKEMAKE if os.path.isfile(HPC_SNAKEMAKE) else shutil.which("snakemake"))
+    found = os.environ.get("MX_SNAKEMAKE") or shutil.which("snakemake")
     return found
 
 

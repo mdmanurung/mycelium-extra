@@ -3,7 +3,7 @@
 A fixed corpus of small tables run through this repository's data-contract
 checker and, when a Mycelium checkout is available, through Mycelium's
 skills/core/scripts/data_contract_check.py (the checkout path comes from
-$MYCELIUM_UPSTREAM; the default is the commit this repo was last aligned to).
+$MYCELIUM_UPSTREAM; with it unset the upstream half is skipped).
 Each case must give the same pass / gap / block outcome in both. Without the
 checkout only the upstream half is skipped; the local expectations still run.
 
@@ -32,9 +32,9 @@ import unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 LOCAL = os.path.join(HERE, "..", "skills", "data-contract-check", "scripts", "data_contract_check.py")
 UPSTREAM = os.path.join(
-    os.environ.get("MYCELIUM_UPSTREAM", "/exports/para-lipg-hpc/mdmanurung/mycelium-upstream-8f8b167"),
-    "skills", "core", "scripts", "data_contract_check.py")
-NO_UPSTREAM = "no Mycelium checkout at {} (set MYCELIUM_UPSTREAM)".format(UPSTREAM)
+    os.environ.get("MYCELIUM_UPSTREAM", ""),
+    "skills", "core", "scripts", "data_contract_check.py") if os.environ.get("MYCELIUM_UPSTREAM") else ""
+NO_UPSTREAM = "no Mycelium checkout (set MYCELIUM_UPSTREAM to one, for example the commit this repo was last aligned to)"
 
 
 def load(name, path):
@@ -91,7 +91,7 @@ class CompatibilityTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.local = load("extra_data_contract_check", LOCAL)
-        cls.upstream = load("upstream_data_contract_check", UPSTREAM) if os.path.isfile(UPSTREAM) else None
+        cls.upstream = load("upstream_data_contract_check", UPSTREAM) if UPSTREAM and os.path.isfile(UPSTREAM) else None
 
     def test_local_expectations(self):
         for name, table, content, checks, expected in CORPUS:

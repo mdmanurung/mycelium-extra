@@ -54,7 +54,7 @@ CI (`.github/workflows/ci.yml`) runs on every push to `main`, every pull request
 | `python:3.12-bookworm` | `C.UTF-8` |
 | `python:3.14-bookworm` | `C.UTF-8` |
 
-Each leg then runs, in order: every `hooks/tests/test_*.py`, `skills/*/tests/test_*.py`, and `tests/test_*.py` file with `python3` (a failure is reported and the loop goes on, then the step fails); `python3 tests/e2e/ablate.py`; `python3 tests/adversarial_audit.py` (151 locked contracts); and `tests/check_links.py` over the tracked Markdown files except `mycelium-extra-improvements/**`. Files outside those patterns, such as `tests/integration_workflows.py`, are not run by CI. The Sphinx build is a separate workflow, `docs.yml`.
+Each leg then runs, in order: every `hooks/tests/test_*.py`, `skills/*/tests/test_*.py`, and `tests/test_*.py` file with `python3` (a failure is reported and the loop goes on, then the step fails); `python3 tests/e2e/ablate.py`; `python3 tests/adversarial_audit.py` (151 locked contracts); and `tests/check_links.py` over the tracked Markdown files. Files outside those patterns, such as `tests/integration_workflows.py`, are not run by CI. The Sphinx build is a separate workflow, `docs.yml`.
 
 **`gate-diff`** runs on pull requests and on demand (`gh workflow run CI`, or the Actions button), in `python:3.14-bookworm` with full history. It compares the working tree's gate against the **fixed** base `267d9e244d1f50abef2d024c9632c50df1911823` (the 0.10.2 release), not the pull request's base commit. The pin must name the same commit as `hooks/tests/gate_diff_expected.json`; `tests/test_ci_pins.py` fails if the two drift apart:
 
@@ -75,7 +75,7 @@ Before changing `hooks/gate.py`, also run `python3 hooks/tests/gate_diff.py`: wi
 
 `python3.11 tests/e2e_real.py` scaffolds an analysis in a temporary git repository, runs it with real Snakemake, Rscript, Python and Quarto, and reads the results back. The fake-tool tests cannot catch a scaffold whose stubs or rules do not run, which is how two 0.25 bugs got through. It takes about 3 to 10 minutes on a quiet machine and longer on a busy one.
 
-It is opt-in. The name does not start with `test_`, so no CI loop picks it up, and CI images have no R, Snakemake or Quarto. A missing tool fails the run with a message and is never skipped. Tools come from `MX_RSCRIPT`, `MX_SNAKEMAKE`, `MX_QUARTO` and `MX_PYTHON`; each defaults to the HPC path when that file exists. Pass an absolute `quarto`, because the shim in the R4_51 env is broken. Set `MX_E2E_KEEP=1` to keep the temporary folder. The tiny working scripts are in `tests/fixtures/smoke/`.
+It is opt-in. The name does not start with `test_`, so no CI loop picks it up, and CI images have no R, Snakemake or Quarto. A missing tool fails the run with a message and is never skipped. Tools come from `MX_RSCRIPT`, `MX_SNAKEMAKE`, `MX_QUARTO` and `MX_PYTHON`; each falls back to `Rscript`, `snakemake`, `quarto` or `python3` on `PATH`, and no machine path is built in. Pass an absolute `quarto`, because the shim in the R4_51 env is broken. Set `MX_E2E_KEEP=1` to keep the temporary folder. The tiny working scripts are in `tests/fixtures/smoke/`.
 
 Each stage prints its name. The run checks that:
 

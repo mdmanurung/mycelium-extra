@@ -12,7 +12,8 @@
   "plugins": [
     {
       "name": "mycelium-extra",
-      "description": "Sourced plans, independent plan review, data contracts, and a plan-approval gate for Mycelium repositories.",
+      "description": "Repository-aware, bounded challenge and scoping for research and software work",
+      "license": "MIT",
       "source": "./"
     }
   ]

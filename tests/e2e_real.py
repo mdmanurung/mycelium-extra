@@ -3,8 +3,8 @@
 Run:  python3.11 tests/e2e_real.py        (exit 0 on pass; about 3 to 10 minutes, longer on a busy machine)
 
 It is opt-in: the name does not start with test_, so no CI loop picks it up. A missing tool is a failure
-with a message, never a skip. Tools come from environment variables, each defaulting to the HPC path below
-when that file exists:
+with a message, never a skip. Tools come from environment variables; each falls back to the command on PATH
+(`Rscript`, `snakemake`, `quarto`, `python3`):
 
     MX_RSCRIPT    Rscript with dplyr, ggplot2, ggpubr, knitr and rmarkdown
     MX_SNAKEMAKE  snakemake
@@ -37,12 +37,11 @@ NEW_ANALYSIS = REPO / "skills" / "new-analysis" / "scripts" / "new_analysis.py"
 VERIFY = REPO / "skills" / "verify" / "scripts" / "verify.py"
 ANALYSIS_REPORT = REPO / "skills" / "analysis-report" / "scripts" / "analysis_report.py"
 WHEREAMI = REPO / "hooks" / "whereami.py"
-CONDA = "/exports/archive/hg-funcgenom-research/mdmanurung/conda/envs"
-TOOLS = {  # name: (environment variable, HPC default)
-    "rscript": ("MX_RSCRIPT", CONDA + "/R4_51/bin/Rscript"),
-    "snakemake": ("MX_SNAKEMAKE", CONDA + "/snakemake/bin/snakemake"),
-    "quarto": ("MX_QUARTO", "/exports/para-lipg-hpc/mdmanurung/tools/quarto-1.10.19/bin/quarto"),
-    "python": ("MX_PYTHON", CONDA + "/scvi-test/bin/python"),
+TOOLS = {  # name: (environment variable, command looked up on PATH when the variable is unset)
+    "rscript": ("MX_RSCRIPT", "Rscript"),
+    "snakemake": ("MX_SNAKEMAKE", "snakemake"),
+    "quarto": ("MX_QUARTO", "quarto"),
+    "python": ("MX_PYTHON", "python3"),
 }
 STEPS = ["01_scan", "02_fit", "03_show", "04_page"]
 TIMEOUT = 1500  # seconds per command; the machine this was written on had a load above 100 on 4 CPUs
@@ -316,10 +315,11 @@ class Smoke:
 
 def find_tools():
     tools, missing = {}, []
-    for name, (variable, default) in TOOLS.items():
-        path = os.environ.get(variable) or (default if os.path.exists(default) else "")
+    for name, (variable, command) in TOOLS.items():
+        path = os.environ.get(variable) or shutil.which(command) or ""
+        path = os.path.abspath(path) if path else ""
         if not path:
-            missing.append("{}: set {} (default {} does not exist)".format(name, variable, default))
+            missing.append("{}: set {} or put `{}` on PATH".format(name, variable, command))
         elif not os.path.isabs(path) or not os.access(path, os.X_OK):
             missing.append("{}: {}={} is not an absolute, executable path".format(name, variable, path))
         else:

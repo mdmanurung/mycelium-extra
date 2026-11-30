@@ -196,4 +196,6 @@ include a portable evidence-handoff JSON. See [Journal and checkpoints](docs/foc
 
 MIT, see [LICENSE](LICENSE). The bundled analysis template retains Mycelium's
 MIT notice in [MYCELIUM_LICENSE](skills/new-analysis/templates/MYCELIUM_LICENSE).
+Skills adapted from Matt Pocock's MIT-licensed skills carry his notice in
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 See [Mycelium integration](docs/mycelium-integration.md) for reused ideas and formats.

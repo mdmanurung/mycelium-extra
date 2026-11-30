@@ -2,5 +2,6 @@
   "name": "mycelium-extra-opencode-plugin",
   "version": "0.37.0",
   "private": true,
+  "license": "MIT",
   "type": "module"
 }

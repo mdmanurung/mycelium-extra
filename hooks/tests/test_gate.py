@@ -2693,7 +2693,7 @@ class ReviewFixesTest(unittest.TestCase):
                 gate.write_launch(self.root, event, {"x": []})
         self.assertEqual(self.launches(), [gate.os.path.basename(gate.launch_path(self.root, event))])
         with mock.patch.object(gate.os, "remove", side_effect=racing_remove):
-            self.assertEqual(gate.take_launch(self.root, event), {"x": []})
+            self.assertEqual((gate.take_attempt(self.root, event)["attempt"] or {}).get("runs"), {"x": []})
         self.assertEqual(self.launches(), [])
 
     def test_parallel_launch_writes_do_not_share_a_temp_file(self):

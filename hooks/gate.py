@@ -1540,11 +1540,6 @@ def take_attempt(root, event):
     return {"match": "matched", "attempt": record, "note": None, "candidates": []}
 
 
-def take_launch(root, event):
-    """This call's launch record, removed once read: {segment: [{paths, plans, pins}]}, or {} if there is none."""
-    return (take_attempt(root, event)["attempt"] or {}).get("runs") or {}
-
-
 def open_launches(root, digest, since):
     """How many runs under approval `digest` the gate let through since `since` whose Post has not arrived: a
     receipt is written only at Post, so parallel calls would otherwise all pass a run limit. A call's launch
