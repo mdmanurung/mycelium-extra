@@ -3732,7 +3732,7 @@ def check(root, digest, analysis_dir=None, sacct="sacct", hash_mb=2000, seconds=
                 files = [f for f in files if not (gate.SCRIPT_EXT.search(f) or is_snakefile(f))]
             if not files:
                 report.add("gap", "Output `{}` does not exist.".format(word))
-            older = 0
+            older = fresh = 0
             for rel in files:
                 if analysis_dir and os.path.normpath(rel) == os.path.normpath(os.path.join(analysis_dir, DECISION_LOG)):
                     continue  # the decision log is appended to after approval by design, never an output
@@ -3742,10 +3742,12 @@ def check(root, digest, analysis_dir=None, sacct="sacct", hash_mb=2000, seconds=
                 except OSError:
                     continue
                 if rel in listed:
+                    fresh += 1
                     continue
                 if mtime < start - TOLERANCE and not exact:
                     older += 1  # earlier runs' files in a named folder or glob
                     continue
+                fresh += 1
                 listed.add(rel)
                 record = next((m for m in smk if m["path"] == os.path.normpath(full)), None)
                 grade = grade_output(rel, mtime, exact or bool(re.search(r"[*?\[]", word)), since, mine, digest, jobs,
@@ -3787,6 +3789,9 @@ def check(root, digest, analysis_dir=None, sacct="sacct", hash_mb=2000, seconds=
             if older:
                 report.add("info", "{} file(s) under `{}` predate this plan, so they are earlier runs' "
                                    "outputs and were not checked.".format(older, word))
+                if not fresh:
+                    report.add("gap", "Output `{}` holds only files from before this approval; no file under it "
+                                      "was written by this run.".format(word))
     for (_, folder, method), (owner, files) in attributed.items():
         how = {"timing-only": "timing evidence only",
                "lineage-record": "Mycelium's lineage record, joined to the attempt by inference"}.get(

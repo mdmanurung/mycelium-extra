@@ -6,6 +6,7 @@ All notable changes to mycelium-extra are listed here, newest first. The format 
 
 ### Fixed
 
+- Verify: a declared output folder or glob that holds only files from before the approval is now a gap per word, so a run with one fresh exact output next to a stale folder is no longer `qualified` (UD-14; 1.0 review RB-08, R3a-02).
 - Verify: the gate stores each written output's size and mtime at the run's end as `outputs_after`, and verify downgrades a `supported` output whose file now differs, so a later write inside the 5 s tolerance (an explore run, another plan's run, a shell redirect) no longer leaves the run `qualified`. The owner is the latest attempt that saw the file change, and a run that started by the file's mtime counts as a rival. The 5 s tolerance stays (UD-13; 1.0 review RB-07, R3a-01, R3a-04, R3a-07).
 - Launcher and OpenCode: `on_error: deny` now holds with no Python on every host (UD-06). `mxpy` searches parent folders for `gate.json` (Codex sets no `CLAUDE_PROJECT_DIR`) and says nothing in a repository with none; the adapter spawns the gate in the call's folder, and a reply that only says no interpreter was found counts as a failure for `on_error: deny`. The default stays `allow` (1.0 review RB-06, R2b-B2, R2b-N5).
 - OpenCode: the adapter now spawns the gate on every tool call, also when the session folder is outside the repository; before, a write into `<repo>/.mycelium-extra/approvals/` or a run of `<repo>/analysis/x.py` by absolute path from a parent folder was never checked (1.0 review RB-05, R2b-B1, UD-05).

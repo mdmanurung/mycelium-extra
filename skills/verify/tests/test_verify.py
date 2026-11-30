@@ -2381,6 +2381,23 @@ sys.exit(1 if hits else 0)
         entry, = self.outputs_of(digest)
         self.assertEqual(entry["strength"], "supported")
 
+    def test_a_folder_or_glob_with_only_older_files_is_a_gap_per_word(self):  # RB-08, probes P1, P1b, P1c
+        self.write("analysis/a/figs/old.png", "old\n", mtime=time.time() - 7200)
+        self.write("analysis/a/res/old.tsv", "old\n", mtime=time.time() - 7200)
+        for word in ("analysis/a/figs/", "analysis/a/res/*.tsv"):
+            digest = self.approve(plan("run `{}`".format(FIT), outputs=self.OUT + " " + word))
+            self.run_cmd("python " + FIT, writes={self.OUT: "x\n"})
+            out = json.loads(self.verify("report", digest, "--json"))
+            self.assertNotEqual(out["qualification"]["overall"], "qualified", word)
+            self.assertIn("holds only files from before this approval", json.dumps(out), word)
+
+    def test_a_folder_with_one_fresh_file_next_to_older_ones_stays_qualified(self):  # RB-08 control
+        self.write("analysis/a/figs/old.png", "old\n", mtime=time.time() - 7200)
+        digest = self.approve(plan("run `{}`".format(FIT), outputs="analysis/a/figs/"))
+        self.run_cmd("python " + FIT, writes={"analysis/a/figs/new.png": "x\n"})
+        out = json.loads(self.verify("report", digest, "--json"))
+        self.assertEqual(out["qualification"]["overall"], "qualified")
+
     def test_two_runs_of_one_plan_each_keep_their_own_output(self):  # control: a sibling that watched and did not list it
         other = "analysis/a/outputs/other.tsv"
         digest = self.approve(plan("run `{}`".format(FIT), outputs=self.OUT + " " + other))

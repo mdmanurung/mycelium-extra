@@ -56,7 +56,7 @@ The report ends with `Verify status:` and one of these values:
   - a required validation check whose result says it failed
   - a pinned input that changed since the approval
   - a scilintr finding that is neither fixed nor waived (a threshold finding the plan approved is info), or an R waiver with no reason that suppresses one
-  - a file named exactly on the `Outputs:` line that was written before the approval (older files inside a named folder or glob are earlier runs' outputs, so they are only counted)
+  - a file named exactly on the `Outputs:` line that was written before the approval (older files inside a named folder or glob are earlier runs' outputs, so they are only counted; a folder or glob with older files and no file from this approval is a gap)
   - an incomplete Snakemake job
   - a claims-block value that the output cell it names contradicts, or that an explore run's output holds
   - a citation whose identifier has no record at the service, or whose record's title and first author do not appear in the citation text
