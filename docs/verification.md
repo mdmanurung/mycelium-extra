@@ -35,7 +35,7 @@ Below the rows, the report lists:
 - **Outputs:** each file on the `Outputs:` line, when it was written, and which run wrote it. Only a `supported` producer is named; otherwise it reads `unresolved` with its candidates.
 - **Launch evidence:** a run is a *checked launch* only when the gate saw both its start and its end.
 - **Lint** of the analysis code, with every waiver listed.
-- **Claims:** each `<!-- claims -->` value is checked against the output cell it names, after rounding.
+- **Claims:** each `<!-- claims -->` value is checked against the output cell it names, after rounding. A value that matches only when the cell is cut to its last digit (`0` for 0.93) is `verified-truncated`, counted apart.
 - **Citations:** DOI, PMID and arXiv identifiers, resolved only when you ask with `--resolve-citations`. Offline they stay a gap.
 - **Plan evidence:** each read-only command the plan recorded in its `<!-- plan-evidence -->` block, re-run now. A row reads `still true` (the output is unchanged), `changed` (a gap, with the first line that differs) or `not checked` (a gap, with the reason: a command that may write, a timeout, an exit status of 2 or more). `< file` reads and is allowed; `>`, `>>` and `2>` are not.
 - **Gate errors:** a hook that failed open did not check what it saw, and the report says so.

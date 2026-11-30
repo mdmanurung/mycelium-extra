@@ -1801,13 +1801,29 @@ sys.exit(1 if hits else 0)
             "- 8 | analysis/a/outputs/numbers.json qc.kept.1"]),
             prose="IL7R rose 1.235 log2 units in 48 donors (padj 0.0412, n = 3).")
         out = self.verify("report", digest)
-        self.assertIn("`analysis/a/A.md`: 7 verified (1 via transform), 0 mismatch, 0 unverified", out)
+        self.assertIn("`analysis/a/A.md`: 6 verified (1 via transform), 1 verified-truncated, 0 mismatch, 0 unverified", out)
         # "log2" and the "5" of "Run 5 more", in the next section, are not listed.
         self.assertIn("1 number(s) in `analysis/a/A.md` near its claims block are not claims, so not checked: "
                       "L5 `0.0412`.", out)
         self.assertTrue(out.rstrip().endswith("Verify status: CONFORMS"), out)
         self.assertEqual(json.loads(self.verify("report", digest, "--json"))["claims"][0]["counts"],
-                         {"verified": 6, "verified-transform": 1})
+                         {"verified": 5, "verified-transform": 1, "verified-truncated": 1})
+
+    def test_truncated_claim_match_is_its_own_verdict(self):
+        # RB-10 / UD-15: a claim equal to the cell cut to its last digit is `verified-truncated`, not
+        # `verified`: 1.23456 rounds to 1.235 (control), 1.234 only truncates; 0.0412 rounds to 0.04.
+        digest, _ = self.claims_run("\n".join([
+            "- 1.235 | outputs/de.tsv log2fc IL7R", "- 1.234 | outputs/de.tsv log2fc IL7R",
+            "- 0.04 | outputs/de.tsv padj IL7R", "- 0.05 | outputs/de.tsv padj IL7R"]))
+        verdicts = [c["verdict"] for c in json.loads(self.verify("report", digest, "--json"))["claims"][0]["claims"]]
+        self.assertEqual(verdicts, ["verified", "verified-truncated", "verified", "mismatch"])
+        digest, _ = self.claims_run("- 1.234 | outputs/de.tsv log2fc IL7R")
+        out = self.verify("report", digest)
+        self.assertIn("1 verified-truncated", out)
+        self.assertIn("1 truncated", out)
+        self.assertIn("1 of them only by truncation", out)
+        digest, _ = self.claims_run("- 1.235 | outputs/de.tsv log2fc IL7R")
+        self.assertIn("0 verified-truncated", self.verify("report", digest))
 
     def test_non_finite_claim_cells_are_gaps(self):
         values = ["NaN", "nan", "sNaN", "-NaN", "Infinity", "-Infinity", "Inf", "+inf", "-inf"]
@@ -3849,10 +3865,10 @@ class QualificationTest(unittest.TestCase):
                                 prose="IL7R rose by 1.235 in 48 donors, n = 12.")
         doc, = json.loads(self.verify("report", digest, "--json"))["claims"]
         self.assertEqual(doc["coverage"], {"blocks": 1, "claim_lines": 5, "unparsed_lines": 1, "cells_checked": 3,
-                                           "matched": 2, "mismatched": 1, "unverified": 1, "registered": 1,
+                                           "matched": 2, "truncated": 0, "mismatched": 1, "unverified": 1, "registered": 1,
                                            "prose_numbers_listed": 1})
         out = self.verify("report", digest)
-        self.assertIn("Coverage: 1 block(s), 5 claim line(s) (1 unparsed); 3 cell(s) checked, 2 matched, 1 mismatched, "
+        self.assertIn("Coverage: 1 block(s), 5 claim line(s) (1 unparsed); 3 cell(s) checked, 2 matched, 0 truncated, 1 mismatched, "
                       "1 unverified; 1 prose number(s) listed, not checked", out)
         self.assertIn("registered `numbers.json` value", out)
         self.assertIn("not which run wrote it", out)

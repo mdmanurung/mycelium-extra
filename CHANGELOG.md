@@ -6,6 +6,7 @@ All notable changes to mycelium-extra are listed here, newest first. The format 
 
 ### Fixed
 
+- Verify: a claim that equals its cell only when the cell is cut to the claim's last digit (`0` for 0.93, `1.234` for 1.23456) is now `verified-truncated`, counted apart from a full match in the Claims, Coverage and Numbers match lines and listed as `info`; the docs say so (UD-15; 1.0 review RB-10, R3a-05, R3b-01). A claim of `0` for 0.016 is a rounded match and stays `verified`.
 - Verify and gate: an `Outputs:` word with no `/` or `.` (`Outputs: figures`) is no longer read as `Outputs: none`. Verify adds a gap that names the word and keeps the lineage dimension applicable; the approval card says "Outputs not read: `figures`". Only the literal `none` means no output (UD-16; 1.0 review RB-09, R3a-03).
 - Verify: a declared output folder or glob that holds only files from before the approval is now a gap per word, so a run with one fresh exact output next to a stale folder is no longer `qualified` (UD-14; 1.0 review RB-08, R3a-02).
 - Verify: the gate stores each written output's size and mtime at the run's end as `outputs_after`, and verify downgrades a `supported` output whose file now differs, so a later write inside the 5 s tolerance (an explore run, another plan's run, a shell redirect) no longer leaves the run `qualified`. The owner is the latest attempt that saw the file change, and a run that started by the file's mtime counts as a rival. The 5 s tolerance stays (UD-13; 1.0 review RB-07, R3a-01, R3a-04, R3a-07).

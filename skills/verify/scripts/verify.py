@@ -1901,19 +1901,22 @@ def number(text):
         return None
 
 
-def agrees(claim, qualifier, cell_value):
-    """The claim is the cell rounded (half-up or half-even) or truncated (its leading digits) to the
-    claim's last digit; an inequality is compared raw. A truncated match is a deliberate reading of the
-    cell's leading digits, not a claim that the cell equals the claim, and the claims line says so."""
+def match_kind(claim, qualifier, cell_value):
+    """`full` when the cell rounded (half-up or half-even) to the claim's last digit equals the claim, or
+    an inequality holds on the raw cell; `truncated` when only the cell's leading digits equal it (`0`
+    for 0.93); None when neither. A truncated match is its own verdict, `verified-truncated`."""
     if qualifier in ("<", ">", "<=", ">="):
-        return {"<": cell_value < claim, ">": cell_value > claim, "<=": cell_value <= claim,
-                ">=": cell_value >= claim}[qualifier]
+        holds = {"<": cell_value < claim, ">": cell_value > claim, "<=": cell_value <= claim,
+                 ">=": cell_value >= claim}[qualifier]
+        return "full" if holds else None
     try:
         step = decimal.Decimal(1).scaleb(claim.as_tuple().exponent)
-        return any(cell_value.quantize(step, rounding=r) == claim
-                   for r in (decimal.ROUND_HALF_UP, decimal.ROUND_HALF_EVEN, decimal.ROUND_DOWN))
+        if any(cell_value.quantize(step, rounding=r) == claim
+               for r in (decimal.ROUND_HALF_UP, decimal.ROUND_HALF_EVEN)):
+            return "full"
+        return "truncated" if cell_value.quantize(step, rounding=decimal.ROUND_DOWN) == claim else None
     except decimal.InvalidOperation:
-        return False
+        return None
 
 
 def claim_cell(path, column, row, max_bytes):
@@ -2015,17 +2018,19 @@ def check_claims(root, analysis_dir, outputs, extra, report, max_bytes):
                         why = "{} holds `{}`, not a finite number".format(coordinate, cell(found)[:40])
                     if observed is None:
                         entry.update(verdict="unverified", reason=why)
-                    elif agrees(claim, qualifier, observed):
-                        entry["verdict"] = "verified"
                     else:
-                        entry["verdict"] = "mismatch"
-                        if percent:
+                        kind = match_kind(claim, qualifier, observed)
+                        shifted = None
+                        if kind != "full" and percent:
                             try:
-                                if agrees(claim, qualifier, observed * 100):
-                                    entry["verdict"] = "verified-transform"
+                                shifted = match_kind(claim, qualifier, observed * 100)
                             except decimal.DecimalException:
                                 entry.update(verdict="unverified", reason="the percentage transform is outside "
                                              "the supported numeric range")
+                        if entry.get("verdict") != "unverified":
+                            entry["verdict"] = ("verified" if kind == "full" else "verified-transform"
+                                                if shifted == "full" else "verified-truncated"
+                                                if "truncated" in (kind, shifted) else "mismatch")
                     if entry["verdict"].startswith("verified") and by_path[path].get("explore"):
                         entry["verdict"] = "explore-only"
                 if entry["verdict"] == "mismatch":
@@ -2034,6 +2039,10 @@ def check_claims(root, analysis_dir, outputs, extra, report, max_bytes):
                 elif entry["verdict"] == "explore-only":
                     report.add("block", "{} claims {} from {}, which an explore run wrote; explore outputs "
                                         "are not reportable.".format(where, entry["claim"], coordinate))
+                elif entry["verdict"] == "verified-truncated":
+                    report.add("info", "{} claims {}, and {} holds {}: it matches only when the cell is cut to the "
+                                       "claim's last digit, not rounded (`verified-truncated`).".format(
+                                           where, entry["claim"], coordinate, found))
                 elif entry["verdict"] == "unverified":
                     report.add("gap", "{} claim {} is unverified: {}.".format(where, entry["claim"],
                                                                              entry["reason"]))
@@ -2055,9 +2064,10 @@ def check_claims(root, analysis_dir, outputs, extra, report, max_bytes):
                                               " and {} more".format(len(shown) - 12) if len(shown) > 12 else ""))
         counts = collections.Counter(c["verdict"] for c in claims)
         matched = counts["verified"] + counts["verified-transform"]
-        compared = matched + counts["mismatch"] + counts["explore-only"]  # a cell was read and compared
+        compared = matched + counts["verified-truncated"] + counts["mismatch"] + counts["explore-only"]  # a cell was read and compared
         coverage = {"blocks": len(blocks), "claim_lines": len(claims) + unparsed, "unparsed_lines": unparsed,
-                    "cells_checked": compared, "matched": matched, "mismatched": counts["mismatch"],
+                    "cells_checked": compared, "matched": matched, "truncated": counts["verified-truncated"],
+                    "mismatched": counts["mismatch"],
                     "unverified": counts["unverified"], "registered": sum(1 for c in claims if c["registered"]),
                     "prose_numbers_listed": len(loose)}
         checked.append({"doc": doc, "claims": claims, "counts": dict(counts), "not_claims": len(loose),
@@ -4282,6 +4292,7 @@ def render_summary(result, saved=False):
 
     claims = [c for d in result.get("claims") or [] for c in d["claims"]]
     matched = sum(1 for c in claims if c["verdict"].startswith("verified"))
+    n_cut = sum(1 for c in claims if c["verdict"] == "verified-truncated")
     if not claims:
         numbers = "n/a: no `<!-- claims -->` block names an output cell"
     elif matched < len(claims):
@@ -4291,7 +4302,8 @@ def render_summary(result, saved=False):
     elif problem("claim linkage"):
         numbers = "partly: {0} of {0} claimed cells match, but {1}".format(len(claims), problem("claim linkage"))
     else:
-        numbers = "yes: {0} of {0} claimed cells match".format(len(claims))
+        numbers = "yes: {0} of {0} claimed cells match{1}".format(len(claims), "" if not n_cut else
+                  " ({} of them only by truncation, not rounding)".format(n_cut))
 
     lint, texts = result["lint"], [text for _, text in result["findings"]]
     approved = len(lint.get("approved", []))
@@ -4470,20 +4482,21 @@ def render(result, all_outputs=False, saved=False):
     lines += ["", "## Claims", ""]
     for doc in result.get("claims", []):
         counts = doc["counts"]
-        lines.append("- `{}`: {} verified ({} via transform), {} mismatch, {} unverified, {} explore-only; "
-                     "{} other number(s) not claimed".format(
+        lines.append("- `{}`: {} verified ({} via transform), {} verified-truncated, {} mismatch, {} unverified, "
+                     "{} explore-only; {} other number(s) not claimed".format(
                          cell(doc["doc"]), counts.get("verified", 0) + counts.get("verified-transform", 0),
-                         counts.get("verified-transform", 0), counts.get("mismatch", 0),
-                         counts.get("unverified", 0), counts.get("explore-only", 0), doc["not_claims"]))
+                         counts.get("verified-transform", 0), counts.get("verified-truncated", 0),
+                         counts.get("mismatch", 0), counts.get("unverified", 0),
+                         counts.get("explore-only", 0), doc["not_claims"]))
         cov = doc.get("coverage")
         if cov:
-            lines.append("  - Coverage: {} block(s), {} claim line(s){}; {} cell(s) checked, {} matched, {} mismatched, "
-                         "{} unverified; {} prose number(s) listed, not checked.{}".format(
+            lines.append("  - Coverage: {} block(s), {} claim line(s){}; {} cell(s) checked, {} matched, {} truncated, "
+                         "{} mismatched, {} unverified; {} prose number(s) listed, not checked.{}".format(
                              cov["blocks"], cov["claim_lines"], " ({} unparsed)".format(cov["unparsed_lines"])
-                             if cov["unparsed_lines"] else "", cov["cells_checked"], cov["matched"], cov["mismatched"],
-                             cov["unverified"], cov["prose_numbers_listed"],
-                             " A match is the cell rounded, or its leading digits, to the claim's last digit."
-                             if cov["matched"] else ""))
+                             if cov["unparsed_lines"] else "", cov["cells_checked"], cov["matched"], cov["truncated"],
+                             cov["mismatched"], cov["unverified"], cov["prose_numbers_listed"],
+                             " A match is the cell rounded to the claim's last digit; a truncated match is "
+                             "its own count, not a full match." if cov["matched"] or cov["truncated"] else ""))
             if cov["registered"]:
                 lines.append("  - {} claim(s) cite a registered `numbers.json` value: it shows the file's current content, "
                              "not which run wrote it.".format(cov["registered"]))
@@ -4638,11 +4651,11 @@ def render_disclosure(root, result):
     counts = collections.Counter(c["verdict"] for doc in claims for c in doc["claims"])
     if claims:
         lines.append("{0} claimed value(s) in {1} document(s) were checked against the output cells they name: {2} "
-                     "verified, {3} mismatch, {4} unverified, {5} from an explore run only. {6}".format(
+                     "verified ({7} of them only by truncation), {3} mismatch, {4} unverified, {5} from an explore run only. {6}".format(
                          sum(counts.values()), len(claims),
-                         counts.get("verified", 0) + counts.get("verified-transform", 0),
+                         counts.get("verified", 0) + counts.get("verified-transform", 0) + counts.get("verified-truncated", 0),
                          counts.get("mismatch", 0), counts.get("unverified", 0), counts.get("explore-only", 0),
-                         source(claims[0]["doc"], "claims block")))
+                         source(claims[0]["doc"], "claims block"), counts.get("verified-truncated", 0)))
     else:
         lines.append("[BLANK: no document with a `<!-- claims -->` block, so the numbers written in the text were "
                      "not checked against their outputs]")

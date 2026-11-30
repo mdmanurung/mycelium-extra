@@ -41,10 +41,11 @@ class AuditFixTest(Harness):
     # X13: a match by leading digits is stated, so "verified" is not read as "equal"
     def test_how_a_claim_matches_is_stated(self):
         verify = gate.load_verify()
-        self.assertTrue(verify.agrees(decimal.Decimal("8"), "", decimal.Decimal("8.9")))
+        self.assertEqual(verify.match_kind(decimal.Decimal("8"), "", decimal.Decimal("8.9")), "truncated")
+        self.assertEqual(verify.match_kind(decimal.Decimal("9"), "", decimal.Decimal("8.9")), "full")
         digest, _ = self.claims_run("- 1.234 | outputs/de.tsv log2fc IL7R")
         out = self.verify("report", digest)
-        self.assertIn("or its leading digits", out)
+        self.assertIn("a truncated match is its own count", out)
 
     # C19 + X10: a linter that never ran is not reported as clean
     def test_lint_that_did_not_run_is_not_clean(self):
