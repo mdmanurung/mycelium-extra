@@ -516,7 +516,19 @@ class Project(object):
                 raise HarnessError("receipts {:.3f} s apart: too close to tell the runs apart".format(high - low))
             target = (low + high) / 2.0
             os.utime(full, (target, target))
+            self.restamp_output(rel, receipt["ts"])
             self.log.append("mtime of {} set to its receipt + {:.3f} s".format(rel, target - receipt["ts"]))
+
+    def restamp_output(self, rel, ts):
+        """Give the receipt stamped `ts` the file's new size and mtime in `outputs_after`, as its Post saw them."""
+        path = self.path(".mycelium-extra", "receipts.jsonl")
+        records = self.receipts()
+        info = os.stat(self.path(rel))
+        for record in records:
+            if record.get("ts") == ts and rel in (record.get("outputs_after") or {}):
+                record["outputs_after"][rel] = [info.st_size, info.st_mtime_ns]
+        with open(path, "w", encoding="utf-8") as handle:
+            handle.write("".join(json.dumps(r) + "\n" for r in records))
 
     def fill_ledger(self, digest, finding="vaccine-response.md"):
         """F-001's Evidence Ledger Run/Session cell, in the form the post hook suggests."""
