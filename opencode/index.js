@@ -164,12 +164,13 @@ function toolEvent(event, cwd) {
 }
 
 /** The cwd the gate should see: a command's own working directory when it sits under a gated
- *  checkout, else the session location when that does, else null (no gate applies). A shell
- *  `workdir` outside every gate must not silently switch the gate off. */
+ *  checkout, else the session location when that does, else whichever of the two exists. A session
+ *  folder outside every gate must still reach the gate: `hooks/gate_run.py` finds the repo from the
+ *  paths the call names, and answers at once when none applies. */
 function gateCwd(cwd, place) {
   if (cwd && findRoot(cwd)) return cwd
   if (place && findRoot(place)) return place
-  return null
+  return cwd || place || null
 }
 
 /** One command per skill folder, mirroring `/mycelium-extra:<skill>` in Claude Code. The

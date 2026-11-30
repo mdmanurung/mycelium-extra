@@ -238,8 +238,30 @@ test("gateCwd prefers a cwd under a gate and falls back to the location", () => 
   assert.equal(__test__.gateCwd(sub, plain), sub)
   // a shell workdir outside every gate must not switch the location's gate off
   assert.equal(__test__.gateCwd(plain, repo), repo)
-  assert.equal(__test__.gateCwd(plain, plain), null)
+  assert.equal(__test__.gateCwd(plain, plain), plain) // outside every gate: still sent, the gate decides
   assert.equal(__test__.gateCwd("", repo), repo)
+})
+
+test("a session outside the gated repo still reaches the gate (RB-05)", async (t) => {
+  if (!PYTHON) return t.skip("needs python3.9+")
+  const repo = gatedRepo()
+  mkdirSync(join(repo, "analysis"), { recursive: true })
+  const plain = mkdtempSync(join(tmpdir(), "mx-plain-"))
+  assert.equal(__test__.gateCwd(plain, plain), plain)
+  const { ctx, handlers } = fakeCtx(plain)
+  await plugin.setup(ctx)
+  const before = handlers.before[0]
+  // A: a write into the repo's approval folder from outside is gate state
+  await assert.rejects(before({ tool: "write", sessionID: "s", id: "a",
+    input: { filePath: join(repo, ".mycelium-extra", "approvals", "fake.json"), content: "{}" } }), /mycelium-extra/)
+  // B: a covered script run by absolute path, no workdir
+  await assert.rejects(before({ tool: "shell", sessionID: "s", id: "b",
+    input: { command: "python3 " + join(repo, "analysis", "evil.py") } }), /mycelium-extra/)
+  // C1: the same run with workdir set to the repo
+  await assert.rejects(before({ tool: "shell", sessionID: "s", id: "c",
+    input: { command: "python3 analysis/evil.py", workdir: repo } }), /mycelium-extra/)
+  // a call that names no gated path stays allowed
+  await before({ tool: "shell", sessionID: "s", id: "d", input: { command: "ls" } })
 })
 
 test("an open focus line reaches the prompt even beside a hint", () => {
