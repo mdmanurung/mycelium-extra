@@ -16,7 +16,7 @@
 |---|---|
 | `/mycelium-extra:new-analysis` | Scaffold a new analysis folder for Mycelium (code stubs, plot theme, plan, Snakefile, run.sh; one overwritten output folder per script). |
 | `/mycelium-extra:grill` | Planning: turn a research, analysis, or software task into a sourced step-by-step plan and wait for approval (unless the gate is off). |
-| `/mycelium-extra:grill-visual` | Show a grill's open decisions as one slide deck with saved figures, the consequences of each option and answer buttons; you paste the answers back. |
+| `/mycelium-extra:grill-visual` | Show a grill's open decisions as one slide deck with figures and per-option consequences; you paste the answers back. |
 | `/mycelium-extra:analysis-map` | Chart a research program too big for one session as a map of decision tickets, then resolve them one at a time. |
 | `/mycelium-extra:research-note` | Delegate a sourced question to a background agent that writes one cited note while you keep working. |
 | `/mycelium-extra:glossary` | Sharpen an analysis's terms while grilling, keep its GLOSSARY.md, and log each exploratory loop in ITERATIONS.md when there is no clear metric. |

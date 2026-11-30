@@ -24,6 +24,7 @@ Every skill is a slash command in Claude Code (`/mycelium-extra:<name>`), a `$` 
 | [idea](skills/idea.md) | Park an idea in one line | `todo/` |
 | [idea-triage](skills/idea-triage.md) | Rank parked ideas so you can choose | `todo/` annotations, after you pick |
 | [questionnaire](skills/questionnaire.md) | Turn questions only a PI or collaborator can answer into a file to send | `questionnaire-<slug>.md` |
+| [grill-visual](skills/grill-visual.md) | Show a grill's open decisions as a slide deck with figures and consequences | `.mycelium-extra-artifacts/grill-<slug>.html` |
 | [handoff](skills/handoff.md) | Write `HANDOFF.md` for a fresh session | `HANDOFF.md` |
 | [harden](skills/harden.md) | Ship a learning's check as a test | a test file and one `.living/learnings.md` entry, after you confirm |
 | [iterate](skills/iterate.md) | Run a tree of experiments on one fixed command until a stop rule you chose is met | `plans/tree.jsonl`, `exp/<slug>` git branches |

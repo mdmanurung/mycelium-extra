@@ -25,7 +25,7 @@ If you did not say what is going on, one question: lost track, starting somethin
 | Group | Skills it points to |
 |---|---|
 | I lost track | `where`, `focus`, `re-pitch`, `handoff` |
-| I am starting something | `new-analysis`, `grill`, `analysis-map`, `research-note`, `glossary`, `questionnaire`, `setup-wizard`, `repo-setup`, `init`, `idea-triage` |
+| I am starting something | `new-analysis`, `grill`, `grill-visual`, `analysis-map`, `research-note`, `glossary`, `questionnaire`, `setup-wizard`, `repo-setup`, `init`, `idea-triage` |
 | I am exploring | `prototype-analysis`, `plot-first`, `check-first` |
 | Something looks wrong | `diagnose-result`, `verify`, `track-changes` |
 | I want to report | `analysis-report`, `verify`, `manuscript-audit` |

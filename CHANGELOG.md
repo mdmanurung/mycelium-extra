@@ -6,7 +6,7 @@ All notable changes to mycelium-extra are listed here, newest first. The format 
 
 ### Added
 
-- Grill-visual: a skill you type that turns a grill's open decisions into one slide deck (the Artifact tool publishes it from `.mycelium-extra-artifacts/grill-<slug>.html`): per question the options, a consequences matrix with an evidence tag and source on every line, one saved and inspected figure or an honest "no saved figure" slide, and a copy button per answer. `scripts/build_deck.py` validates the questions JSON and fails on an untagged or unsourced consequence, a missing or stub figure, a recommendation that is neither a package default nor backed by named evidence, and a duplicate id. The page grants nothing; answers return as pasted lines and grill records them.
+- Grill-visual: a skill you type that turns a grill's open decisions into one slide deck, with the options, their consequences, one saved figure per slide and a copy button per answer. The page grants and approves nothing; answers return as pasted lines in chat and grill records them.
 
 ### Fixed
 

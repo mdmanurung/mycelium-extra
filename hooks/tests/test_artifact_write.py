@@ -18,12 +18,21 @@ import test_gate  # noqa: E402
 
 REPO = os.path.dirname(os.path.dirname(HERE))
 SKILL = os.path.join(REPO, "skills", "analysis-report", "SKILL.md")
+GRILL_VISUAL = os.path.join(REPO, "skills", "grill-visual", "SKILL.md")
 
 
 def skill_page_path():
     with open(SKILL, encoding="utf-8") as handle:
         match = re.search(r"Write the page in one pass\*\* to `([^`]+)`", handle.read())
     return match.group(1).replace("<name>", "demo")
+
+
+def grill_visual_paths():
+    """The questions file and the page that grill-visual's steps tell the agent to write."""
+    with open(GRILL_VISUAL, encoding="utf-8") as handle:
+        text = handle.read()
+    found = re.findall(r"`(\.mycelium-extra-artifacts/grill-<slug>\.(?:json|html))`", text)
+    return sorted({path.replace("<slug>", "demo") for path in found})
 
 
 class ArtifactWriteTest(unittest.TestCase):
@@ -46,6 +55,15 @@ class ArtifactWriteTest(unittest.TestCase):
                         "cp /tmp/page.html " + page]:
             self.assertFalse(self.denied(self.bash(command)), command)
 
+    def test_grill_visual_files_are_not_gate_state(self):
+        paths = grill_visual_paths()
+        self.assertEqual([p.rsplit(".", 1)[1] for p in paths], ["html", "json"], paths)
+        for page in paths:
+            for tool in ("Write", "Edit", "MultiEdit"):
+                self.assertFalse(self.denied(self.write(page, tool)), (tool, page))
+            for command in ["cat > {0} <<'EOF'\n{{}}\nEOF".format(page), "echo '{{}}' > " + page]:
+                self.assertFalse(self.denied(self.bash(command)), command)
+
     def test_state_folder_writes_stay_denied(self):
         for rel in (".mycelium-extra/artifacts/demo.html", ".mycelium-extra/approvals/x.json"):
             self.assertTrue(self.denied(self.write(rel)), rel)
@@ -57,9 +75,9 @@ class ArtifactWriteTest(unittest.TestCase):
         init = os.path.join(REPO, "skills", "init", "scripts", "gate_init.py")
         os.remove(os.path.join(repo, ".mycelium-extra", "gate.json"))
         subprocess.run([sys.executable, init, "--root=" + repo], check=True, capture_output=True)
-        page = skill_page_path()
-        result = subprocess.run(["git", "-C", repo, "check-ignore", "-q", page])
-        self.assertEqual(result.returncode, 0, page)
+        for page in [skill_page_path(), *grill_visual_paths()]:
+            result = subprocess.run(["git", "-C", repo, "check-ignore", "-q", page])
+            self.assertEqual(result.returncode, 0, page)
 
 
 if __name__ == "__main__":

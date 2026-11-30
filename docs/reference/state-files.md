@@ -7,7 +7,7 @@ mycelium-extra keeps its working records in two places:
 
 The agent cannot write into `.mycelium-extra/` through the file tools, and the gate denies the shell forms it recognises ([Gate](gate.md#forms-the-gate-does-not-trace) lists the exceptions). Only the user's typed commands and the gate's hooks write approvals.
 
-The `analysis-report artifact` page is not state. It goes to `.mycelium-extra-artifacts/<name>.html` at the project root, next to the state folder, and `init` gitignores it. The agent can write there; the state-folder guard does not cover it.
+The `analysis-report artifact` page and the `grill-visual` deck are not state. They go to `.mycelium-extra-artifacts/` at the project root, next to the state folder (`<name>.html`, and `grill-<slug>.html` with its `grill-<slug>.json`), and `init` gitignores that folder. The agent can write there; the state-folder guard does not cover it.
 
 **The last column is a proposal.** "Proposed 1.x" means the 1.0.0 review recommends keeping the file readable by every 1.x release. It is not a promise yet; the human decides at 1.0. "No" means the format may change in any release.
 
@@ -87,6 +87,7 @@ Written only by `verify write <hash> --analysis-dir <folder>`, after you confirm
 | `.living/learnings.md` | `harden` | one entry edited, after you confirm |
 | the new analysis folder | `new-analysis` | never overwrites |
 | `<analysis>/plans/questionnaire-<slug>.md` or `questionnaire-<slug>.md` | `questionnaire` | asks before replacing an existing one |
+| `.mycelium-extra-artifacts/grill-<slug>.json` and `.html` | `grill-visual` | replaces the earlier page of that slug and says so; gitignored |
 
 `lucid-coder.yaml` at the project root is lucid-coder's file, written by `/lucid-coder:align`. Extra only reads it: `new-analysis` (Snakefile interpreters), `grill` (the Environment evidence line) and `init --diagnose`.
 

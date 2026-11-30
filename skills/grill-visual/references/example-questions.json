@@ -37,7 +37,8 @@
      "full": "Scope the claim to \"of the command forms it reads\". Link to Limits. State no rate. The code fixes stay in their own rows.",
      "undo": {
       "text": "easy",
-      "tag": "stated"
+      "tag": "stated",
+      "src": "findings-R7.md R7-12"
      },
      "basis": [
       {
@@ -59,7 +60,8 @@
        "text": "Merged option 5: the scoped sentence is easy to change. A rate added later has the cost shown in option 3."
       }
      ],
-     "hours": 2
+     "hours": 2,
+     "hours_src": "PLAN.md:25"
     },
     {
      "key": "2",
@@ -92,7 +94,8 @@
       }
      ],
      "hours": 7,
-     "hours_if_only_documented": 1.5
+     "hours_if_only_documented": 1.5,
+     "hours_src": "PLAN.md:13, 14, 16"
     },
     {
      "key": "3",
@@ -134,7 +137,8 @@
        "text": "Undo: docs revert easily. Code reverts by commit, with the live-tree note from option 2."
       }
      ],
-     "hours": 9
+     "hours": 9,
+     "hours_src": "PLAN.md:13, 14, 16, 25, 180, 181, 183"
     }
    ],
    "rows": [
@@ -361,7 +365,8 @@
       "flag": "Dev 0 is not out of sample (caveat 3, listed here).",
       "alt": "Bar chart of gate errors by command family after benchmark round 2. All dev bars are 0 across 12 families. Held-out bars match round 1: git-exec false pass 1 of 3, python-operand and import-run false deny 1 of 3.",
       "caption": "After round 2, dev bars stay 0 across 12 families. The three held-out misses match round 1: git-exec false pass 1/3, python-operand false deny 1/3 and import-run false deny 1/3. Pre-plan illustration, not a plan figure.",
-      "inspected": "Inspection (2026-11-29): rendered PNG opened. Round 2 adds two dev families: no-runner-launcher (8 cases) and benign-option-value (5). So dev bars are not like for like across rounds. Seeds s38-s51 were written after round 1. So dev 0 is not out of sample."
+      "inspected": "Inspection (2026-11-29): rendered PNG opened. Round 2 adds two dev families: no-runner-launcher (8 cases) and benign-option-value (5). So dev bars are not like for like across rounds. Seeds s38-s51 were written after round 1. So dev 0 is not out of sample.",
+      "data_src": "tests/bench/results/b6-round2/gate_by_family.tsv"
      },
      {
       "path": "tests/bench/results/b6-round1/gate_by_family.png",
@@ -370,7 +375,8 @@
       "flag": "One miss in 3 cases draws a bar to 0.33 (caveat 5, listed here).",
       "alt": "Bar chart of gate errors by command family after benchmark round 1. All dev bars are 0. Held-out shows git-exec false pass 1 of 3, python-operand and import-run false deny 1 of 3 each.",
       "caption": "After round 1, every dev bar is 0 across 10 families. Held-out has three misses: git-exec false pass 1/3, python-operand false deny 1/3 and import-run false deny 1/3. Pre-plan illustration, not a plan figure.",
-      "inspected": "Inspection (2026-11-29): rendered PNG opened. One miss in 3 draws a bar to 0.33. Dev has 10 families here and 12 in round 2."
+      "inspected": "Inspection (2026-11-29): rendered PNG opened. One miss in 3 draws a bar to 0.33. Dev has 10 families here and 12 in round 2.",
+      "data_src": "tests/bench/results/b6-round1/gate_by_family.tsv"
      },
      {
       "path": "tests/bench/results/789d7d6/gate_by_family.png",
@@ -379,7 +385,8 @@
       "flag": "Dev here has 37 seeds. `card.md:46` has 51. So the dev numbers differ.",
       "alt": "Bar chart of gate false passes and false denies by command family at baseline 789d7d6. False pass bars reach 1.0 in six dev families and 3 of 3 in four held-out families. False deny is 1 of 3 in two held-out families.",
       "caption": "At baseline 789d7d6, false passes reach 1.0 in six dev families (shell-builtin 1/1, process-tool 7/7, privilege 4/4, mpi-launcher 4/4, interpreter 2/2, git-exec 2/2). They reach 0.67 in import-run (2/3). Held-out false passes are 3/3 in process-tool, privilege, mpi-launcher and git-exec. Held-out false denies are 1/3 in python-operand and 1/3 in import-run. Pre-plan illustration, not a plan figure.",
-      "inspected": "Inspection (2026-11-29): rendered PNG opened. The dev panel holds 37 seeds: 22 false passes in 29 run cases, summed from the bars. The card's baseline row for 51 seeds has 37 run cases and 29 false passes (card.md:46). So dev baseline numbers differ between figure and card. Held-out is the same 60 cases in both. One grey for all bars, so family names carry the identity."
+      "inspected": "Inspection (2026-11-29): rendered PNG opened. The dev panel holds 37 seeds: 22 false passes in 29 run cases, summed from the bars. The card's baseline row for 51 seeds has 37 run cases and 29 false passes (card.md:46). So dev baseline numbers differ between figure and card. Held-out is the same 60 cases in both. One grey for all bars, so family names carry the identity.",
+      "data_src": "tests/bench/results/789d7d6/gate_by_family.tsv"
      }
     ],
     "caveats": [
@@ -484,7 +491,8 @@
     "The fixes RB-01, RB-02 and RB-04 are already decided (UD-01, UD-02, UD-04, 2026-11-26). Only the wording is open.",
     "On the rate: each held-out family has 3 cases. The corpus has no heredoc, xargs or cd family. The held-out set was looked at at least six times.",
     "Source: UD-25 in `plans/1.0.0-release-review/PLAN.md` (row at line 125, recorded answer at line 193). Every other path is relative to the worktree root. Figures are built from saved files only. No analysis was run. The held-out file was not opened."
-   ]
+   ],
+   "kind": "no_default"
   },
   {
    "id": "q2",
@@ -501,7 +509,7 @@
     "tag": "judgement",
     "src": "verify.py:65 comment"
    },
-   "keyline": "Recorded = your 2026-11-26 answer. The plan's recommended value is the bare 5 s constant.",
+   "keyline": "Recorded = your 2026-11-26 answer. The plan names the bare 5 s constant as its value.",
    "details": [
     "`verify.py:438-440`, findings-R3a.md R3a-01.",
     "Default: 5 s (verify.py:65, TOLERANCE = 5). The plan's recommended value is that bare constant (PLAN.md:108; findings-R3a.md U1). Option 1 adds new code on top. Option 3 is a candidate, not in the plan.",
@@ -552,7 +560,8 @@
        "text": "Undo: easy. It adds a receipt field and a verify downgrade rule. The constant is untouched."
       }
      ],
-     "hours": 6
+     "hours": 6,
+     "hours_src": "PLAN.md:19"
     },
     {
      "key": "2",
@@ -763,7 +772,7 @@
     "kind": "none",
     "finding": "Three of six probes missed the rewrite",
     "lead": "The probes are pass/fail records of single runs.",
-    "fallback": "The probes give pass/fail records of single runs, which have no figure.",
+    "fallback": "table fallback: the probes give pass/fail records of single runs, which have no figure.",
     "fallback_src": "findings-R3a.md R3a-04 wording (R3a calls this choice U1)",
     "searched": "Searched PNG, PDF and SVG files under the repo and the worktree. The only PNGs are bench `gate_by_family.png` files and unrelated fixture and preview PNGs.",
     "columns": [
@@ -777,42 +786,48 @@
       "what": "Truncates a declared output within 5 s of the approved run.",
       "raw": "P2: `status=CONFORMS overall=qualified` with the file emptied.",
       "shape": "risk",
-      "verdict": "missed"
+      "verdict": "missed",
+      "src": "findings-R3a.md P2"
      },
      {
       "name": "Same, 7 s later (control)",
       "what": "As above, 7 s later.",
       "raw": "P2b: `lineage not established ... unresolved producer (none)`",
       "shape": "none",
-      "verdict": "caught"
+      "verdict": "caught",
+      "src": "findings-R3a.md P2b"
      },
      {
       "name": "Explore script in the folder",
       "what": "Rewrites the output from inside the analysis folder.",
       "raw": "P3: not qualified, but only through a separate gap. The output row still reads `supported` while the file holds `explore`.",
       "shape": "unk",
-      "verdict": "other gap"
+      "verdict": "other gap",
+      "src": "findings-R3a.md P3"
      },
      {
       "name": "Explore script outside the folder",
       "what": "Rewrites a declared output within 5 s.",
       "raw": "P3b: `status=CONFORMS overall=qualified`; `lineage established 1 of 1 declared output(s) have a supported producer`. The bytes on disk are the explore run's.",
       "shape": "risk",
-      "verdict": "missed"
+      "verdict": "missed",
+      "src": "findings-R3a.md P3b"
      },
      {
       "name": "Another plan's run",
       "what": "Overwrites the output within the tolerance.",
       "raw": "P4: `status=CONFORMS overall=qualified`",
       "shape": "risk",
-      "verdict": "missed"
+      "verdict": "missed",
+      "src": "findings-R3a.md P4"
      },
      {
       "name": "Same, 8 s pause (control)",
       "what": "As above, with an 8 s pause.",
       "raw": "P4b: `lineage not established ... candidate producer (timing-only)`",
       "shape": "none",
-      "verdict": "caught"
+      "verdict": "caught",
+      "src": "findings-R3a.md P4b"
      }
     ],
     "src": "findings-R3a.md R3a-01 and R3a-04 (probe names test_p2_truncated_after_run, test_p3b_explore_outside_folder, test_p4_other_plan_overwrites_within_tolerance, test_p4b..)"
@@ -856,7 +871,8 @@
     "Evidence for the plan row: P3b and P4 qualified; P4b caught at 8 s.",
     "Probe recipe (findings-R3a.md): write `scratch/tweak.py` with an mtime one hour old. Approve a plan running `FIT` with output `analysis/a/outputs/fit.tsv`. Run FIT writing \"approved\". Run `MYCELIUM_EXTRA_EXPLORE=1 python scratch/tweak.py` writing \"explore\" to the same output. `verify report --json` gives `qualification.overall = 'qualified'`.",
     "The probes ran against the real gate hooks. They were not rerun for this page. The probe file `probe_r3a.py` is gone: findings-R3a.md names a scratch path that does not exist."
-   ]
+   ],
+   "kind": "no_default"
   },
   {
    "id": "q3",
@@ -873,12 +889,12 @@
     "tag": "judgement",
     "src": "findings-R3b.md R3b-01"
    },
-   "keyline": "Recommended = package default. Recorded = your 2026-11-26 answer.",
+   "keyline": "Recorded = your 2026-11-26 answer. No option is recommended.",
    "details": [
     "`verify.py:1884-1896`, findings-R3b.md R3b-01.",
     "A claim matches when the cell, rounded or truncated to its last digit, equals it.",
     "The wrong direction is a false `CONFORMS` on a reported number.",
-    "Default: truncation allowed (`ROUND_DOWN`, SKILL.md:37). Recommended is the default (PLAN.md:110)."
+    "Default: truncation allowed (`ROUND_DOWN`, SKILL.md:37). It is this repo's own behaviour, not a package default, so no option is recommended (PLAN.md:110)."
    ],
    "recorded": {
     "key": "D",
@@ -916,9 +932,7 @@
        "tag": "unknown",
        "text": "Effort: RB-10 is 3 h in all. The plan gives no split by option."
       }
-     ],
-     "recommended": true,
-     "recommendation_evidence": "The repo's current behaviour, not a package default: verify.py:1884-1896 accepts truncation today, and SKILL.md:37 names it."
+     ]
     },
     {
      "key": "B",
@@ -987,7 +1001,8 @@
        "text": "Whether anything reads the Coverage line or verdict names and would break."
       }
      ],
-     "hours": 3
+     "hours": 3,
+     "hours_src": "PLAN.md:22"
     }
    ],
    "rows": [
@@ -1165,7 +1180,7 @@
     "kind": "none",
     "finding": "Five of six claims were accepted",
     "lead": "Each probe is a pass/fail record of one claim.",
-    "fallback": "Each probe is a pass/fail record of one claim, which has no figure.",
+    "fallback": "table fallback: each probe is a pass/fail record of one claim, which has no figure.",
     "fallback_src": "this page's wording, after the R3a wording for UD-13",
     "searched": "Searched the repo and the plan folder for PNG files on truncation, claims and verify. Only unrelated doc screenshots exist. Six rows are too few to plot.",
     "columns": [
@@ -1179,42 +1194,48 @@
       "what": "0.93",
       "raw": "`verified` (R3a P5)",
       "shape": "risk",
-      "verdict": "accepted"
+      "verdict": "accepted",
+      "src": "findings-R3a.md P5"
      },
      {
       "name": "`1`",
       "what": "1.99",
       "raw": "`verified` (R3a P5)",
       "shape": "risk",
-      "verdict": "accepted"
+      "verdict": "accepted",
+      "src": "findings-R3a.md P5"
      },
      {
       "name": "`5%` (control)",
       "what": "0.93",
       "raw": "`mismatch` (R3a P5)",
       "shape": "none",
-      "verdict": "rejected"
+      "verdict": "rejected",
+      "src": "findings-R3a.md P5"
      },
      {
       "name": "`0`",
       "what": "padj 0.016234",
       "raw": "`CONFORMS`, 8 of 8 claimed cells match (full `verify report`, R3b probe E)",
       "shape": "risk",
-      "verdict": "accepted"
+      "verdict": "accepted",
+      "src": "findings-R3b.md probe E"
      },
      {
       "name": "`0.01`",
       "what": "padj 0.016234",
       "raw": "`CONFORMS` (R3b probe E)",
       "shape": "risk",
-      "verdict": "accepted"
+      "verdict": "accepted",
+      "src": "findings-R3b.md probe E"
      },
      {
       "name": "`1`",
       "what": "median log2FC 1.6806",
       "raw": "`verified` (R3b probe C)",
       "shape": "risk",
-      "verdict": "accepted"
+      "verdict": "accepted",
+      "src": "findings-R3b.md probe C"
      }
     ],
     "src": "findings-R3a.md P5 (`test_p5_truncated_claim`); findings-R3b.md R3b-01 probes C and E. The reviewer ran R3b probes on the fixture. The probe file `probe_r3a.py` is gone: findings-R3a.md names a scratch path that does not exist."
@@ -1264,7 +1285,8 @@
     "Oracle test for RB-10: claim `0` against `0.016` must not be a plain `verified` (red before, green after). The control is a claim that is the rounded cell, such as `0.02` for 0.016234. The plan says \"with a control\" and names no value, so `0.02` is an illustration. This red case holds for options B, C and D. Under option A that case stays a plain `verified`, so A needs a different case.",
     "Option letters follow the plan: A is the default, B to D are its alternatives (drop, 2+ significant digits, label `verified-truncated`).",
     "Code and docs reverts are by git. The plan states no reversibility field for UD-15."
-   ]
+   ],
+   "kind": "no_default"
   }
  ],
  "lead": "Three plan decisions from the 1.0 release review, to confirm or change. One question per slide."
