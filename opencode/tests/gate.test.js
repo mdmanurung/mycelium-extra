@@ -428,6 +428,26 @@ test("on_error deny blocks a call the gate could not check", async () => {
   await other.handlers.before[0](SHELL("c2")) // default on_error allow
 })
 
+test("on_error deny blocks a call when the launcher reports no Python (RB-06)", async () => {
+  // hooks/mxpy answers a no-interpreter case with valid JSON and no decision under on_error allow;
+  // the adapter must treat that reply as a failure and apply on_error: deny itself.
+  const note = "mycelium-extra: no Python interpreter was found (set MYCELIUM_EXTRA_PYTHON), so this call was not checked by the gate."
+  const reply = `echo '{"systemMessage":"${note}"}'`
+  const repo = gatedRepo()
+  writeFileSync(join(repo, ".mycelium-extra", "gate.json"), JSON.stringify({ on_error: "deny" }))
+  const { handlers } = await setupWith(fakeRoot(reply), repo)
+  await assert.rejects(handlers.before[0](SHELL("c1")), /on_error to deny/)
+  const other = await setupWith(fakeRoot(reply), gatedRepo())
+  await other.handlers.before[0](SHELL("c2")) // default on_error allow
+})
+
+test("the gate is spawned in the call's folder (RB-06)", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "mx-spawn-cwd-"))
+  const root = fakeRoot(`pwd > "${dir}/cwd.txt"`)
+  await __test__.runGate({ py: join(root, "hooks", "py.sh"), gate: "g" }, "tool", { cwd: dir }, 5000)
+  assert.equal(readFileSync(join(dir, "cwd.txt"), "utf8").trim(), dir)
+})
+
 test("a wrong root option warns visibly instead of going inert", async () => {
   const lines = []
   const original = console.error

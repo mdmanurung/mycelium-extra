@@ -50,13 +50,50 @@ class LauncherTest(unittest.TestCase):
         for args in (["-"], ["--hook", "-"]):
             self.assertEqual(self.launch(args, {"PATH": self.bin}).stdout, "new -\n", args)
 
+    def gated_repo(self, policy):
+        root = os.path.realpath(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, root)
+        os.makedirs(os.path.join(root, ".mycelium-extra"))
+        with open(os.path.join(root, ".mycelium-extra", "gate.json"), "w") as handle:
+            handle.write(json.dumps({"on_error": policy} if policy else {}))
+        os.makedirs(os.path.join(root, "analysis"))
+        os.symlink(shutil.which("grep"), os.path.join(self.bin, "grep"))
+        return root
+
+    def launch_in(self, cwd, env, args=("--hook", GATE_RUN, "tool")):
+        return subprocess.run(["/bin/sh", LAUNCHER] + list(args), input="", env=env, cwd=cwd,
+                              stdout=subprocess.PIPE, stderr=subprocess.PIPE, universal_newlines=True)
+
     # X23: a hook with no interpreter at all must answer in the hook protocol, not exit 127 with no JSON
     def test_no_interpreter_still_answers_in_the_hook_protocol(self):
-        out = self.launch(["--hook", GATE_RUN, "tool"], {"PATH": self.bin})
+        root = self.gated_repo(None)
+        out = self.launch_in(root, {"PATH": self.bin})
         self.assertEqual(out.returncode, 0, out.stderr)
         payload = json.loads(out.stdout)
         self.assertIn("no Python interpreter was found", payload["systemMessage"])
-        self.assertNotIn("hookSpecificOutput", payload)  # no gate.json here: say it, do not deny
+        self.assertNotIn("hookSpecificOutput", payload)  # on_error is allow: say it, do not deny
+
+    # RB-06 (R2b-N5): a folder with no gate.json above it never ran init, so the launcher stays silent
+    def test_no_interpreter_in_a_repo_without_a_gate_says_nothing(self):
+        bare = os.path.realpath(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, bare)
+        out = self.launch_in(bare, {"PATH": self.bin})
+        self.assertEqual((out.returncode, out.stdout), (0, ""), out.stderr)
+
+    # RB-06 (R2b-B2, UD-06): on_error: deny holds in all four host shapes, not only at the project root
+    def test_no_interpreter_with_on_error_deny_denies_in_every_host_shape(self):
+        root = self.gated_repo("deny")
+        shapes = {
+            "claude code, project dir set, in a subfolder": (os.path.join(root, "analysis"), {"CLAUDE_PROJECT_DIR": root}),
+            "codex, no project dir, at the root": (root, {}),
+            "codex, no project dir, in a subfolder": (os.path.join(root, "analysis"), {}),
+            "opencode, spawned in the call's folder": (os.path.join(root, "analysis"), {}),
+        }
+        for name, (cwd, extra) in shapes.items():
+            out = self.launch_in(cwd, dict({"PATH": self.bin}, **extra), ("--hook", GATE_RUN, "--host", "codex", "tool"))
+            self.assertEqual(out.returncode, 0, (name, out.stderr))
+            decision = json.loads(out.stdout).get("hookSpecificOutput", {}).get("permissionDecision")
+            self.assertEqual(decision, "deny", name)
 
     def test_no_interpreter_with_on_error_deny_denies_the_tool_call(self):
         root = tempfile.mkdtemp()

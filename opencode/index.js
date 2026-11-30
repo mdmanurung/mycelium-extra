@@ -40,8 +40,11 @@ function runGate(paths, action, payload, timeout) {
   return new Promise((resolve) => {
     let child
     try {
+      // Run in the call's folder: with no Python, hooks/mxpy looks for gate.json from there.
+      const cwd = payload && typeof payload.cwd === "string" && existsSync(payload.cwd) ? payload.cwd : undefined
       child = spawn("sh", [paths.py, "--hook", paths.gate, "--host", "opencode", action], {
         stdio: ["pipe", "pipe", "ignore"],
+        cwd,
       })
     } catch {
       resolve(null)
@@ -296,7 +299,10 @@ export default {
       if (!cwd) return
       const reply = await runGate(paths, "tool", toolEvent(event, cwd), TIMEOUTS.tool)
       let notice
-      if (!reply) {
+      // hooks/mxpy answers with a systemMessage alone when there is no Python and on_error is not deny;
+      // under deny it carries the deny itself. Either way a reply without a decision counts as a failure.
+      const noPython = reply && !denyReason(reply) && /no Python interpreter was found/.test(String(reply.systemMessage))
+      if (!reply || noPython) {
         notice = gateFailure("tool")
         if (onErrorDeny(cwd)) {
           throw new Error(notice.replace(/; this call was not checked.*$/, "") +

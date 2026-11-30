@@ -25,11 +25,22 @@ if [ -z "$py" ]; then
   if ! command -v python3 >/dev/null 2>&1; then
     # No interpreter at all. A bare exec would exit 127 with no JSON, which every host reads as "no
     # decision" and allows; say it in the hook's own protocol, and deny a tool call when gate.json
-    # asks for on_error: deny (an unreadable gate.json cannot opt in, as in gate_run.py).
+    # asks for on_error: deny (an unreadable gate.json cannot opt in, as in gate_run.py). Search from
+    # the project folder, else the working folder, up to the root, as gate_run.py does: Codex sets no
+    # CLAUDE_PROJECT_DIR and OpenCode spawns the hook in the call's folder. With no gate.json the repo
+    # never ran init: stay silent.
     note="mycelium-extra: no Python interpreter was found (set MYCELIUM_EXTRA_PYTHON), so this call was not checked by the gate."
-    cfg=${CLAUDE_PROJECT_DIR:-.}/.mycelium-extra/gate.json
+    cfg=
+    dir=${CLAUDE_PROJECT_DIR:-$PWD}
+    while :; do
+      if [ -f "$dir/.mycelium-extra/gate.json" ]; then cfg=$dir/.mycelium-extra/gate.json; break; fi
+      parent=${dir%/*}
+      if [ -z "$dir" ] || [ "$parent" = "$dir" ]; then break; fi
+      dir=$parent
+    done
+    [ -n "$cfg" ] || exit 0
     for last; do :; done  # the hook's event is its last argument (`... gate_run.py [--host H] tool`)
-    if [ "${last:-}" = tool ] && [ -f "$cfg" ] &&
+    if [ "${last:-}" = tool ] &&
        grep -Eq '"on_error"[[:space:]]*:[[:space:]]*"deny"' "$cfg" 2>/dev/null; then
       printf '{"systemMessage":"%s","hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"%s Do not work around this block; the user can fix the gate or set on_error to allow."}}\n' "$note" "$note"
     else
