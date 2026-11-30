@@ -627,6 +627,61 @@ class WhereTest(unittest.TestCase):
         self.gate_json(where_mycelium="yes")
         self.assertNotIn("T-001", self.card())
 
+    def test_symlinked_step_folders_count_as_their_target(self):
+        """A step folder that is a link to a folder elsewhere (scratch, a shared disk) is read through the link."""
+        self.run_all()
+        stash = os.path.realpath(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, stash)
+        for stem in ("01_prep", "02_fit", "03_show"):
+            os.rename(self.p("outputs", stem), os.path.join(stash, stem))
+            os.symlink(os.path.join(stash, stem), self.p("outputs", stem))
+            os.utime(self.p("outputs", stem), (self.t0, self.t0), follow_symlinks=False)  # the link itself is old
+        card = self.card()
+        self.assertIn("3 of 3 steps current.", card)
+        self.assertNotIn("Stale", card)
+        self.assertGreater(wh.newest(self.p("outputs", "01_prep"))["time"], self.t0 + 50)
+        self.verified(self.t0 + 30)  # verified before the outputs: the link's own age must not hide the change
+        self.assertEqual(wh.verify_state(self.folder, time.time())["state"], "changed")
+
+    def test_an_html_comment_under_objective_is_no_aim(self):
+        touch(self.p("DEMO.md"), "# D\n\n## Objective\n\n<!-- State the aim in one sentence. -->\n\n## Purpose\n\nReal purpose here.\n")
+        self.assertIn("AIM\n  Real purpose here.", self.card())
+        touch(self.p("DEMO.md"), "# D\n\n## Objective\n<!--\nState the aim\nin one sentence.\n-->\nReal aim.\n")
+        self.assertIn("AIM\n  Real aim.", self.card())
+        touch(self.p("DEMO.md"), "# D\n\n## Objective\n\n## Purpose\n\nReal purpose here.\n")
+        self.assertIn("AIM\n  Real purpose here.", self.card(), "the next heading ends the Objective section")
+        touch(self.p("DEMO.md"), "# D\n\n## Purpose\n\n<!--\nsay why\n-->\nWhy it matters.\n")
+        self.assertIn("AIM\n  Why it matters.", self.card())
+
+    def test_an_aim_line_inside_a_comment_is_no_aim(self):
+        """A multi-line comment may hold `Objective: ...` or a heading of its own; neither is the aim."""
+        touch(self.p("DEMO.md"), "# D\n\n<!--\nObjective: state the aim here\n-->\n\n## Purpose\n\nReal purpose.\n")
+        self.assertIn("AIM\n  Real purpose.", self.card())
+        touch(self.p("DEMO.md"), "# D\n\n<!--\n## Objective\nstate the aim here\n-->\n\n## Purpose\n\nReal purpose.\n")
+        self.assertIn("AIM\n  Real purpose.", self.card())
+
+    def test_an_empty_purpose_does_not_borrow_the_next_section(self):
+        touch(self.p("DEMO.md"), "# D\n\n## Purpose\n\n## Status\n\n<!-- One of: draft -->\n**Status**: draft\n")
+        self.assertNotIn("**Status**", self.card())
+        self.assertNotIn("Status**: draft", self.card())
+
+    def test_a_focused_folder_that_is_gone_says_so_and_writes_no_card(self):
+        import focus
+        record = {"schema": focus.SCHEMA, "host": "claude-code", "session_id": "s1", "episodes": [
+            {"focus_id": "f1", "analysis_path": "analysis/gone", "started_at": 1.0, "ended_at": None}]}
+        touch(focus.record_path(self.root, "s1"), json.dumps(record))
+        for mode in (None, "short"):
+            reply = wh.answer(self.root, self.root, mode, "s1")
+            self.assertIn("analysis/gone no longer exists", reply)
+            self.assertIn("focus end", reply)
+            self.assertIn("focus switch <folder>", reply, "with a focus open, a plain `focus <folder>` is refused")
+            self.assertNotIn("Saved:", reply)
+        self.assertFalse(os.path.exists(os.path.join(self.root, ".mycelium-extra", "now")))
+        import gate
+        status = focus.status(gate, self.root, {"approval_hours": 24}, {"session_id": "s1"})
+        self.assertIn("analysis/gone no longer exists", status)
+        self.assertNotIn("no analysis doc found", status)
+
     def test_gate_returns_a_block_naming_the_error_not_none(self):
         import gate
         event = {"cwd": self.folder, "session_id": "s1"}

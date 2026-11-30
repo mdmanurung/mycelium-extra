@@ -136,6 +136,63 @@ class ProvenanceTest(unittest.TestCase):
         p.copy(index, index + ".copy")
         with open(index, "rb") as a, open(index + ".copy", "rb") as b:
             self.assertEqual(a.read(), b.read())
+    # stress finding 16/38: the bundle is bytes, and a shared file follows the umask
+
+    def raw_build(self, digest, data):
+        """A builder that writes members the way verify does (open + write, no temp file), as raw bytes."""
+        def build_raw(stage):
+            names = ["{}-{}.{}".format(prefix, digest, ext) for prefix, ext in
+                     (("plan", "md"), ("receipts", "jsonl"), ("outputs", "tsv"),
+                      ("verify", "md"), ("lint", "txt"))]
+            for name in names:
+                with open(os.path.join(stage, name), "wb") as handle:
+                    handle.write(data)
+            index = os.path.join(stage, "PROVENANCE.md")  # verify appends its row to the index it was handed
+            with open(index, "ab" if os.path.exists(index) else "wb") as handle:
+                handle.write(b"| " + digest.encode() + b" | row |\n")
+            return names + ["PROVENANCE.md"]
+        return build_raw
+
+    def test_crlf_lone_cr_and_non_utf8_bytes_are_published_unchanged(self):
+        data = b"line one\r\nline two\rline \xff three\r\n"
+        p.publish(self.folder, "aaaaaaaa", self.raw_build("aaaaaaaa", data))
+        self.assertEqual(p.bundle_state(self.folder, "aaaaaaaa"), "complete")
+        for name in ("plan-aaaaaaaa.md", "outputs-aaaaaaaa.tsv"):
+            with open(os.path.join(self.folder, name), "rb") as handle:
+                self.assertEqual(handle.read(), data)
+        # a second save of the same plan recovers nothing and still matches
+        p.publish(self.folder, "aaaaaaaa", self.raw_build("aaaaaaaa", data))
+        self.assertEqual(p.bundle_state(self.folder, "aaaaaaaa"), "complete")
+
+    def test_a_non_utf8_index_does_not_stop_a_later_save(self):
+        with open(os.path.join(self.folder, "PROVENANCE.md"), "wb") as handle:
+            handle.write(b"# Provenance\n| bbbbbbbb | caf\xe9 |\n")
+        p.publish(self.folder, "cccccccc", self.raw_build("cccccccc", b"x"))
+        self.assertEqual(p.bundle_state(self.folder, "cccccccc"), "complete")
+        with open(os.path.join(self.folder, "PROVENANCE.md"), "rb") as handle:
+            self.assertIn(b"caf\xe9", handle.read())
+
+    def test_bundle_files_follow_the_umask(self):
+        old = os.umask(0o022)
+        self.addCleanup(os.umask, old)
+        publish(self.folder, "aaaaaaaa", "text")
+        for name in os.listdir(self.folder):
+            if os.path.isfile(os.path.join(self.folder, name)) and not name.startswith("."):
+                self.assertEqual(os.stat(os.path.join(self.folder, name)).st_mode & 0o777, 0o644, name)
+
+    def test_state_files_stay_private_by_default(self):  # control: only bundle files follow the umask
+        old = os.umask(0o022)
+        self.addCleanup(os.umask, old)
+        target = os.path.join(self.folder, "state.json")
+        p.atomic(target, "{}")
+        self.assertEqual(os.stat(target).st_mode & 0o777, 0o600)
+
+    def test_tsv_cells_round_trip_tab_newline_cr_and_backslash(self):
+        for name in ("plain.txt", "a\tb", "new\nline", "cr\rhere", "back\\slash", "\\n literal", "m\\\nixed\t"):
+            cell = p.tsv_cell(name)
+            self.assertNotRegex(cell, r"[\t\n\r]")
+            self.assertEqual(p.tsv_value(cell), name)
+        self.assertEqual(p.tsv_value("old\\path\\x"), "old\\path\\x")  # a legacy backslash name stays as written
 
 
 if __name__ == "__main__":

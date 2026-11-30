@@ -44,7 +44,7 @@ The repository's top-level folders (to warn when the default gated paths do not 
 
 ## Defaults and switching off
 
-Not on until invoked. There is no "off" command: delete `.mycelium-extra/gate.json` to turn the gate off for that repository. Its records stay in `.mycelium-extra/`; `verify` then reports the runs of a plan as unrecorded, which is a gap and never a clean pass.
+Not on until invoked. Type `gate off` to switch the gate off without deleting anything, and `gate on` to switch it back on ([gate](../gate.md#typed-commands)). Deleting `.mycelium-extra/gate.json` also turns the gate off for that repository. Its records stay in `.mycelium-extra/`; `verify` then reports the runs of a plan as unrecorded, which is a gap and never a clean pass.
 
 ## What `--diagnose` reports
 

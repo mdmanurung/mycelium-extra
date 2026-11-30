@@ -175,6 +175,27 @@ class ApprovalFlowFixTest(test_gate.GateTest):
         kept = os.listdir(os.path.join(folder, "abandoned"))
         self.assertTrue(any(name.startswith("unreadable-") for name in kept), kept)
 
+    # B-gate-state 13: `card <hash>` shows a plan's card, and a bare `approve` then took the newest plan, not that one.
+
+    def test_bare_approve_takes_the_plan_whose_card_was_shown_last(self):
+        head = "| # | Step | Choice | Source | Validation |\n|---|---|---|---|---|\n"
+        self.write("analysis/y.py", "print(2)\n")
+        plan_a = "## Plan\n" + head + "| 1 | run `analysis/x.py` | c1 | repo | v |\n\nPlan status: READY"
+        plan_b = "## Plan\n" + head + "| 1 | run `analysis/y.py` | c2 | repo | v |\n\nPlan status: READY"
+        a, b = self.show(plan_a), self.show(plan_b)
+        shown = self.hook("prompt", {"prompt": "card {} full".format(a)})
+        self.assertIn(a, shown["reason"])
+        self.assertIn("plan {} approved".format(a), self.prompt("approve"))
+        self.assertIsNone(self.run_gated("python analysis/x.py"))
+        self.assertTrue(self.denied(self.run_gated("python analysis/y.py")))
+        # a card for a plan that is not pending changes nothing
+        self.hook("prompt", {"prompt": "card 00000000 full"})
+        # a is the last card shown and is approved, so a bare approve names it and approves nothing (2a974f7's wording)
+        reply = self.prompt("approve")
+        self.assertIn("already approved; nothing to do", reply)
+        self.assertIn(b, reply)
+        self.assertIn("plan {} approved".format(b), self.prompt("approve plan " + b))
+
 
 # The harness class carries the whole gate suite; this file runs only its own tests.
 for _name in dir(test_gate.GateTest):

@@ -209,6 +209,15 @@ def when(ts):
     return time.strftime("%Y-%m-%d %H:%M" + (" %z" if SHOW_ZONE else ""), time.localtime(ts)) if ts else "?"
 
 
+def load_config(root):
+    """gate.load_config, with a corrupt gate.json ending the run in one `verify:` line, not a traceback."""
+    try:
+        return gate.load_config(root)
+    except (ValueError, OSError) as error:  # bad JSON, a non-object, a non-UTF-8 byte, an unreadable file
+        sys.exit("verify: cannot read .mycelium-extra/gate.json ({}: {}). Fix or restore it; "
+                 "`gate_init.py --diagnose` names the problem.".format(type(error).__name__, error))
+
+
 def read_approval(path):
     if not os.path.isfile(path):
         return None
@@ -949,7 +958,12 @@ def expand_outputs(root, words):
         files = []
         for match in matches:
             if os.path.isdir(match):
-                for folder, dirs, names in os.walk(match):
+                seen = set()
+                for folder, dirs, names in os.walk(match, followlinks=True):  # as the gate: a symlinked sub-folder counts
+                    if os.path.realpath(folder) in seen:  # a link back into a folder already listed
+                        dirs[:] = []
+                        continue
+                    seen.add(os.path.realpath(folder))
                     dirs[:] = sorted(d for d in dirs if not d.startswith(".") and d != "provenance")
                     files += [os.path.join(folder, n) for n in sorted(names) if not n.startswith(".")]
             else:
@@ -3466,7 +3480,7 @@ def render_reproduce(result):
 def check(root, digest, analysis_dir=None, sacct="sacct", hash_mb=2000, seconds=120, scilintr="scilintr",
           rscript="Rscript", claims=(), instance=None, resolve_citations=False, contact=None,
           compare_saved=True):
-    config = gate.load_config(root)
+    config = load_config(root)
     approval = read_approval(gate.state_path(root, "approvals", digest + ".json"))
     if approval is None:
         sys.exit("verify: no approved plan {}. Run `list` to see approved plans.".format(digest))
@@ -4244,13 +4258,14 @@ def rerun_evidence(root, result):
                if os.path.basename(row["path"]) == "run.sh" or is_snakefile(row["path"])]
     table = os.path.join(root, result["analysis_dir"] or ".", "provenance", "outputs-{}.tsv".format(result["hash"]))
     saved, saved_at = {}, None
+    import provenance
     if entries and os.path.isfile(table):
         saved_at = os.stat(table).st_mtime
-        with open(table, encoding="utf-8") as handle:
+        with open(table, encoding="utf-8", errors="surrogateescape") as handle:
             for line in list(handle)[1:]:
                 row = line.rstrip("\n").split("\t")
                 if len(row) > 3 and row[3]:
-                    saved[row[0]] = row[3]
+                    saved[provenance.tsv_value(row[0])] = row[3]
     budget = {"bytes": 2000.0 * 1024 * 1024, "deadline": time.time() + 120}
     found = []
     for path in entries:
@@ -4824,7 +4839,7 @@ def approved_plans(root):
     """(approved_at, hash, planned scripts, run count) for each approval the gate holds."""
     receipts = read_jsonl(gate.state_path(root, "receipts.jsonl"))
     folder = gate.state_path(root, "approvals")
-    config = gate.load_config(root)
+    config = load_config(root)
     runs = collections.Counter(digest for r in receipts
                                if not r.get("explore") and is_run(root, r, config["gated_commands"])
                                for digest in set(r.get("plans", [])))
@@ -4846,7 +4861,7 @@ def limit_marks(root, rows):
     """{hash: "limit N reached (M since approval)"} for approvals at or over `max_runs_per_approval`, from the
     receipts and `approved_at`. Empty when the setting is unset or invalid: the gate ignores those too. The
     approval record is never written; this is derived each time."""
-    config = gate.load_config(root)
+    config = load_config(root)
     limit = config.get("max_runs_per_approval")
     if isinstance(limit, bool) or not isinstance(limit, int) or limit < 1:
         return {}
@@ -4941,7 +4956,10 @@ def output_fingerprint(path, budget):
         return gate.fingerprint(path, budget)
     record = {"size": info.st_size, "mtime": int(info.st_mtime)}
     if info.st_size <= budget["bytes"] and time.time() < budget["deadline"]:
-        digest = gate.sha256_file(path, budget["deadline"])
+        try:
+            digest = gate.sha256_file(path, budget["deadline"])
+        except OSError:  # unreadable: keep the size and time check
+            digest = None
         if digest:
             record["sha256"] = digest
             budget["bytes"] -= info.st_size
@@ -4968,6 +4986,7 @@ def _stale_plan(root, rel, budget, content=False):
     """What no longer matches one plan's provenance: scripts, pinned inputs, outputs. Outputs are checked by size and
     time, or with `content` by the SHA256 verify saved; a file that cannot be hashed (no saved SHA256, or the byte or
     time budget is spent) keeps the metadata check and is counted as `content_unchecked`."""
+    import provenance
     folder = os.path.dirname(rel)
     digest = os.path.basename(rel)[len("receipts-"):-len(".jsonl")]
     runs = [r for r in read_jsonl(os.path.join(root, rel)) if not r.get("explore") and not r.get("not_a_run")]
@@ -4990,9 +5009,9 @@ def _stale_plan(root, rel, budget, content=False):
     table = os.path.join(root, folder, "outputs-{}.tsv".format(digest))
     rows, producers = [], None
     if os.path.isfile(table):
-        with open(table, encoding="utf-8") as handle:
+        with open(table, encoding="utf-8", errors="surrogateescape") as handle:  # a name that is not UTF-8 is saved as is
             lines = [line.rstrip("\n").split("\t") for line in handle]
-        rows = lines[1:]
+        rows = [[provenance.tsv_value(row[0])] + row[1:] if row else row for row in lines[1:]]
         # a table without the evidence columns is from a verify that chose the producer by time alone
         producers = "graded" if lines and "evidence_method" in lines[0] else "legacy"
     hashed = unchecked = 0
@@ -5211,7 +5230,7 @@ def explore_origin(receipts, mine, rel, mtime):
 def explore_runs(root, session, hash_mb, seconds):
     """Explore runs of gated code, newest command last, one entry per distinct command:
     the material for a grill plan that re-runs them reportably."""
-    config = gate.load_config(root)
+    config = load_config(root)
     budget = {"bytes": float(hash_mb) * 1024 * 1024, "deadline": time.time() + seconds}
     since = time.time() - EXPLORE_DAYS * 86400
     prefix = re.compile(r"(^|\s){}=1\s+".format(gate.EXPLORE_VAR))
@@ -5428,7 +5447,7 @@ def diff_plans(root, old, new):
         if was != now:
             lines.append("- {}: {} (raw block text compared, not interpreted).".format(
                 label, "added" if not was else "removed" if not now else "changed"))
-    config = gate.load_config(root)
+    config = load_config(root)
     was, now = [sum(gate.plan_grants(root, text, config), []) for text in plans]
     lines += ["- Scope: + {}".format(word) for word in now if word not in was]
     lines += ["- Scope: - {}".format(word) for word in was if word not in now]
@@ -5443,7 +5462,7 @@ def multiplicity(root, digest):
     """Everything tried before plan `digest` was settled: earlier approved plans that name one of
     its scripts or outputs, and every run of those scripts or in its analysis folder, up to the
     plan's last run. Counts and records only, from receipts and approvals; no sacct."""
-    config = gate.load_config(root)
+    config = load_config(root)
     folder = gate.state_path(root, "approvals")
     approvals = {}
     for name in sorted(os.listdir(folder)) if os.path.isdir(folder) else []:
@@ -6105,7 +6124,7 @@ def crate_command(root, args):
     it needs the same consent (kind verify-write) that `write` needs."""
     if not args.analysis_dir:
         sys.exit("verify: `crate` needs --analysis-dir, confirmed by the user.")
-    if gate.load_config(root).get("confirm_writes") is True and not any(
+    if load_config(root).get("confirm_writes") is True and not any(
             r.get("kind") == "verify-write" for r in gate.pending_writes(root, True)):
         sys.exit("verify: confirm_writes is on, so `crate` needs the user's confirmation: run `hooks/confirm_write.py "
                  "prepare --kind verify-write --target <analysis folder>`, show the line it prints, and wait for them.")

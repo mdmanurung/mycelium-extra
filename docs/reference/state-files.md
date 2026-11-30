@@ -63,7 +63,7 @@ Written only by `verify write <hash> --analysis-dir <folder>`, after you confirm
 |---|---|---|
 | `plan-<hash>.md` | the frozen plan as approved | Yes |
 | `receipts-<hash>.jsonl` | the receipts of that plan's runs | Yes |
-| `outputs-<hash>.tsv` | each output's path, time, size, hash, and the run named as its producer with the evidence | Yes |
+| `outputs-<hash>.tsv` | each output's path, time, size, hash, and the run named as its producer with the evidence; a backslash, tab, newline or carriage return in a cell is written as `\\`, `\t`, `\n` or `\r` | Yes |
 | `validation-<hash>.json` | the frozen validation binding and each check's outcome; only when the plan has bindings | Yes |
 | `verify-<hash>.md` | the verify report | Yes |
 | `lint-<hash>.txt` | scilintr output, waivers and what each suppressed | Yes |

@@ -75,7 +75,14 @@ class HookLimitsTest(unittest.TestCase):
         counter = os.path.join(root, ".mycelium-extra", "pending", "s.lint-stop-count")
         gate.write_json(counter, {"n": 2, "ts": time.time()})
         event = {"session_id": "s"}
+        with open(os.path.join(root, "fit.py"), "w") as handle:  # a finding that is still open, so the cap decides
+            handle.write("print(1)\n")
+        gate.write_json(gate.lint_entry_path(root, "s", "fit.py"), {
+            "file": "fit.py", "rows": ["fit.py:1: [broad-exception] x"], "mtime": os.path.getmtime(os.path.join(root, "fit.py"))})
         self.assertIsNone(gate.lint_stop_block(root, event, {"lint_before_stop": True}))
+        os.remove(os.path.join(root, "fit.py"))  # clean now: the cap starts over
+        self.assertIsNone(gate.lint_stop_block(root, event, {"lint_before_stop": True}))
+        self.assertFalse(os.path.exists(counter))
 
 
 if __name__ == "__main__":

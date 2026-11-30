@@ -275,6 +275,7 @@ export default {
     }
     const place = (ctx.location && ctx.location.directory) || process.cwd()
     const notes = new Map() // call id -> a PreToolUse notice to show with the result
+    const stopped = new Map() // session id -> true once a turn boundary ran stop; new activity in the session clears it
 
     function gated(cwd) {
       return findRoot(cwd || place) !== null
@@ -300,6 +301,7 @@ export default {
     }
 
     await ctx.tool.hook("execute.before", async (event) => {
+      stopped.delete(event.sessionID) // a tool call is a new turn's activity, whatever the text said
       if (!TOOLS.has(event.tool)) return
       const input = event.input && typeof event.input === "object" ? event.input : {}
       const requested = requestedDir(event, input, place)
@@ -369,6 +371,7 @@ export default {
     const loopBlocked = new Set() // sessions whose turn the loop guard already blocked once
     await ctx.session.hook("prompt", async (event) => {
       loopBlocked.delete(event.sessionID)
+      stopped.delete(event.sessionID)
       if (!gated(place)) return
       const payload = { prompt: event.prompt.text, cwd: place, session_id: event.sessionID }
       const reply = await runGate(paths, "prompt", payload, TIMEOUTS.prompt)
@@ -384,7 +387,7 @@ export default {
     })
 
     const lastText = new Map() // session id -> the assistant text the Stop event will read
-    const stopped = new Map()  // session id -> the text already run through stop, so a repeated boundary is one stop
+    const known = new Map()    // session id -> true once its text was seen at this location (a later event with no location still counts)
     const MAX_SESSIONS = 50    // the server is long-lived; plan texts are kilobytes
     function remember(map, key, value) {
       map.delete(key)
@@ -402,16 +405,21 @@ export default {
           const mine = where === null ? null : samePlace(where, place)
           const ended = textEnded(event)
           if (ended) {
-            if (mine === true) remember(lastText, ended.sessionID, ended.text)
+            if (mine === true) {
+              remember(lastText, ended.sessionID, ended.text)
+              remember(known, ended.sessionID, true)
+            }
+            stopped.delete(ended.sessionID) // new text opens a new turn, even when it equals the last one
             continue
           }
           const sessionID = executionEnded(event) || idleSession(event)
           if (!sessionID) continue
           if (mine === false) continue
-          if (mine === null && !lastText.has(sessionID)) continue // unknown scope: only sessions first seen here
+          if (mine === null && !known.has(sessionID)) continue // unknown scope: only sessions first seen here
+          if (stopped.has(sessionID)) continue // a repeated boundary over one turn is one stop
           const text = lastText.get(sessionID) || ""
-          if (stopped.get(sessionID) === text) continue // a repeated boundary over one turn is one stop
-          remember(stopped, sessionID, text)
+          lastText.delete(sessionID) // the next turn must not read this turn's text
+          remember(stopped, sessionID, true)
           await stop(sessionID, text)
         }
       } catch {

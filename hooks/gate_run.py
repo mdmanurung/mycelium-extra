@@ -198,6 +198,8 @@ def error_output(name, error, cwd, event=None, host=None, root=None):
     message = "mycelium-extra gate error ({}): {}; the gate did not run.".format(name, error)
     if repeat and not (policy == "deny" and name == "tool"):
         return {}  # told once this session; a repeat is journaled but its message is not shown again
+    if name == "post":  # the tool call already ran; only its receipt is missing
+        message = message.replace("the gate did not run.", "the tool call ran, but no receipt was recorded for it.")
     if policy == "deny" and name == "tool":
         return {"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny",
                 "permissionDecisionReason": message.replace("the gate did not run.",

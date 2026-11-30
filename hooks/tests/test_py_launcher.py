@@ -101,13 +101,86 @@ class LauncherTest(unittest.TestCase):
         os.makedirs(os.path.join(root, ".mycelium-extra"))
         with open(os.path.join(root, ".mycelium-extra", "gate.json"), "w") as handle:
             handle.write('{"on_error": "deny"}')
-        os.symlink(shutil.which("grep"), os.path.join(self.bin, "grep"))
         out = self.launch(["--hook", GATE_RUN, "tool"],
                           {"PATH": self.bin, "CLAUDE_PROJECT_DIR": root})
         self.assertEqual(out.returncode, 0, out.stderr)
         payload = json.loads(out.stdout)
         self.assertEqual(payload["hookSpecificOutput"]["permissionDecision"], "deny")
         self.assertIn("Do not work around this block", payload["hookSpecificOutput"]["permissionDecisionReason"])
+
+    # stress finding 25: a python3.N on PATH that does not run (a pyenv shim) is skipped, not chosen
+    def shim(self, name, body):
+        with open(os.path.join(self.bin, name), "w") as handle:
+            handle.write("#!/bin/sh\n" + body)
+        os.chmod(os.path.join(self.bin, name), 0o755)
+
+    def test_a_versioned_python_that_does_not_run_is_skipped(self):
+        self.shim("python3.14", "echo 'pyenv: python3.14: command not found' >&2\nexit 127\n")
+        self.shim("python3.12", "echo ok \"$@\"\n")
+        for args in (["--hook", "x.py"], ["-c", "x"]):
+            out = self.launch(args, {"PATH": self.bin})
+            self.assertEqual((out.returncode, out.stdout), (0, "ok " + " ".join(a for a in args if a != "--hook") + "\n"), args)
+
+    def test_only_a_broken_interpreter_still_answers_in_the_hook_protocol_and_honours_on_error(self):
+        self.shim("python3.14", "exit 127\n")
+        self.shim("python3", "exit 127\n")
+        root = self.gated_root('{"on_error":"deny"}')
+        env = {"PATH": self.bin, "CLAUDE_PROJECT_DIR": root}
+        out = self.launch(["--hook", GATE_RUN, "tool"], env)
+        self.assertEqual(out.returncode, 0, out.stderr)
+        self.assertEqual(json.loads(out.stdout)["hookSpecificOutput"]["permissionDecision"], "deny")
+
+    # stress finding 27: the fallback finds gate.json the way gate_run.find_root does
+    def gated_root(self, config):
+        root = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, root)
+        os.makedirs(os.path.join(root, ".mycelium-extra"))
+        os.makedirs(os.path.join(root, "sub", "deeper"))
+        with open(os.path.join(root, ".mycelium-extra", "gate.json"), "w") as handle:
+            handle.write(config)
+        return root
+
+    def fallback(self, root, config_cwd, env_extra=None, event=None):
+        # runs with the process cwd outside the repository and a PATH that holds nothing, not even grep
+        if not os.path.exists(os.path.join(self.bin, "grep")):
+            env = dict({"PATH": self.bin}, **(env_extra or {}))
+        event = json.dumps({"cwd": config_cwd, "tool_name": "Bash"}) if event is None else event
+        out = subprocess.run(["/bin/sh", LAUNCHER, "--hook", GATE_RUN, "tool"], input=event, env=env, cwd=self.bin,
+                             stdout=subprocess.PIPE, stderr=subprocess.PIPE, universal_newlines=True)
+        self.assertEqual(out.returncode, 0, out.stderr)
+        return json.loads(out.stdout)
+
+    def test_the_fallback_walks_up_from_the_event_cwd(self):
+        root = self.gated_root('{"on_error":"deny"}')
+        sub = os.path.join(root, "sub", "deeper")
+        for env in ({}, {"CLAUDE_PROJECT_DIR": sub}):  # the Codex form has none; a project dir below the root
+            payload = self.fallback(os.path.join(root, "sub"), sub, env)
+            self.assertEqual(payload["hookSpecificOutput"]["permissionDecision"], "deny", env)
+
+    def test_the_fallback_reads_a_multi_line_gate_json(self):
+        root = self.gated_root('{\n  "on_error":\n    "deny"\n}\n')
+        payload = self.fallback(root, root)
+        self.assertEqual(payload["hookSpecificOutput"]["permissionDecision"], "deny")
+
+    def test_the_fallback_reads_on_error_with_shell_builtins_alone(self):  # stress finding 27, round 2
+        for config, denies in (('{"on_error":"deny"}', True), ('{ "a": 1,\n "on_error" : "deny" }  \n', True),
+                               ('  {"x": {"on_error": "allow"}, "on_error": "deny"}', True),
+                               ('{"on_error":"allow"}', False), ('{"on_error":"denyish"}', False),
+                               ('{"on_error":deny}', False), ('{"other":"deny"}', False), ('"on_error": "deny"', False)):
+            payload = self.fallback(*([self.gated_root(config)] * 2))
+            self.assertEqual("hookSpecificOutput" in payload, denies, config)
+
+    def test_the_fallback_agrees_with_gate_run_on_a_truncated_gate_json(self):
+        root = self.gated_root('{"on_error": "deny"')  # unreadable to gate_run.py: it cannot opt in
+        payload = self.fallback(root, root, {"CLAUDE_PROJECT_DIR": root})
+        self.assertNotIn("hookSpecificOutput", payload)
+
+    def test_a_missing_python3_is_reported_without_shell_noise(self):  # stress finding 52
+        out = subprocess.run(["/bin/sh", os.path.join(HOOKS, "mxpy"), "-c", "print(1)"], env={"PATH": self.bin},
+                             stdout=subprocess.PIPE, stderr=subprocess.PIPE, universal_newlines=True)
+        self.assertEqual(out.returncode, 1)
+        self.assertEqual(out.stderr, "mycelium-extra needs Python 3.9 or later, found none; "
+                                     "set MYCELIUM_EXTRA_PYTHON to one\n")
 
 
 class OldPythonGateTest(unittest.TestCase):

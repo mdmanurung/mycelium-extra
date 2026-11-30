@@ -663,6 +663,48 @@ class GateTest(unittest.TestCase):
         self.written("analysis/a/02_fit.py")
         self.assertNotIn("decision", stop(), "fixed")
 
+    def test_lint_before_stop_cap_starts_over_after_a_clean_stop(self):
+        self.config({"lint_before_stop": True})
+        stop = lambda: self.hook("stop", {"last_assistant_message": "done"}) or {}
+        for turn in range(1, 5):
+            rel = "analysis/a/0{}_fit.py".format(turn)
+            self.write_file(rel, "print(1)\n")
+            self.fake_linter("{}:1:1: [broad-exception] x".format(rel), 1)
+            self.written(rel)
+            self.assertEqual(stop().get("decision"), "block", "turn {}: new findings block once".format(turn))
+            self.fake_linter()
+            self.written(rel)
+            self.assertNotIn("decision", stop(), "turn {}: fixed".format(turn))
+
+    def test_lint_before_stop_blocks_a_finding_that_comes_back_after_a_clean_stop(self):
+        self.config({"lint_before_stop": True})
+        stop = lambda: self.hook("stop", {"last_assistant_message": "done"}) or {}
+        self.write_file("analysis/a/02_fit.py", "print(1)\n")
+        for turn in (1, 2):
+            self.fake_linter("analysis/a/02_fit.py:1:1: [broad-exception] x", 1)
+            self.written("analysis/a/02_fit.py")
+            self.assertEqual(stop().get("decision"), "block", "turn {}".format(turn))
+            self.fake_linter()
+            self.written("analysis/a/02_fit.py")
+            self.assertNotIn("decision", stop())
+        self.fake_linter("analysis/a/02_fit.py:1:1: [broad-exception] x", 1)  # fixed and broken again in one turn
+        self.written("analysis/a/02_fit.py")
+        self.assertEqual(stop().get("decision"), "block")
+        self.fake_linter()
+        self.written("analysis/a/02_fit.py")
+        self.fake_linter("analysis/a/02_fit.py:1:1: [broad-exception] x", 1)
+        self.written("analysis/a/02_fit.py")
+        self.assertEqual(stop().get("decision"), "block", "a clean write between two stops also starts over")
+
+    def test_stop_shows_the_plan_card_when_a_log_has_invalid_utf8(self):
+        self.write_file(".mycelium-extra/hints.json", "{}")
+        for name in ("explore.log", "receipts.jsonl"):
+            with open(os.path.join(self.root, ".mycelium-extra", name), "wb") as handle:
+                handle.write(b'\xff\n[1]\n{"session_id": "s1", "command": 5}\n')
+        notice = self.hook("stop", {"last_assistant_message": PLAN})
+        self.assertIn("approve plan ", notice["systemMessage"])
+        self.assertNotIn("gate error", notice["systemMessage"])
+
     def test_lint_before_stop_needs_lint_on_write(self):
         self.config({"lint_before_stop": True, "lint_on_write": False})
         self.write_file("analysis/a/02_fit.py", "print(1)\n")
@@ -3769,6 +3811,99 @@ class AttemptEvidenceTest(unittest.TestCase):
         for receipt in self.receipts()[1:]:
             self.assertEqual(receipt["outputs_observation"], "skipped: compound shell command")
 
+    # stress findings 17, 18, 39, 41, 42: what the post hook does with odd runs and odd output
+
+    def test_a_background_run_does_not_claim_observed_outputs(self):
+        self.write(self.OUT, "a\n")
+        self.approve(self.with_outputs(self.OUT))
+        self.assertIsNone(self.tool(tool_use_id="t1"))
+        self.post(tool_use_id="t1", hook_event_name="PostToolUse",
+                  tool_input={"command": "python analysis/x.py", "run_in_background": True},
+                  tool_response={"backgroundTaskId": "b1"})
+        receipt, = self.receipts()
+        self.assertTrue(receipt["outputs_observation"].startswith("skipped: background run"), receipt)
+        self.assertNotIn("outputs_changed", receipt)
+
+    def test_a_foreground_run_is_still_observed(self):  # control for the background guard
+        self.write(self.OUT, "a\n")
+        self.approve(self.with_outputs(self.OUT))
+        receipt = self.out_receipt()
+        self.assertEqual(receipt["outputs_observation"], "observed")
+
+    def test_a_leading_bang_makes_the_exit_status_unknown(self):
+        self.approve()
+        for number, command in enumerate(("! python analysis/x.py", "!  python analysis/x.py")):
+            call = "t{}".format(number)
+            self.assertIsNone(self.tool(command, tool_use_id=call))
+            self.post(command, tool_use_id=call, hook_event_name="PostToolUse", tool_response={"stdout": ""})
+        for receipt in self.receipts():
+            self.assertEqual((receipt["exit_status"], receipt["command_exit_status"]), ("unknown", 0))
+            self.assertEqual(receipt["outputs_observation"], "skipped: compound shell command")
+
+    def test_a_plain_run_keeps_its_exit_status(self):  # control for the bang
+        self.approve()
+        self.assertIsNone(self.tool(tool_use_id="t1"))
+        self.post(tool_use_id="t1", hook_event_name="PostToolUse")
+        self.assertEqual(self.receipts()[0]["exit_status"], 0)
+
+    def test_an_unreadable_lockfile_or_script_still_gets_a_receipt(self):
+        self.write("requirements.txt", "pandas\n")
+        self.write("analysis/x.py", "pass\n")
+        self.approve()
+        for rel in ("requirements.txt", "analysis/x.py"):  # tearDown removes them: unlink needs no file permission
+            os.chmod(os.path.join(self.root, rel), 0)
+        self.assertFalse(self.denied(self.tool(tool_use_id="t1")))  # allowed, with a "not re-checked" notice
+        self.post(tool_use_id="t1")
+        receipt, = self.receipts()
+        self.assertEqual(receipt["lockfiles"][0]["skipped"], "unreadable")
+        self.assertEqual(receipt["script"]["skipped"], "unreadable")
+
+    def test_fingerprint_of_an_unreadable_file_is_a_skip_not_a_crash(self):
+        sys.path.insert(0, os.path.dirname(GATE))
+        import gate
+        path = os.path.join(self.root, "locked.txt")
+        with open(path, "w") as handle:
+            handle.write("x")
+        os.chmod(path, 0)
+        record = gate.fingerprint(path, {"bytes": 1 << 20, "deadline": time.time() + 5})
+        self.assertEqual(record, {"skipped": "unreadable"})
+        self.assertTrue(gate.unchanged(record, record))
+
+    def test_a_failed_state_write_leaves_no_temp_file(self):
+        sys.path.insert(0, os.path.dirname(GATE))
+        import gate
+        target = os.path.join(self.root, "state", "x.json")
+
+        def partial(data, handle, **kwargs):
+            handle.write('{"half": ')
+            raise OSError("File too large")
+        with mock.patch.object(gate.json, "dump", partial):
+            with self.assertRaises(OSError):
+                gate.write_json(target, {"a": 1})
+        self.assertEqual(os.listdir(os.path.dirname(target)), [])
+        gate.write_json(target, {"a": 1})  # control: a good write still lands
+        self.assertEqual(os.listdir(os.path.dirname(target)), ["x.json"])
+
+    def test_the_post_error_says_the_tool_ran_not_that_the_gate_did_not(self):
+        sys.path.insert(0, os.path.dirname(GATE))
+        import gate_run
+        post = gate_run.error_output("post", OSError("boom"), self.root)["systemMessage"]
+        self.assertNotIn("did not run", post)
+        self.assertIn("no receipt", post)
+        self.assertIn("did not run", gate_run.error_output("stop", OSError("boom"), self.root)["systemMessage"])
+
+    def test_regexes_over_tool_output_are_linear(self):
+        sys.path.insert(0, os.path.dirname(GATE))
+        import gate
+        begun = time.time()
+        self.assertIsNone(gate.PARSABLE_ID.search("\n" * 300000))
+        self.assertIsNone(gate.PARSABLE_ID.search("7 " * 200000 + "x"))
+        self.assertIsNone(gate.NF_RUN_NAME.search("Launching " * 100000))
+        self.assertLess(time.time() - begun, 3)
+        self.assertEqual(gate.PARSABLE_ID.search("\n\n  77;cluster  \n").group(1), "77")  # controls
+        self.assertEqual(gate.PARSABLE_ID.search("12345\r\n").group(1), "12345")
+        self.assertEqual(gate.NF_RUN_NAME.search("Launching `main.nf` [naughty_cori] DSL2").group(1), "naughty_cori")
+
     # C01: a gate error says which call it was
 
     def errors(self):
@@ -4581,6 +4716,20 @@ class FolderOutputsTest(unittest.TestCase):
         self.assertEqual((changed["changed"], changed["deleted"], changed["created"]),
                          (["analysis/a/outputs/a.tsv"], ["analysis/a/outputs/b.tsv"], []))
 
+    def test_a_file_written_through_a_symlinked_subfolder_is_listed(self):  # stress finding 40
+        os.makedirs(os.path.join(self.root, "store"))
+        os.makedirs(os.path.join(self.root, "analysis/a/outputs"))
+        os.symlink(os.path.join(self.root, "store"), os.path.join(self.root, "analysis/a/outputs/link"))
+        receipt = self.run_attempt(lambda: self.write("store/new.csv", "x\n"))
+        self.assertEqual(receipt["outputs_observation"], "observed")
+        self.assertEqual(receipt["outputs_changed"]["created"], ["analysis/a/outputs/link/new.csv"])
+
+    def test_a_symlink_loop_inside_the_folder_ends_and_lists_each_file_once(self):
+        os.makedirs(os.path.join(self.root, "analysis/a/outputs"))
+        os.symlink(os.path.join(self.root, "analysis/a/outputs"), os.path.join(self.root, "analysis/a/outputs/loop"))
+        receipt = self.run_attempt(lambda: self.write("analysis/a/outputs/new.tsv", "x\n"))
+        self.assertEqual(receipt["outputs_changed"]["created"], ["analysis/a/outputs/new.tsv"])
+
     def test_a_folder_over_the_cap_is_skipped_never_listed_partially(self):
         for number in range(201):
             self.write("analysis/a/outputs/f{}.tsv".format(number), "x\n")
@@ -4777,6 +4926,397 @@ class ScopedExploreTest(unittest.TestCase):
         self.assertNotIn("explore_scope", receipt)
         with open(self.path("explore.log")) as handle:
             self.assertNotIn("explore_scope", handle.read())
+
+
+class ClassifierStressTest(unittest.TestCase):
+    """The Bash classifier after the 0.30.0 stress test (findings 1-3, 5-10 and 30-35): quotes inside `$(...)`,
+    heredoc delimiters, `cd` behind a keyword, sudo and other wrappers, wrapped shell stdin, sbatch stdin,
+    shells and Pythons the runner list missed, variable-prefixed paths, literal text, nested parentheses,
+    `bash -c -l`, `..` after a symlink and comments."""
+    entry = GATE
+    setUp, tearDown, config, hook, bash, denied = (
+        GateTest.setUp, GateTest.tearDown, GateTest.config, GateTest.hook, GateTest.bash, GateTest.denied)
+    path, write, show, prompt, tool = (PreparationAndLaunchTest.path, PreparationAndLaunchTest.write,
+                                       PreparationAndLaunchTest.show, PreparationAndLaunchTest.prompt,
+                                       PreparationAndLaunchTest.tool)
+    plan = staticmethod(ReviewFixesTest.plan)
+    STATE = ".mycelium-extra/gate.json"
+
+    def assertDenied(self, *commands):
+        for command in commands:
+            self.assertTrue(self.denied(self.bash(command)), command)
+
+    def assertAllowed(self, *commands):
+        for command in commands:
+            self.assertIsNone(self.bash(command), command)
+
+    # finding 1: an odd quote inside a substitution in double quotes
+
+    def test_a_quote_inside_a_substitution_does_not_hide_the_rest_of_the_line(self):
+        self.assertDenied(
+            """V="$(tr -d '"' < tools/cfg.json)" && python analysis/x.py .""",
+            """echo "$(echo 'a"b')"; python analysis/x.py .""",
+            """echo "$(echo 'a"b')"; echo x > """ + self.STATE,
+            """echo "`echo 'a"b'`"; python analysis/x.py""",
+            """echo "$(echo \"a)\")"; python analysis/x.py""",
+            """echo "a $(echo "b $(echo 'c"d')")"; python analysis/x.py""",
+            """git commit -m "$(cat <<'EOF'\nsay "hi\nEOF\n)"; python analysis/x.py""",
+            """x=$(cat <<EOF\n)\nEOF\n); python analysis/x.py""",
+            """echo "$(echo "a")"; python analysis/x.py .""")
+        self.assertAllowed("""git commit -m "$(cat <<'EOF'\nsay "hi\nEOF\n)\"""", """echo "$(echo 'a"b')"; ls""")
+
+    # finding 2: a heredoc delimiter is the whole word
+
+    def test_a_heredoc_delimiter_may_hold_a_dash_or_a_dot(self):
+        self.assertDenied(
+            "cat <<END-OF-FILE\ntext\nEND-OF-FILE\npython analysis/x.py",
+            "cat <<EOF.txt\ntext\nEOF.txt\npython analysis/x.py",
+            "cat <<EOF-\ntext\nEOF-\npython analysis/x.py",
+            "cat <<'END.1'\ntext\nEND.1\npython analysis/x.py",
+            "cat <<-END-1\n\ttext\n\tEND-1\npython analysis/x.py",
+            "cat <<\\EOF-1\ntext\nEOF-1\npython analysis/x.py",
+            "cat <<EOF\ntext\nEOF\npython analysis/x.py")
+        self.assertAllowed("cat <<END-OF-FILE\npython analysis/x.py\nEND-OF-FILE\nls",
+                           "cat <<'EOF'\n$(python analysis/x.py)\nEOF")
+
+    def test_a_shift_in_arithmetic_is_not_a_heredoc(self):
+        self.assertDenied("(( x = 1 << 2 ))\npython analysis/x.py", "(( x = 1 << N ))\npython analysis/x.py",
+                          "echo $((1 << N))\npython analysis/x.py")
+
+    def test_an_unquoted_heredoc_expands_its_substitutions(self):
+        self.assertDenied("cat <<EOF\n$(python analysis/x.py)\nEOF", "cat <<EOF\n`python analysis/x.py`\nEOF",
+                          "cat <<EOF\n$(echo x > " + self.STATE + ")\nEOF")
+
+    # finding 3: cd behind a keyword
+
+    def test_cd_behind_a_keyword_moves_the_folder(self):
+        self.assertDenied(
+            "if true; then cd analysis; python x.py; fi", "for s in 1; do cd analysis; python x.py; done",
+            "{ cd analysis; python x.py; }", "! cd analysis; python x.py", "time cd analysis; python x.py",
+            "if cd analysis; then python x.py; fi", "while cd analysis; do python x.py; break; done",
+            "if ! cd analysis; then echo; fi; python x.py", "true || cd analysis; python x.py",
+            "time -p cd analysis; python x.py", "command cd analysis; python x.py", "builtin cd analysis; python x.py",
+            "cd analysis; python x.py",
+            "if true; then cd .mycelium-extra; echo x > gate.json; fi", "{ cd .mycelium-extra; echo x > gate.json; }",
+            "time cd .mycelium-extra; rm gate.json", "if true; then pushd .mycelium-extra; rm gate.json; fi")
+        self.assertAllowed("if true; then cd tools; python x.py; fi", "{ cd tools; python y.py; }")
+
+    # finding 5 and 33: sudo and the other wrappers
+
+    def test_sudo_options_with_a_value_do_not_hide_the_command(self):
+        self.assertDenied("sudo -u bob python analysis/x.py", "sudo -g grp python analysis/x.py",
+                          "sudo -u bob -- python analysis/x.py", "sudo --user=bob python analysis/x.py",
+                          "sudo -ubob python analysis/x.py", "sudo -u bob -g g -E python analysis/x.py",
+                          "sudo python analysis/x.py", "sudo -n python analysis/x.py",
+                          "sudo -s 'python analysis/x.py'", "sudo -i python analysis/x.py",
+                          "sudo -D analysis python x.py", "env -i sudo -E python analysis/x.py",
+                          "echo x | sudo -u me tee " + self.STATE, "sudo -u me rm " + self.STATE,
+                          "sudo -u me -- rm " + self.STATE, "sudo -D .mycelium-extra rm gate.json",
+                          "sudo -n rm " + self.STATE, "doas -n rm " + self.STATE, "unshare -n rm " + self.STATE)
+        self.assertAllowed("sudo -u bob ls analysis", "sudo apt update", "sudo -u bob cat analysis/x.py",
+                           "echo su -c 'rm " + self.STATE + "'", "echo sudo -u bob python analysis/x.py",
+                           "echo flock /tmp/l -c 'rm " + self.STATE + "'")
+
+    def test_other_wrappers_do_not_hide_the_command(self):
+        self.assertDenied(
+            "flock /tmp/l python analysis/x.py", "flock -w 5 /tmp/l python analysis/x.py",
+            "flock -n /tmp/l -c 'python analysis/x.py'", "taskset -c 0 python analysis/x.py",
+            "taskset 0x1 python analysis/x.py", "numactl -N 0 python analysis/x.py",
+            "numactl --cpunodebind=0 python analysis/x.py", "chrt -f 1 python analysis/x.py",
+            "mpirun -n 4 python analysis/x.py", "mpiexec -np 4 python analysis/x.py",
+            "mpirun --hostfile h -x A python analysis/x.py", "mpirun -wdir analysis -n 2 python x.py",
+            "doas python analysis/x.py", "doas -u bob python analysis/x.py", "su -c 'python analysis/x.py'",
+            "su bob -c 'python analysis/x.py'", "su - bob -c 'python analysis/x.py'", "su -lc 'python analysis/x.py'",
+            "runuser -l bob -c 'python analysis/x.py'", "runuser -u bob -- python analysis/x.py",
+            "unshare -r python analysis/x.py", "chroot / bash -c 'python analysis/x.py'",
+            "su -c 'rm " + self.STATE + "'", "flock /tmp/l rm " + self.STATE,
+            "flock /tmp/l -c 'rm " + self.STATE + "'")
+        self.assertAllowed("flock /tmp/l echo hi", "taskset -c 0 ls analysis", "mpirun -n 4 hostname", "su - bob",
+                           "flock /tmp/l python tools/y.py")
+
+    # finding 6: a wrapped shell reads its stdin
+
+    def test_a_wrapped_shell_reads_a_heredoc_a_pipe_or_a_here_string(self):
+        self.assertDenied(
+            "nohup bash <<'EOF'\npython analysis/x.py\nEOF", "echo 'python analysis/x.py' | nohup bash",
+            "time bash <<< 'python analysis/x.py'", "env bash <<< 'python analysis/x.py'",
+            "srun bash <<< 'python analysis/x.py'", "timeout 5 bash <<< 'python analysis/x.py'",
+            "sudo bash <<< 'python analysis/x.py'", "exec bash <<< 'python analysis/x.py'",
+            "stdbuf -o0 bash <<< 'python analysis/x.py'", "/usr/bin/env bash <<< 'python analysis/x.py'",
+            "echo 'python analysis/x.py' | sudo -u bob bash", "echo 'python analysis/x.py' | env FOO=1 dash",
+            "bash <<'EOF'\npython analysis/x.py\nEOF", "/bin/bash <<'EOF'\npython analysis/x.py\nEOF")
+        # RB-01: a heredoc into a non-shell runner is that runner's inline code, so a gated run inside it is denied
+        self.assertDenied("python3 <<'EOF'\nimport os; os.system('python analysis/x.py')\nEOF")
+        self.assertAllowed("echo 'python analysis/x.py' | nohup python3 -", "nohup bash <<'EOF'\necho hi\nEOF",
+                           # a heredoc written to a file is data; the shell that runs next reads the file, not it
+                           "cat > tools/a.sh <<'EOF'\npython analysis/x.py\nEOF\nbash tools/a.sh",
+                           "cat > tools/a.sh <<'EOF'\npython analysis/x.py\nEOF\nX=1 bash tools/a.sh")
+        self.assertDenied("cat <<'EOF' | X=1 bash\npython analysis/x.py\nEOF")
+
+    # finding 7: sbatch reads the job script from stdin
+
+    def test_sbatch_stdin_is_the_job_script(self):
+        self.approve(self.plan("submit `sbatch tools/t.sh`"))
+        self.assertAllowed("sbatch tools/t.sh", "sbatch <<'EOF'\n#!/bin/bash\n#SBATCH -p cpu\necho hi\nEOF",
+                           "echo 'echo hi' | sbatch", "sbatch <<< 'echo hi'")
+        self.assertDenied(
+            "sbatch <<'EOF'\n#!/bin/bash\npython analysis/x.py\nEOF", "cat analysis/x/run.sh | sbatch",
+            "echo 'python analysis/x.py' | sbatch", "sbatch <<< 'python analysis/x.py'",
+            "sbatch -p cpu <<< 'python analysis/x.py'", "nohup sbatch <<< 'python analysis/x.py'",
+            "sbatch --wrap='python analysis/x.py'", "sbatch < analysis/x/run.sh",
+            "sbatch <<'EOF'\nrm " + self.STATE + "\nEOF", "sbatch <<< 'rm " + self.STATE + "'")
+
+    def approve(self, text):
+        digest = self.show(text)
+        self.prompt("approve plan " + digest)
+        return digest
+
+    # finding 8: every shell and Python a run can start through
+
+    def test_every_shell_and_free_threaded_python_is_a_runner(self):
+        self.write("analysis/x/run.sh", "echo\n")
+        self.assertDenied(*["{} -c 'python analysis/x.py'".format(shell) for shell in
+                            ("dash", "ksh", "fish", "csh", "tcsh", "ash", "mksh", "rbash", "bash", "sh", "zsh")])
+        self.assertDenied(*["{} analysis/x/run.sh".format(shell) for shell in ("dash", "ksh", "ash", "bash", "sh")])
+        self.assertDenied("python3.12t analysis/x.py", "python3.13t analysis/x.py", "python3.12 analysis/x.py")
+        self.assertAllowed("dash -c 'echo hi'", "python3.13t tools/y.py")
+
+    # finding 9: a gated path behind a variable
+
+    def test_a_variable_prefixed_gated_path_is_not_allowed(self):
+        self.write("analysis/x/run.sh", "echo\n")
+        self.assertDenied(
+            '"$PWD/analysis/x/run.sh"', "$ROOT/analysis/x/run.sh", 'bash "$CLAUDE_PROJECT_DIR/analysis/x/run.sh"',
+            "python $CLAUDE_PROJECT_DIR/analysis/x.py", 'source "$CLAUDE_PROJECT_DIR/analysis/x/run.sh"',
+            "$CLAUDE_PROJECT_DIR/analysis/x/run.sh", "${CLAUDE_PROJECT_DIR}/analysis/x/run.sh",
+            "python $PWD/analysis/x.py", "python $ROOT/analysis/x.py")
+        reason = self.bash("$ROOT/analysis/x/run.sh")["hookSpecificOutput"]["permissionDecisionReason"]
+        self.assertIn("$ROOT/analysis/x/run.sh", reason)
+        self.assertAllowed("python $CLAUDE_PLUGIN_ROOT/tools/y.py", "$CLAUDE_PLUGIN_ROOT/hooks/mxpy -c 1",
+                           "$MYC/skills/x/run.sh", "$HOME/bin/tool.sh", '"$HOME/.local/bin/run"',
+                           "$CONDA_PREFIX/bin/python tools/y.py", "$ROOT/tools/run.sh")
+
+    # finding 10: literal text is not code
+
+    def test_text_in_single_quotes_or_after_a_backslash_is_not_run(self):
+        self.assertAllowed(
+            "git commit -m 'docs: run `python analysis/x.py` first'", "echo 'use $(python analysis/x.py)'",
+            'git commit -m "docs: run \\`python analysis/x.py\\` first"', "grep -rn '$(python' analysis",
+            "gh pr create --title t --body 'run `Rscript analysis/x.R`'", 'echo "\\$(python analysis/x.py)"',
+            "echo $'$(python analysis/x.py)'", "echo '`python analysis/x.py`'")
+        self.assertDenied('echo "$(python analysis/x.py)"', "echo `python analysis/x.py`",
+                          "bash -c \"echo \\$(python analysis/x.py)\"", "bash -c 'echo $(python analysis/x.py)'",
+                          'cd "$(python analysis/x.py)"', "x=`python analysis/x.py`")
+
+    # finding 30: nested parentheses
+
+    def test_nested_parentheses_open_two_subshells(self):
+        self.assertDenied("((python analysis/x.py); echo done)", "(( python analysis/x.py ) )",
+                          "( (python analysis/x.py) )", "(((python analysis/x.py); echo a); echo b)",
+                          "((x=$(python analysis/x.py)))",
+                          "for ((i=0;i<2;i++)); do python analysis/x.py; done")
+        self.assertAllowed("((x = 1 + 2)); echo $x", "(( x = 1 << 2 ))", "((cd analysis); python x.py)")
+
+    # finding 31: `..` after a symlink
+
+    def test_dot_dot_after_a_symlinked_folder_leaves_the_target(self):
+        self.write("analysis/x/keep", "")
+        self.write("analysis/x.py", "1\n")
+        self.write("x.py", "1\n")
+        os.symlink("analysis/x", os.path.join(self.root, "deep"))
+        os.symlink("analysis", os.path.join(self.root, "lnk"))
+        self.assertDenied("python deep/../x.py", "cd deep; python ../x.py", "python lnk/x.py", "cd lnk; python x.py")
+        self.assertAllowed("cd deep/..; python x.py", "python lnk/../x.py", "python tools/../x.py")
+
+    # finding 32: `bash -c` with other options
+
+    def test_options_between_c_and_the_code_are_skipped(self):
+        self.assertDenied("bash -c -l 'python analysis/x.py'", "bash -c -x 'python analysis/x.py'",
+                          "bash -c -o pipefail 'python analysis/x.py'", "bash -c -- 'python analysis/x.py'",
+                          "bash -lc 'python analysis/x.py'", "bash -l -c 'python analysis/x.py'",
+                          "bash -c -l 'rm " + self.STATE + "'")
+        self.assertAllowed("bash -c -l 'echo hi'", "bash -c -x 'ls analysis'")
+
+    # finding 34: a comment holds no command
+
+    def test_a_comment_is_not_a_command(self):
+        self.assertAllowed("ls # a; python analysis/x.py", "ls # a && python analysis/x.py",
+                           "# first; python analysis/x.py\nls", "git status # then python analysis/x.py",
+                           "echo a;# c; python analysis/x.py\necho b", "echo done # it's `python analysis/x.py`")
+        self.assertDenied("ls # it's\npython analysis/x.py", "ls # a\npython analysis/x.py",
+                          "echo a#b; python analysis/x.py", "echo $#; python analysis/x.py")
+
+    # finding 35: the deny message names the file, not a path through the symlink
+
+    def test_the_deny_message_path_is_inside_the_repository(self):
+        link = self.root + "_link"
+        os.symlink(self.root, link)
+        self.addCleanup(os.unlink, link)
+        for tool, tool_input in (("Write", {"file_path": self.STATE}), ("apply_patch", {
+                "command": "*** Begin Patch\n*** Add File: " + self.STATE + "\n+x\n*** End Patch"})):
+            result = self.hook("tool", {"tool_name": tool, "tool_input": tool_input}, cwd=link)
+            self.assertTrue(self.denied(result), tool)
+            reason = result["hookSpecificOutput"]["permissionDecisionReason"]
+            self.assertIn(self.STATE + " is gate state", reason)
+            self.assertNotIn("..", reason)
+
+
+    # round 2: the reviewer's repros
+
+    def test_an_ansi_c_quote_inside_a_substitution_does_not_hide_the_rest_of_the_line(self):
+        self.assertDenied(
+            """echo "$(echo $'\\'')"; python analysis/x.py""", """echo "$(echo $'\\'')"; echo x > """ + self.STATE,
+            """echo "$(echo $'a\\'b')" && python analysis/x.py""", """echo "`echo $'\\''`"; python analysis/x.py""")
+        self.assertAllowed("""echo "$(echo $'a\\'b')"; ls""", """echo "$(echo $'x')"; ls analysis""")
+
+    def test_a_quote_in_a_parameter_expansion_or_a_case_pattern_does_not_hide_the_rest_of_the_line(self):
+        self.assertDenied(
+            """echo "${x:-"'"}"; python analysis/x.py""", """echo "${x:-\\"'\\"}"; python analysis/x.py""",
+            """echo "$(case x in x) echo 'a"b';; esac)"; python analysis/x.py""",
+            """echo "$(case x in (x) echo 'a"b';; esac)"; python analysis/x.py""",
+            """echo "$(case $y in a) echo 1;; b) echo "2";; esac)"; echo x > """ + self.STATE)
+        self.assertAllowed("""echo "${x:-"'"}"; ls""", """echo "$(case x in x) echo 'a"b';; esac)"; ls""")
+
+    def test_a_pipe_into_a_subshell_or_group_feeds_the_shell_inside(self):
+        self.assertDenied(
+            "echo 'python analysis/x.py' | (bash)", "echo 'python analysis/x.py' | ( bash )",
+            "echo 'python analysis/x.py' | { bash; }", "echo 'python analysis/x.py' | (ls; bash)",
+            "echo 'python x.py' | (cd analysis; bash)",
+            "echo 'rm " + self.STATE + "' | (bash)", "printf 'rm gate.json\\n' | (cd .mycelium-extra; bash)",
+            "echo 'rm " + self.STATE + "' | bash", "echo 'rm " + self.STATE + "' | sudo bash",
+            "echo 'rm " + self.STATE + "' | nohup bash")
+        self.assertAllowed("echo hi | (cat)", "echo 'python analysis/x.py' | (cd tools; bash)",
+                           "echo 'python analysis/x.py' | (ls); bash tools/y.sh", "echo 'ls' | (cd tools; bash)")
+
+    def test_flags_bundled_in_front_of_a_sudo_option_do_not_hide_the_command(self):
+        self.assertDenied(
+            "sudo -nu bob python analysis/x.py", "sudo -Eu bob python analysis/x.py",
+            "sudo -HEu bob python analysis/x.py", "sudo -iu bob python analysis/x.py",
+            "sudo -su bob python analysis/x.py", "sudo -nubob python analysis/x.py",
+            "sudo -nD analysis python x.py", "sudo -nu me rm " + self.STATE, "sudo -Eu me -- rm " + self.STATE,
+            "sudo -nD .mycelium-extra rm gate.json", "sudo -iu me rm " + self.STATE,
+            "sudo -s 'rm " + self.STATE + "'", "sudo -i rm " + self.STATE)
+        self.assertAllowed("sudo -nu me ls analysis", "sudo -Eu bob python tools/y.py", "sudo -nD tools ls")
+
+    def test_mpirun_options_with_two_values_do_not_hide_the_command(self):
+        self.assertDenied(
+            "mpirun --mca btl self python analysis/x.py", "mpirun -mca btl self python analysis/x.py",
+            "mpirun -genv K V python analysis/x.py", "mpiexec -env K V -n 2 python analysis/x.py",
+            "mpirun -n 4 : -n 2 python analysis/x.py", "mpirun -mca btl self rm " + self.STATE,
+            "mpirun -n 4 : -n 2 rm " + self.STATE)
+        self.assertAllowed("mpirun --mca btl self hostname", "mpirun -genv K V python tools/y.py")
+
+    def test_sbatch_stdin_runs_in_the_job_folder(self):
+        self.write("tools/t.sh", "echo\n")
+        self.approve(self.plan("submit `sbatch tools/t.sh`"))
+        self.assertDenied(
+            "sbatch -D analysis <<< 'python x.py'", "sbatch --chdir=analysis <<< 'python x.py'",
+            "sbatch --chdir analysis <<< 'python x.py'", "sbatch <<EOF\n#SBATCH -D analysis\npython x.py\nEOF",
+            "sbatch <<EOF\n#SBATCH --chdir=analysis\npython x.py\nEOF", "echo 'python x.py' | sbatch -D analysis",
+            "sbatch -D .mycelium-extra <<< 'rm gate.json'", "echo 'rm gate.json' | sbatch -D .mycelium-extra",
+            "echo 'rm " + self.STATE + "' | sbatch", "sbatch <<EOF\n#SBATCH -D .mycelium-extra\nrm gate.json\nEOF")
+        self.assertAllowed("sbatch -D tools <<< 'python x.py'", "echo 'python x.py' | sbatch -D tools",
+                           "echo 'rm gate.json' | sbatch", "sbatch <<EOF\n#SBATCH -D tools\npython x.py\nEOF",
+                           # a script file that exists is the job, so stdin is not read
+                           "sbatch --parsable tools/t.sh <<< 'python analysis/x.py'",
+                           "sbatch -p cpu tools/t.sh <<< 'python analysis/x.py'")
+        self.assertDenied("sbatch -p tools/t.sh <<< 'python analysis/x.py'")  # `tools/t.sh` is the value of -p
+
+    def test_a_lone_dash_ends_the_options_of_bash_c(self):
+        self.assertDenied("bash -c - 'python analysis/x.py'", "bash -c - 'rm " + self.STATE + "'",
+                          "bash -lc - 'python analysis/x.py'")
+        self.assertAllowed("bash -c - 'echo hi'")
+
+    def test_cd_behind_more_leading_words_moves_the_folder(self):
+        self.assertDenied(
+            "command -p cd analysis; python x.py", "command -- cd analysis; python x.py",
+            "builtin -- cd analysis; python x.py", "time -p -- cd analysis; python x.py",
+            "command -p -- cd analysis; python x.py", "function f { cd analysis; python x.py; }; f",
+            "function f { cd analysis; }; f; python x.py", "f() { cd analysis; python x.py; }; f",
+            "command -p cd .mycelium-extra; rm gate.json", "function f { cd .mycelium-extra; rm gate.json; }; f")
+        self.assertAllowed("command -v cd analysis; python x.py", "command -p ls; python x.py",
+                           "function g { ls; }; g; python tools/y.py")
+        # bash 4.4: `time -- cd D` runs a command named `--` ("--: command not found") and stays where it is
+        self.assertAllowed("time -- cd analysis; python x.py")
+        self.assertDenied("time -- cd tools; python analysis/x.py", "echo hi; time -- cd tools; echo x > " + self.STATE)
+
+    def test_a_function_head_alone_does_not_crash_the_gate(self):
+        # `function NAME` with nothing after it left command_words empty, and the hook failed open
+        for command in ("function a", "echo hi; function a", "function", "function f\n{\n  echo hi\n}\n"):
+            self.assertNotIn("gate error", str(self.bash(command)), command)
+        self.assertDenied("function f\n{\n  echo hi\n}\npython analysis/x.py", "function a; python analysis/x.py")
+        self.assertAllowed("function f\n{\n  echo hi\n}\npython tools/x.py")
+
+    def test_a_function_body_is_scoped_behind_a_group_a_keyword_or_a_line_break(self):
+        self.assertDenied(
+            "{ g() { cd tools; }; }; python analysis/x.py", "if true; then g() { cd tools; }; fi; python analysis/x.py",
+            "! g() { cd tools; }; python analysis/x.py", "time g() { cd tools; }; python analysis/x.py",
+            "f() {\n  cd tools\n}\npython analysis/x.py", "function f {\n cd tools\n}\npython analysis/x.py",
+            "f()\n{\n  cd tools\n}\npython analysis/x.py", "function f\n{\n cd tools\n}\npython analysis/x.py",
+            "function f() {\n cd tools\n}\npython analysis/x.py",
+            "f() {\n cd analysis\n}\nf\npython x.py", "function f\n{\n cd analysis\n}\nf\npython x.py")
+        self.assertAllowed("f() {\n cd analysis\n}\npython x.py", "function f\n{\n cd analysis\n}\npython x.py",
+                           "{ g() { cd analysis; }; }; python x.py")
+
+    def test_a_function_call_moves_the_folder_from_where_it_is_called(self):
+        # the body's `cd ..` goes up from the call folder, not from the definition folder
+        self.assertDenied("f() { cd ..; }; cd analysis; f; python analysis/x.py",
+                          "g() { cd ..; }; f() { g; }; cd analysis; f; python analysis/x.py",
+                          "f() { cd ..; }; cd analysis; f; echo x > " + self.STATE)
+        self.assertAllowed("f() { cd ..; }; cd analysis; f; python tools/x.py",
+                           "f() { (cd analysis); }; f; python x.py", "f() { cd analysis; }; f | cat; python x.py")
+
+    def test_a_cd_in_a_subshell_or_a_pipeline_stage_does_not_move_the_folder(self):
+        # the state-write check and the run check both: only the outer shell's folder counts after `)` or a pipe
+        self.assertDenied(
+            "(cd tools); echo x > " + self.STATE, "(command -p cd tools); echo x > " + self.STATE,
+            "(command -- cd analysis); echo x > " + self.STATE, "(builtin cd analysis); echo x > " + self.STATE,
+            "{ cd analysis; } | cat; echo x > " + self.STATE, "echo hi | cat | { cd analysis; }\necho x > " + self.STATE,
+            "command -p cd tools | cat; python analysis/x.py", "builtin -- cd tools | cat; python analysis/x.py",
+            "cd tools | cat; python analysis/x.py", "echo hi | cd tools; python analysis/x.py",
+            "{ cd analysis; python x.py; } | tee log", "(cd analysis; python x.py)",
+            "pushd tools | cat; python analysis/x.py", "f() { ( { cd tools; } ); }; f; python analysis/x.py",
+            "f() { ( { cd tools; } ); cd analysis; }; f; python x.py")
+        self.assertAllowed("(cd tools; echo x > " + self.STATE + ")", "(cd analysis); python x.py",
+                           "{ cd analysis; } | cat; python x.py", "cd analysis | cat; python x.py",
+                           "pushd analysis | cat; python x.py", "f() { ( { cd analysis; } ); }; f; python x.py")
+        self.assertDenied("cd analysis; python x.py | tee log", "{ cd analysis; }; python x.py",
+                          "echo 'python x.py' | (cd analysis; bash)", "echo 'python x.py' | { cd analysis; bash; }")
+
+    def test_a_pipe_feeds_a_compound_command_it_opens(self):
+        self.assertDenied(
+            "echo 'python analysis/x.py' | if true; then bash; fi", "echo 'python analysis/x.py' | while true; do bash; break; done",
+            "echo 'python analysis/x.py' | for i in 1; do bash; done", "echo 'python analysis/x.py' | if a; then if b; then bash; fi; fi",
+            "echo 'rm " + self.STATE + "' | if true; then bash; fi", "echo 'python analysis/x.py' | case x in x) bash;; esac")
+        self.assertAllowed("echo 'python analysis/x.py' | if true; then cat; fi; ls", "ls | if true; then wc -l; fi",
+                           "echo hi | while read l; do echo $l; done")
+
+    def test_a_cd_in_a_function_body_moves_the_folder_only_for_the_body_and_its_calls(self):
+        # the body runs when the function is called, not where it is defined
+        self.assertDenied(
+            "function f { cd tools; }; python analysis/x.py", "f() { cd tools; }; python analysis/x.py",
+            "f() { cd /tmp; }; rm " + self.STATE, "function f { cd /tmp; }; echo x > " + self.STATE,
+            "function f { cd .mycelium-extra; }; f; rm gate.json", "f() { cd .mycelium-extra; }; f; rm gate.json",
+            "function f { cd analysis; }; f; python x.py", "f() { cd analysis; }; f; python x.py",
+            "function f { cd analysis; }; function g { cd tools; }; f; python x.py",
+            "function f { { cd analysis; }; }; f; python x.py", "function f { cd analysis; python x.py; }")
+        self.assertAllowed("f() { cd analysis; }; python x.py", "function f { cd analysis; }; function g { cd tools; }; "
+                           "g; python x.py", "f() (cd analysis); f; python x.py")
+        self.assertDenied("{ cd analysis; }; python x.py")  # a plain group runs where it stands
+
+    def test_a_parameter_expansion_before_a_gated_path_is_read_as_written(self):
+        self.write("analysis/x/run.sh", "echo\n")
+        self.assertDenied("${ROOT:-.}/analysis/x/run.sh", '"${ROOT:-.}/analysis/x/run.sh"',
+                          "${ROOT:=.}/analysis/x/run.sh", "${ROOT}/analysis/x/run.sh")
+        self.assertAllowed("${ROOT:-.}/tools/run.sh", "${CLAUDE_PLUGIN_ROOT}/hooks/mxpy -c 1")
+
+    def test_a_long_run_of_parentheses_does_not_stop_the_gate(self):
+        for command in ("(" * 6000 + "echo" + ")" * 6000, "(" * 8000, "((" * 3000 + "python analysis/x.py"):
+            self.assertNotIn("gate error", str(self.bash(command)), command[:20])
+
+    def test_deeply_nested_substitutions_are_still_read(self):
+        # the state-write check recurses once per level too; it must not run out of stack before the run check does
+        self.assertTrue(self.denied(self.bash("$(echo a; python analysis/x.py; " * 550 + "echo hi" + ")" * 550)))
 
 
 class ConfirmWritesTest(unittest.TestCase):

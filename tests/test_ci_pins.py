@@ -59,6 +59,10 @@ class H5adCoverageTest(unittest.TestCase):
         for rel in ("tests/test_sc_conventions_eval.py", "tests/test_mycelium_integration.py"):
             for reason in re.findall(r"skipUnless\(.*?,\s*'([^']+)'\)", read(rel)):
                 self.assertTrue(reason.startswith("local-only:"), "{}: {}".format(rel, reason))
+class DevelopmentDocTest(unittest.TestCase):
+    def test_no_hand_written_audit_count(self):
+        # the audit's count changes with every contract added; the run prints it, so the doc must not
+        self.assertIsNone(re.search(r"\d+ locked contracts", read("docs/development.md")))
 
 
 if __name__ == "__main__":

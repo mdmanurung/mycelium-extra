@@ -19,7 +19,7 @@ approve
 ```
 
 - Only the exact words count. `approve it` is an ordinary prompt.
-- `approve` takes the card shown last. If that card is already approved or not approvable, nothing is approved and the reply lists the pending hashes.
+- `approve` takes the card shown last. If that card is already approved or not approvable, nothing is approved and the reply lists the pending hashes. Asking for `card <hash>` also counts as showing that card, so a bare `approve` then takes that plan.
 - `approve plan <hash>` approves an older waiting card by its hash.
 - Amendment and freeze cards use their own verbs (`approve amendment`, `approve freeze`); the reply names the right one.
 - `card <hash> full`, `card <hash> checks` and `card <hash> diff` show the rest.

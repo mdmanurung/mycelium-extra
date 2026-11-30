@@ -102,7 +102,9 @@ def _fingerprint(entity, pin):
 def _read_outputs(folder, digest):
     with open(os.path.join(folder, "outputs-{}.tsv".format(digest)), encoding="utf-8", errors="replace",
               newline="") as handle:
-        return list(csv.DictReader(handle, delimiter="\t"))
+        import provenance
+        return [{key: provenance.tsv_value(value) if isinstance(value, str) else value for key, value in row.items()}
+                for row in csv.DictReader(handle, delimiter="\t", quoting=csv.QUOTE_NONE)]
 
 
 def _read_receipts(folder, digest):
@@ -272,5 +274,5 @@ def write(root, analysis_dir, digest, version="unknown"):
             digest, os.path.relpath(folder, root), state, digest))
     import stateio
     target = os.path.join(folder, "crate-" + digest, "ro-crate-metadata.json")
-    stateio.atomic(target, render(build(root, folder, digest, version)))
+    stateio.atomic(target, render(build(root, folder, digest, version)), stateio.shared_mode())
     return os.path.relpath(target, root)

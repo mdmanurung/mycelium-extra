@@ -165,5 +165,32 @@ class OpenCodeGateTest(unittest.TestCase):
         self.assertEqual(result["hookSpecificOutput"]["permissionDecision"], "deny")
 
 
+    # The adapter has no classifier of its own: both hosts run gate_run.py, so one table of 0.30.0 stress-test
+    # commands (quotes in `$(...)`, heredoc delimiters, cd behind a keyword, sudo options, wrapped shells) must
+    # give the same answer here as in hooks/tests/test_gate.py.
+    SHELL = staticmethod(lambda command: dict(tool_name="shell", tool_input={"command": command}))
+    STRESS_DENIED = (
+        """V="$(tr -d '"' < tools/cfg.json)" && python analysis/x.py .""",
+        "cat <<END-OF-FILE\ntext\nEND-OF-FILE\npython analysis/x.py",
+        "if true; then cd analysis; python x.py; fi",
+        "sudo -u bob python analysis/x.py",
+        "nohup bash <<'EOF'\npython analysis/x.py\nEOF",
+        "dash -c 'python analysis/x.py'",
+        "bash -c -l 'python analysis/x.py'",
+        "((python analysis/x.py); echo done)",
+        "echo 'python analysis/x.py' | (bash)",
+        "sudo -nu bob python analysis/x.py",
+        """echo "$(echo $'\\'')"; python analysis/x.py""",
+    )
+    STRESS_ALLOWED = ("git commit -m 'run `python analysis/x.py` first'", "ls # a; python analysis/x.py")
+
+    def test_the_stress_test_commands_are_decided_as_in_the_gate_tests(self):
+        for command in self.STRESS_DENIED:
+            result = self.hook("tool", **self.SHELL(command))
+            self.assertEqual(result["hookSpecificOutput"]["permissionDecision"], "deny", command)
+        for command in self.STRESS_ALLOWED:
+            self.assertIsNone(self.hook("tool", **self.SHELL(command)), command)
+
+
 if __name__ == "__main__":
     unittest.main()
