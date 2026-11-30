@@ -658,7 +658,7 @@ class NewAnalysisTest(ScaffoldCase):
                          "| `demo-run.qmd` | the record | | analysis-report |\n"
                          "| `demo-run.html` | its render | | quarto render |\n"
                          "| `report.scss`, `report-dark.scss` | theme, DESIGN.md tokens | \u2014 | you |\n\n"
-                         "The Artifact evaluation page lives in `.mycelium-extra/artifacts/` and is not a record.\n")
+                         "The Artifact evaluation page lives in `.mycelium-extra-artifacts/` and is not a record.\n")
 
     def test_sources_say_not_listed_without_a_manifest_and_qmd_steps_add_no_site_row(self):
         self.scaffold("--steps=01_a.qmd", "--data=data/anndatas/cells.h5ad")

@@ -40,7 +40,7 @@ In a Mycelium repository the analysis doc is `<NAME>.md` (the folder name in upp
 5. **The Outputs table in the analysis doc is the index.** `analysis-report` appends its rendered report, and `verify write` appends its record. Skills append rows; nobody rewrites the table.
 6. **`provenance/` stays flat** with hash-named files, read through git by `verify stale` and `verify runs`. A rerun changes the files a record hashed, so the record reads `stale`. That is the signal to verify again.
 7. **`.snakemake/` stays at the analysis root**, one per analysis; `verify` reads its conda envs there.
-8. **Not a record:** `.mycelium-extra/artifacts/<name>.html` (the evaluation page) and a step's `logs/`.
+8. **Not a record:** `.mycelium-extra-artifacts/<name>.html` (the evaluation page) and a step's `logs/`.
 9. **`numbers.json`:** Mycelium's `register_value` writes `outputs/numbers.json`, and the resolver reads it. On an old run folder the resolver reads `<run>/numbers.json` first. The clash is Mycelium's to settle; this plugin reads both.
 
 ## `logs/CHANGES.md`
@@ -101,7 +101,7 @@ Written by the scaffold; `analysis-report` updates the run cell after a render. 
 | `<name>.html` | its render, 2026-11-04 | same | quarto render |
 | `report.scss`, `report-dark.scss` | theme, DESIGN.md tokens | — | you |
 
-The Artifact evaluation page lives in `.mycelium-extra/artifacts/` and is not a record.
+The Artifact evaluation page lives in `.mycelium-extra-artifacts/` and is not a record.
 ```
 
 ## `data/SOURCES.md`
@@ -141,7 +141,7 @@ Surfaces a person reads say the same five words. `verify` keeps its machine word
 | run.sh, Snakemake | `code/`, `data/` | `outputs/<stem>/` per step, `logs/CHANGES.md`, `logs/.code-hashes.tsv` |
 | verify | receipts, the step folders, `logs/CHANGES.md`, `provenance/` | `provenance/`, one row in the Outputs table |
 | analysis-report | the step folders (or `current`), `numbers.json`, `figures/`, `source_data/`, `tables/`, the last `CHANGES.md` entry | `reports/<name>.qmd`, the run cell in `reports/README.md`, one row in the Outputs table |
-| analysis-report artifact | the filled `.qmd`, `numbers.json`, the figures | `.mycelium-extra/artifacts/<name>.html`, one line in `TRACKER.md` |
+| analysis-report artifact | the filled `.qmd`, `numbers.json`, the figures | `.mycelium-extra-artifacts/<name>.html`, one line in `TRACKER.md` |
 | plot-first | `outputs/*/figures/` (or the current run's `figures/`), `provenance/outputs-<hash>.tsv` | nothing |
 | track-changes | `plans/`, `code/`, `reports/*.qmd`, `logs/CHANGES.md`, `outputs/*/RUN.txt` (legacy) | `.mycelium-extra/track-changes/` |
 | handoff | the doc, `logs/CHANGES.md`, `current` and `RUN.txt` (legacy), `plans/` | `HANDOFF.md` |

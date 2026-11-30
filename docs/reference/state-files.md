@@ -7,6 +7,8 @@ mycelium-extra keeps its working records in two places:
 
 The agent cannot write into `.mycelium-extra/` through the file tools, and the gate denies the shell forms it recognises ([Gate](gate.md#forms-the-gate-does-not-trace) lists the exceptions). Only the user's typed commands and the gate's hooks write approvals.
 
+The `analysis-report artifact` page is not state. It goes to `.mycelium-extra-artifacts/<name>.html` at the project root, next to the state folder, and `init` gitignores it. The agent can write there; the state-folder guard does not cover it.
+
 **The last column is a proposal.** "Proposed 1.x" means the 1.0.0 review recommends keeping the file readable by every 1.x release. It is not a promise yet; the human decides at 1.0. "No" means the format may change in any release.
 
 The `.jsonl` logs and `explore.log` only grow. Nothing trims them.

@@ -28,6 +28,7 @@ import tempfile
 STATE_DIR = ".mycelium-extra"
 TESTED_MYCELIUM = ("0.6.0", "0.7.2")  # the versions whose hooks and files the docs were checked against
 IGNORE_LINE = STATE_DIR + "/"
+ARTIFACT_DIR = ".mycelium-extra-artifacts"  # outside STATE_DIR: the gate denies agent writes there
 # Every key gate.json reads, with the default the gate uses. gate_init runs from stdin and cannot import
 # hooks/gate.py, so this mirrors it; skills/init/tests/test_gate_init.py fails if the two drift.
 # null: unset (no limit / off).
@@ -107,6 +108,8 @@ def add_ignore(root):
     with open(path, "a", encoding="utf-8") as handle:
         handle.write(prefix + "# mycelium-extra approval gate: short-lived execution state\n"
                      + IGNORE_LINE + "\n"
+                     + "# mycelium-extra analysis-report artifact: the evaluation page, not a record\n"
+                     + ARTIFACT_DIR + "/\n"
                      + "# mycelium-extra verify: write lock and in-flight transaction, never committed\n"
                      + "**/provenance/.publish.lock\n**/provenance/.transactions/\n")
 

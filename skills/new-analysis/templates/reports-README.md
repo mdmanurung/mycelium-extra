@@ -4,4 +4,4 @@
 |---|---|---|---|
 @@REPORT_ROWS@@
 
-The Artifact evaluation page lives in `.mycelium-extra/artifacts/` and is not a record.
+The Artifact evaluation page lives in `.mycelium-extra-artifacts/` and is not a record.

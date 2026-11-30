@@ -6,6 +6,7 @@ All notable changes to mycelium-extra are listed here, newest first. The format 
 
 ### Fixed
 
+- Analysis-report: the `artifact` page is written to top-level `.mycelium-extra-artifacts/<name>.html` (gitignored by `init`), so the gate no longer denies it as gate state in a gated repo; layout rule 8, the skill, `docs/commands.md` and `state-files.md` say so, and writes under `.mycelium-extra/` stay denied (UD-08; 1.0 review RB-12, R7-02, R7-11).
 - Verify: `multiplicity` orders plan revisions by each plan's first freeze (`approval-instances/<hash>/*.json`), so a re-approval no longer hides `BH 0.05 -> BH 0.2` from the later plan's view, and a run whose receipt names this plan and a later-approved one is listed as `ambiguous` and counted under neither (1.0 review RB-11, R1-01).
 - Verify: a claim that equals its cell only when the cell is cut to the claim's last digit (`0` for 0.93, `1.234` for 1.23456) is now `verified-truncated`, counted apart from a full match in the Claims, Coverage and Numbers match lines and listed as `info`; the docs say so (UD-15; 1.0 review RB-10, R3a-05, R3b-01). A claim of `0` for 0.016 is a rounded match and stays `verified`.
 - Verify and gate: an `Outputs:` word with no `/` or `.` (`Outputs: figures`) is no longer read as `Outputs: none`. Verify adds a gap that names the word and keeps the lineage dimension applicable; the approval card says "Outputs not read: `figures`". Only the literal `none` means no output (UD-16; 1.0 review RB-09, R3a-03).

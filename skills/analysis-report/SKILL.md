@@ -43,7 +43,7 @@ Then read what the inventory names, and run nothing else:
 - **Open items.** A figure whose stem has no `source_data/` table is listed as `source data missing: <figure>` and its Results tab says so; keep those lines (layout contract rule 3). What stays unresolved, each with the plot or check that would settle it; the same list goes to Open Questions in `<NAME>.md`.
 - **Reproducibility.** Leave as scaffolded unless the run commands changed.
 
-Write nothing outside `reports/` except the `## Outputs` row in step 3 and, for the artifact verb (section 5), the page under `.mycelium-extra/artifacts/` and its `TRACKER.md` line.
+Write nothing outside `reports/` except the `## Outputs` row in step 3 and, for the artifact verb (section 5), the page under `.mycelium-extra-artifacts/` and its `TRACKER.md` line.
 
 ## 3. Render and record
 
@@ -76,13 +76,13 @@ Then say which tabs are filled, which conclusions are `unsupported: no inspected
 It runs only in Claude Code, where the Artifact tool exists. On Codex or OpenCode, print `The artifact verb needs Claude Code's Artifact tool; the record is reports/<name>.html.` and stop.
 
 1. **Read, add nothing.** Read the filled `reports/<name>.qmd`, the numbers file (`numbers(folder, run)`: the flat `outputs/numbers.json`; a legacy run's `<run>/numbers.json` first), the run label (the newest `logs/CHANGES.md` heading, or a legacy run's `RUN.txt`), every cited PNG and the verify status (`verify status`, else `provenance/PROVENANCE.md`; no provenance means `not verified`). The page holds no conclusion, number or figure that the report lacks. Stop and say so if the report is still the scaffold.
-2. **Write the page in one pass** to `.mycelium-extra/artifacts/<name>.html` at the repository root (`init` gitignores `.mycelium-extra/`; if `git check-ignore .mycelium-extra` finds nothing, say so in one line and write there anyway), following [references/artifact-page.md](references/artifact-page.md): the contract, the tokens, the Read-mode rules and the evaluator's order (answer in brief, each question with its figure and conclusion, open items and what is not verified, then methods quotes and reproducibility folded). The layout is free; the design is fixed. No template, no Quarto post-processing.
+2. **Write the page in one pass** to `.mycelium-extra-artifacts/<name>.html` at the repository root (`init` gitignores `.mycelium-extra-artifacts/`; if `git check-ignore .mycelium-extra-artifacts` finds nothing, say so in one line and write there anyway), following [references/artifact-page.md](references/artifact-page.md): the contract, the tokens, the Read-mode rules and the evaluator's order (answer in brief, each question with its figure and conclusion, open items and what is not verified, then methods quotes and reproducibility folded). The layout is free; the design is fixed. No template, no Quarto post-processing.
 3. **Banner.** Every page opens with a banner naming the run label, the plan hash, and the `.qmd` path with its short hash (`git hash-object <qmd>`, first 8 characters). It says `Evaluation copy. The record is reports/<name>.html`. An unverified run says `not verified`.
 4. **Figures** go in as data URIs (`data:image/png;base64,...`). The page may not pass 16 MB. When it would, stop, name the largest figures with their sizes, and ask the user which to drop or shrink. Do not downsample on your own.
 5. **Check before publishing**, from the repository root, with every option as `--flag=value`:
 
    ```bash
-   <skill-dir>/../../hooks/mxpy - --page=.mycelium-extra/artifacts/<name>.html --report=<folder>/reports/<name>.qmd --hooks=<skill-dir>/../../hooks < <skill-dir>/scripts/artifact_check.py
+   <skill-dir>/../../hooks/mxpy - --page=.mycelium-extra-artifacts/<name>.html --report=<folder>/reports/<name>.qmd --hooks=<skill-dir>/../../hooks < <skill-dir>/scripts/artifact_check.py
    ```
 
    Without `--numbers`, `--hooks` makes the check read the numbers file through `numbers()`. It checks the contract, the banner, and that every number on the page is in the `.qmd` or `numbers.json`; a list like `1,2,3` is checked number by number. A finding stops the publish: fix the page and run it again. Never edit the check to pass.
