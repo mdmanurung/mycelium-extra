@@ -97,7 +97,7 @@ class BaselineChain(unittest.TestCase):
         self.check(code == 0, p, "step 6: verify report exited {}: {}".format(code, err))
         self.check(harness.status_line(report) == "Verify status: CONFORMS", p, "step 6: report:\n" + report)
         claims = harness.expected("claims.json")
-        self.check("- `{}`: {} verified (0 via transform), 0 mismatch, 0 unverified, 0 explore-only; {} other "
+        self.check("- `{}`: {} verified (0 via transform), 0 verified-truncated, 0 mismatch, 0 unverified, 0 explore-only; {} other "
                    "number(s) not claimed".format(claims["doc"], len(claims["verified"]), len(claims["not_claims"]))
                    in report, p, "step 6: claims: " + report)
         self.check("Fact tags in `{}` Key Findings: 5 agent-derived.".format(claims["doc"]) in report, p,
