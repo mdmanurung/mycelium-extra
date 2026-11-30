@@ -123,6 +123,22 @@ class AnalysisReportTest(unittest.TestCase):
         self.assertEqual([s["file"] for s in inventory["snakefiles"]], ["Snakefile", "Snakefile.figures", "Snakefile.keys", "extra.smk"])
         self.assertEqual(inventory["snakefiles"][2]["rules"][0]["scripts"], ["03_plot.py"])
 
+    def test_a_rule_script_in_scripts_folder_is_a_step(self):  # RS-10: Mycelium's layout
+        for name in ("01_prepare.R", "02_fit.R"):
+            os.remove(os.path.join(self.dest, name))
+        os.remove(os.path.join(self.dest, "code", "03_plot.py"))
+        os.remove(os.path.join(self.dest, "Snakefile.figures"))
+        write(os.path.join(self.dest, "scripts", "01_select.py"), "1\n")
+        write(os.path.join(self.dest, "Snakefile"), 'rule select:\n    input: script="scripts/01_select.py"\n'
+              '    output: "outputs/01.tsv"\n')
+        out = self.run_script()
+        inventory = json.loads(out[:out.rindex("}") + 1])
+        self.assertEqual(inventory["steps"], ["scripts/01_select.py"])
+        self.assertEqual(inventory["snakefiles"][0]["rules"], [{"rule": "select", "scripts": ["01_select.py"]}])
+        self.assertNotIn("no NN_", out)
+        with open(os.path.join(self.dest, "reports", "demo.qmd")) as handle:
+            self.assertIn("scripts/01_select.py", handle.read())
+
     def test_folder_without_snakefile_chains_steps(self):
         for name in ("Snakefile", "Snakefile.figures"):
             os.remove(os.path.join(self.dest, name))

@@ -5,8 +5,8 @@ Run from stdin so the gate reads no script path, with every option as --flag=val
               [--overwrite] [--dry-run] < analysis_report.py
     <plugin>/hooks/mxpy - --dest=... --templates=... --outputs-row [--date=YYYY-MM-DD] < analysis_report.py
 
-Finds the analysis doc (<NAME>.md or README.md), the numbered steps (NN_*.R|py|ipynb|qmd|marimo.py at the root
-or in code/), every Snakefile and *.smk and the rules and scripts it runs, the current run through
+Finds the analysis doc (<NAME>.md or README.md), the numbered steps (NN_*.R|py|ipynb|qmd|marimo.py at the root,
+in code/ or in scripts/), every Snakefile and *.smk and the rules and scripts it runs, the current run through
 hooks/analysis_paths.py (a steps layout: outputs/<stem>/ per script, figures and source_data gathered over the step folders and paired by stem, qmd pages at outputs/<stem>/<stem>.html; run_<date> folders with a RUN.txt label and a flat outputs/ still work), the PNG figures, *REPORT*.md files and numbers.json. Writes
 reports/<name>.qmd from new-analysis's report.qmd template: a mermaid chain per Snakefile (rules in
 file order; a folder with no Snakefile chains the steps by number), one Methods tab per step and one
@@ -50,7 +50,7 @@ def load_paths(templates):
 
 def find_steps(dest):
     steps = []
-    for folder in ("", "code"):
+    for folder in ("", "code", "scripts"):
         base = os.path.join(dest, folder)
         if not os.path.isdir(base):
             continue
@@ -367,7 +367,7 @@ def main(argv):
     if doc is None:
         print("note: no <NAME>.md or README.md; the Overview has nothing to copy the Purpose from.")
     if not steps:
-        print("note: no NN_*.R|py|ipynb|qmd|marimo.py steps at the root or in code/; Methods has no tabs.")
+        print("note: no NN_*.R|py|ipynb|qmd|marimo.py steps at the root, in code/ or in scripts/; Methods has no tabs.")
     if steps and all(s["kind"] == "qmd" for s in steps):
         print("note: every step is a qmd that carries its own Methods and Results prose and renders to "
               "outputs/<stem>/<stem>.html; no reports/{}.qmd written.".format(name))
