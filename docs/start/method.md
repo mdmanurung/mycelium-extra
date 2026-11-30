@@ -16,7 +16,7 @@ An agent is fluent and fast, and it fails in quiet ways. These are the failures 
 - It edits code after you reviewed it.
 - It reports a number that differs from the output file.
 
-None of this is malice. It is what fluent text generation does when nobody stops it. Each habit below puts one checkpoint where you can see it. See [the examples](../examples/index.md) for each failure in a real project.
+None of this is malice. It is what fluent text generation does when nobody stops it. Each habit below puts one checkpoint where you can see it. See [the examples](../examples/index.md) for anonymised episodes from two projects.
 
 ## Six habits
 

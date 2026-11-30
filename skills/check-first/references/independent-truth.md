@@ -15,8 +15,10 @@ Paired difference, three donors. Treated minus control per donor is 4, 1 and -1.
 
 ## Simulate with truth: R
 
+`SEED` is a plan row the user sets; a seed has no package default, so ask.
+
 ```r
-set.seed(1)
+set.seed(SEED)
 n_donor <- 6
 n_gene <- 200
 true_lfc <- c(rep(1, 20), rep(0, n_gene - 20)) # first 20 genes up by 1 (log2)
@@ -36,7 +38,7 @@ The check: the first 20 genes have a positive estimate, and the median estimate 
 ```python
 import numpy as np
 
-rng = np.random.default_rng(1)
+rng = np.random.default_rng(SEED)
 n_donor, n_gene = 6, 200
 true_lfc = np.r_[np.ones(20), np.zeros(n_gene - 20)]
 donor_eff = rng.normal(0, 0.3, n_donor)

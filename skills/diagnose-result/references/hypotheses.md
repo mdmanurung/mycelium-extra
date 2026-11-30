@@ -18,7 +18,7 @@ Prompts, not a checklist. Pick the ones the symptom makes plausible, write each 
 
 ## The result is unstable
 
-- **Unseeded randomness.** Test: fix the seed, rerun 20 times, count how often the symptom shows. Check every stochastic step, including parallel workers.
+- **Unseeded randomness.** Test: first rerun 20 times with seeds fixed and count how often the symptom shows; that measures nondeterminism (threads, hardware). Then vary the seed as a labelled probe; that measures seed sensitivity. Check every stochastic step, including parallel workers.
 - **Few donors.** Test: leave one donor out in turn and plot how the estimate moves.
 
 ## The pipeline fails or is slow

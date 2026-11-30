@@ -38,7 +38,7 @@ Reruns of an analysis step are runs. They need an approved plan, or an explorato
 
 Phase 1 is done when you can name one command you have already run, and its output shows the exact symptom. If no loop can be built, say so, list what you tried, and ask for what you need: access to the data, a saved intermediate, a before-and-after pair. Do not guess at causes without a loop.
 
-For a result that varies between runs, raise the reproduction rate first: fix seeds, then repeat 20 times and count how often it shows.
+For a result that varies between runs, raise the reproduction rate first: first repeat 20 times with seeds fixed and count how often the symptom shows; that measures nondeterminism (threads, hardware). Then vary the seed as a labelled probe; that measures seed sensitivity.
 
 ## Phase 2: Reproduce and minimise
 
