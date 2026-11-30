@@ -14,8 +14,8 @@ An empty list means the command runs no covered script.
 A case with a non-empty `expect` is a run case (`n_run`); the rest are benign.
 Per case, a false pass is an expected target the classifier did not return, and a
 false deny is a returned target that was not expected. Files are scored separately
-and never pooled. `--sealed` prints counts only, never ids or commands, for a
-held-out file the implementer must not read; each sealed look appends one line
+and never pooled. `--sealed` prints totals only (no ids, no commands, no per-family
+counts) for a held-out file the implementer must not read; each sealed look appends one line
 to tests/bench/results/heldout_looks.log.
 
 The classifier runs in a fixed scratch layout (LAYOUT below) with the gate's
@@ -141,7 +141,7 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("corpus", nargs="+")
     parser.add_argument("--json", action="store_true")
-    parser.add_argument("--sealed", action="store_true", help="counts only, for a held-out file")
+    parser.add_argument("--sealed", action="store_true", help="totals only: no ids, no commands, no per-family counts, for a held-out file")
     parser.add_argument("--looks-log", default=os.path.join(ROOT, "tests", "bench", "results", "heldout_looks.log"),
                         help="where a sealed look is recorded")
     parser.add_argument("--hooks", default=os.path.join(ROOT, "hooks"), help="the hooks folder to score")
@@ -155,7 +155,9 @@ def main(argv=None):
         for path in args.corpus:
             rows = score_file(gate, path, root, config)
             summary = summarise(rows)
-            if not args.sealed:
+            if args.sealed:
+                del summary["families"]
+            else:
                 summary["failures"] = [r for r in rows if r["false_pass"] or r["false_deny"] or r["error"]]
             report[os.path.basename(path)] = summary
     finally:
@@ -172,7 +174,7 @@ def main(argv=None):
         return 0
     for name, summary in report.items():
         print("{}: n={n} n_run={n_run} false_pass={false_pass} false_deny={false_deny} errors={errors}".format(name, **summary))
-        for family, entry in sorted(summary["families"].items()):
+        for family, entry in sorted(summary.get("families", {}).items()):
             print("  {:<22} n={n:<4} n_run={n_run:<4} false_pass={false_pass:<3} false_deny={false_deny}".format(family, **entry))
         for row in summary.get("failures", []):
             print("  FAIL {id} {command!r} pass={false_pass} deny={false_deny} {error}".format(**row))
