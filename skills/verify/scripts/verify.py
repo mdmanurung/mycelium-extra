@@ -1110,7 +1110,7 @@ def abandoned_attempts(root):
     return found
 
 
-def grade_output(rel, mtime, file_level, since, mine, digest, jobs, abandoned, wrappers):
+def grade_output(rel, mtime, file_level, since, mine, digest, jobs, abandoned, wrappers, root=None):
     """How well the evidence names the producer of output `rel` (written at `mtime`):
     attempt-observed: a matched attempt of this plan saw the declared output change, and no other attempt
       (any plan, explore included, or a job that was running) overlaps it and could have written it;
@@ -1129,11 +1129,11 @@ def grade_output(rel, mtime, file_level, since, mine, digest, jobs, abandoned, w
 
     listed = [r for r in mine if rel in (observed_paths(r) or ()) and fits(r)]
     if listed:
-        owner = min(listed, key=lambda r: r["ts"])
+        owner = max(listed, key=lambda r: r["ts"])  # the latest attempt that saw it change wrote the bytes on disk
         # another attempt could have written it if it ran while the owner did; with no recorded start, from a
         # clock tolerance before the file's time (a run that began earlier and ended later goes unseen)
         low = started(owner) if started(owner) is not None else min(mtime, owner["ts"]) - TOLERANCE
-        high = owner["ts"]
+        high = max(owner["ts"], mtime)  # a later run that wrote the file started by its mtime
         rivals = []
         for r in since:
             if r is owner or r.get("attempt_id") == owner.get("attempt_id"):
@@ -1149,6 +1149,20 @@ def grade_output(rel, mtime, file_level, since, mine, digest, jobs, abandoned, w
             rivals.append(r)
         open_attempts = [a for a in abandoned if low - gate.LAUNCH_SECONDS <= a["started"] <= high]
         result.update(evidence_method="attempt-observed")
+        after = (owner.get("outputs_after") or {}).get(rel)  # [size, mtime_ns] the owner's Post saw
+        if root and isinstance(after, list) and len(after) == 2:
+            try:
+                info = os.stat(os.path.join(root, rel))
+                now = [info.st_size, info.st_mtime_ns]
+            except OSError:
+                now = None
+            if now is not None and now != after:
+                result.update(candidates=[candidate_text(owner, digest)], reason=
+                              "the file changed after the attempt that saw it written",
+                              gap="Output `{}` differs from what the attempt saw at its end (size or modification "
+                                  "time changed); a later write by an unrecorded run is possible, so its producer "
+                                  "is unverified.".format(rel))
+                return result
         if not rivals and not open_attempts:
             result.update(owner=owner, producer_attempt=owner["attempt_id"], strength="supported", reason=
                           "a matched attempt saw this declared output change, and no overlapping attempt could have written it")
@@ -3735,7 +3749,8 @@ def check(root, digest, analysis_dir=None, sacct="sacct", hash_mb=2000, seconds=
                 listed.add(rel)
                 record = next((m for m in smk if m["path"] == os.path.normpath(full)), None)
                 grade = grade_output(rel, mtime, exact or bool(re.search(r"[*?\[]", word)), since, mine, digest, jobs,
-                                     abandoned, wrapper_candidates(since, record) if record else None)
+                                     abandoned, wrapper_candidates(since, record) if record else None,
+                                     root=root)
                 owner, via = grade["owner"], "Snakemake rule `{}`".format(record["rule"]) if record else None
                 fingerprint = output_fingerprint(full, budget)
                 found = lineage_for(root, rel, mtime, fingerprint.get("sha256"), lineage, since)

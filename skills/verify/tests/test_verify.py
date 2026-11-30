@@ -2355,6 +2355,32 @@ sys.exit(1 if hits else 0)
         entry, = self.outputs_of(digest)
         self.assertEqual((entry["evidence_method"], entry["strength"]), ("attempt-observed", "supported"))
 
+    def test_an_unrecorded_write_within_the_tolerance_downgrades_the_output(self):  # RB-07, probe P2
+        digest = self.approve(plan("run `{}`".format(FIT), outputs=self.OUT))
+        receipt = self.run_cmd("python " + FIT, writes={self.OUT: "approved result\n"})
+        self.assertEqual(set(receipt["outputs_after"]), {self.OUT})
+        self.write(self.OUT, "")  # a shell redirect empties it a moment after the Post
+        out = json.loads(self.verify("report", digest, "--json"))
+        entry, = self.outputs_of(digest)
+        self.assertNotEqual(entry["strength"], "supported")
+        self.assertNotEqual(out["qualification"]["overall"], "qualified")
+
+    def test_a_later_explore_run_within_the_tolerance_is_a_rival(self):  # RB-07, probe P3b
+        self.write("scratch/tweak.py", "print(3)\n", mtime=time.time() - 3600)
+        digest = self.approve(plan("run `{}`".format(FIT), outputs=self.OUT))
+        self.run_cmd("python " + FIT, writes={self.OUT: "approved\n"})
+        self.run_cmd("MYCELIUM_EXTRA_EXPLORE=1 python scratch/tweak.py", writes={self.OUT: "explore\n"})
+        out = json.loads(self.verify("report", digest, "--json"))
+        entry, = self.outputs_of(digest)
+        self.assertNotEqual(entry["strength"], "supported")
+        self.assertNotEqual(out["qualification"]["overall"], "qualified")
+
+    def test_an_untouched_output_stays_supported_after_the_run(self):  # RB-07 control
+        digest = self.approve(plan("run `{}`".format(FIT), outputs=self.OUT))
+        self.run_cmd("python " + FIT, writes={self.OUT: "x\n"})
+        entry, = self.outputs_of(digest)
+        self.assertEqual(entry["strength"], "supported")
+
     def test_two_runs_of_one_plan_each_keep_their_own_output(self):  # control: a sibling that watched and did not list it
         other = "analysis/a/outputs/other.tsv"
         digest = self.approve(plan("run `{}`".format(FIT), outputs=self.OUT + " " + other))
@@ -3330,6 +3356,8 @@ class LineageAndExploreHistoryTest(unittest.TestCase):
         records = self.read_receipts()
         mtime = first["ts"] - 1
         os.utime(os.path.join(self.root, self.OUT), (mtime, mtime))
+        info = os.stat(os.path.join(self.root, self.OUT))
+        records[0]["outputs_after"] = {self.OUT: [info.st_size, info.st_mtime_ns]}  # the test moves the mtime itself
         records[1].update(started=first["ts"] + 1, ts=first["ts"] + 2, outputs_observation="skipped: test")
         records[1].pop("outputs_changed", None)
         with open(gate.state_path(self.root, "receipts.jsonl"), "w") as handle:

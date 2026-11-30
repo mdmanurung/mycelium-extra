@@ -1545,10 +1545,13 @@ def observe_outputs(root, launch, budget):
         return None, "skipped: {} when the run ended".format(reason)
     now = dict((p, stat_pair(os.path.join(root, p))) for p in set(paths) | set(before)
                if not os.path.isdir(os.path.join(root, p)))  # a folder stands for its files
-    return {"created": sorted(p for p in now if before.get(p) is None and now[p] is not None),
-            "changed": sorted(p for p in before if before[p] is not None and now.get(p) is not None
-                              and list(before[p]) != now[p]),
-            "deleted": sorted(p for p in before if before[p] is not None and now.get(p) is None)}, "observed"
+    created = sorted(p for p in now if before.get(p) is None and now[p] is not None)
+    changed = sorted(p for p in before if before[p] is not None and now.get(p) is not None
+                     and list(before[p]) != now[p])
+    return {"created": created, "changed": changed,
+            "deleted": sorted(p for p in before if before[p] is not None and now.get(p) is None),
+            # [size, mtime_ns] at the Post, so verify can tell a later write from this run's own
+            "after": dict((p, now[p]) for p in created + changed)}, "observed"
 
 
 def pin_limitations(pins, what):
@@ -4783,6 +4786,7 @@ def on_post(event, root, config):
         else:
             changed, receipt["outputs_observation"] = observe_outputs(root, launch, budget)
             if changed is not None:
+                receipt["outputs_after"] = changed.pop("after")  # [size, mtime_ns] of each file this run wrote
                 receipt["outputs_changed"] = changed
         if launch_match != "matched" and note:
             receipt["launch_note"] = note
