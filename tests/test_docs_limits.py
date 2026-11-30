@@ -22,7 +22,7 @@ PAGES = (
 # Forms every page must list. Each was scored with tests/bench/score_gate.py (no --sealed) and gave no deny.
 REQUIRED = {"make", "pixi run", "just", "npm run", "at", "batch"}
 
-# Items a page may carry that the others do not. Empty for now: all three pages name `gated_commands`.
+# Config keys that sit in the clause but are not forms, so they stay out of the comparison.
 PAGE_SPECIFIC = {"gated_commands"}
 
 # Forms the gate does deny or does read, so no page may list them as untraced.
@@ -58,24 +58,55 @@ def codex_actual(config):
     return sum(len(group["hooks"]) for groups in events.values() for group in groups), len(events)
 
 
+def untraced_span(text):
+    """The whole untraced list on a page: the bullet (gate.md), the bullet block (not-guaranteed.md) or
+    the 'These are not traced: ...' sentence (approval-gate-full.md)."""
+    lines = text.split("\n")
+    if "These are not traced:" in text:
+        flat = " ".join(text.split())
+        return re.search(r"These are not traced:.*?and then run\.", flat).group(0)
+    at = next(i for i, line in enumerate(lines) if "`make`" in line)
+    first, last = at, at
+    if not lines[at].startswith("- Not traced:"):  # a bullet block ends at the blank line
+        while first > 0 and lines[first - 1].strip():
+            first -= 1
+        while last + 1 < len(lines) and lines[last + 1].strip():
+            last += 1
+    return " ".join(lines[first:last + 1])
+
+
+def forbidden_in(text):
+    """Forbidden forms named anywhere in the page's untraced list."""
+    items = re.findall(r"`([^`]+)`", untraced_span(text))
+    return {name for name in FORBIDDEN for item in items if name in item}
+
+
 class UntracedLists(unittest.TestCase):
     def test_pages_agree_and_hold_every_form(self):
         sets = {"/".join(page): untraced_items(read(*page)) for page in PAGES}
         first = next(iter(sets.values()))
+        for page in PAGES:
+            self.assertFalse(forbidden_in(read(*page)), "/".join(page))
         for name, items in sets.items():
             self.assertEqual(items, first, name)
             self.assertTrue(REQUIRED <= items, "{} lacks {}".format(name, sorted(REQUIRED - items)))
-            self.assertFalse(FORBIDDEN & items, name)
 
     def test_planted_extra_item_fails(self):
         real = read(*PAGES[1])
         planted = real.replace("`make`, ", "`make`, `ipython`, ", 1)
         self.assertNotEqual(real, planted)
         self.assertNotEqual(untraced_items(planted), untraced_items(read(*PAGES[0])))
-        self.assertTrue(FORBIDDEN & untraced_items(planted))
+        self.assertTrue(forbidden_in(planted))
+
+    def test_forbidden_item_beside_runpy_fails(self):
+        for page in PAGES:
+            real = read(*page)
+            planted = real.replace("`runpy.run_module(...)`", "`run_path` and `runpy.run_module(...)`", 1)
+            self.assertNotEqual(real, planted)
+            self.assertTrue(forbidden_in(planted), "/".join(page))
 
     def test_planted_missing_item_fails(self):
-        planted = read(*PAGES[0]).replace("`npm run`, ", "", 1)
+        planted = read(*PAGES[0]).replace("`just` or `npm run` task", "`just` task", 1)
         self.assertFalse(REQUIRED <= untraced_items(planted))
 
 

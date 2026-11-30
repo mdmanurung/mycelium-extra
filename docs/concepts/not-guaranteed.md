@@ -18,9 +18,9 @@ Several skills ask you before they write: `verify write`, `decision-status`, `ha
 
 ## Runs the gate does not trace
 
-A run of this kind is not denied and leaves no receipt. The hooks fire only on the agent's tool calls, so a run you start yourself (RStudio, your own terminal) is neither denied nor recorded, and `verify` shows that step as a run with no receipt. `verify` reports it only when it can see its outputs. From [the approval gate's Limits](../approval-gate.md#limits):
+A run of this kind is not denied and leaves no receipt. The hooks fire only on the agent's tool calls, so a run you start yourself (RStudio, your own terminal) is neither denied nor recorded, and `verify` shows that step as `no receipt`. It can report the step as run only when other records, such as Snakemake's, show it. From [the approval gate's Limits](../approval-gate.md#limits):
 
-- build tools, task runners and schedulers outside `gated_commands`: `make`, `pixi run`, `just`, `npm run`, `at` and `batch`;
+- build tools, task runners and schedulers outside `gated_commands`: `make`, a `pixi run`, `just` or `npm run` task, `at` and `batch`;
 - `bash script.sh` or `./run.sh` outside `gated_paths`: what a script runs inside is not read;
 - `python -m runpy` and `runpy.run_module(...)`, and `eval` of a variable;
 - a script written in an earlier call and then run;

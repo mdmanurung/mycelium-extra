@@ -23,7 +23,7 @@ Follow [Installation](../installation.md) for your host, then restart it. Check 
 /mycelium-extra:init
 ```
 
-`init` writes `.mycelium-extra/gate.json` and adds `.mycelium-extra/`, `.mycelium-extra-artifacts/` and verify's lock files to `.gitignore`. By default it gates scripts under `analysis/**` and `nbs/**` and the commands `sbatch`, `snakemake` and `nextflow`, and an approval lasts 24 hours. An approval covers only the session that approved it. It never changes a gate that is already on.
+`init` writes `.mycelium-extra/gate.json` and adds `.mycelium-extra/`, `.mycelium-extra-artifacts/` and verify's lock files to `.gitignore`. By default it gates scripts under `analysis/**` and `nbs/**` and the commands `sbatch`, `snakemake` and `nextflow`, and an approval lasts 24 hours. An approval covers only the session that approved it. `init` never changes a gate that is already on.
 
 ## 3. Grill
 

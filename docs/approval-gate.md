@@ -100,7 +100,7 @@ Other optional keys, the `.mycelium-extra/` file layout, lint-on-write, command 
 ## Limits
 
 - It catches mistakes; an agent set on bypassing it through Bash can do so.
-- It reads the words of a shell command. Runs through `make`, `pixi run`, `just`, `npm run`, `at`, `batch` or an unlisted `bash script.sh` are not traced; a script path that is a shell expansion it cannot resolve is denied, so write paths literally.
+- It reads the words of a shell command. Runs through `make`, a `pixi run`, `just` or `npm run` task, `at`, `batch` or an unlisted `bash script.sh` are not traced; a script path that is a shell expansion it cannot resolve is denied, so write paths literally.
 - Tools other than Bash and the file-edit tools, such as MCP notebook execution, bypass both the gate and the lineage. On Claude Code, `Monitor` is gated like Bash.
 - A script edited after approval is re-pinned with a notice, not blocked: a covered run can execute code newer than the code you approved. `freeze` and `verify` show what changed.
 - Size-and-mtime and folder fingerprints miss an edit that keeps both.
