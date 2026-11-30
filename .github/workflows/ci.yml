@@ -3,6 +3,7 @@ name: CI
 on:
   push:
     branches: [main]
+    tags: ["**"]
   pull_request:
   workflow_dispatch:
 
@@ -56,9 +57,10 @@ jobs:
         run: python3 tests/check_links.py $(git ls-files '*.md')
 
   gate-diff:
-    # Pull requests get it automatically; `gh workflow run CI` (or the Actions button) does it on
-    # demand, because the base is fixed and a push to main can drift from the oracle unnoticed.
-    if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
+    # Pull requests get it automatically, and so does every tag push, so a release tag is checked
+    # against the oracle. `gh workflow run CI` (or the Actions button) does it on demand, because the
+    # base is fixed and a push to main can drift from the oracle unnoticed.
+    if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/')
     runs-on: ubuntu-24.04
     container: python:3.14-bookworm
     steps:
