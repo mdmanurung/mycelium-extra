@@ -16,9 +16,14 @@ You give the question to `grill`. It reads the repository, asks only what you mu
 /mycelium-extra:grill Test whether the day 28 minus day 0 change in gene expression differs between the vaccine and placebo arms of the vaccine cohort. Reference is placebo.
 ```
 
-The plan table is what the gate reads. Only the **Step** column grants a run.
+The brief is what the gate reads. Only the **Step** column grants a run. The `Inputs:` line is what approval pins.
 
 ```markdown
+**Objective.** Test whether the day 28 minus day 0 change in gene expression differs between vaccine and placebo arms (reference: placebo; positive log2FC means higher in vaccine).
+
+Inputs: data/processed/vaccine-cohort/sample_metadata.tsv data/processed/vaccine-cohort/counts.tsv
+Outputs: analysis/vaccine-response/outputs/samples_used.tsv analysis/vaccine-response/outputs/de_results.tsv analysis/vaccine-response/outputs/summary.tsv
+
 | # | Step | Choice | Source | Validation |
 |---|---|---|---|---|
 | 1 | run `analysis/vaccine-response/scripts/01_select_samples.py` | keep preferred_acquisition == TRUE | repo: .living/decisions.md | 24 rows, 12 donors x 2 visits |
@@ -47,17 +52,36 @@ The Stop hook shows a card. It lists the goal, each choice and who made it, the 
 ```text
 mycelium-extra · plan 84bb5fce · 3 steps · ready for approval
 Goal      Test whether the day 28 minus day 0 change in gene expression differs
-          between vaccine and placebo arms (reference: placebo; …
+          between vaccine and placebo arms (reference: placebo; positive log2FC
+          means higher in vaccine).
 Choices   1 keep preferred_acquisition == TRUE  [repo: .living/decisions.md]
-          …
+          2 median-of-ratios; exact permutation; BH, α = 0.05  [repo: .living/decisions.md]
+          3 hits at padj < 0.05  [default: matches step 2]*
+To confirm: step 3  (* = a default or inherited choice)
+Checks    24 rows, 12 donors x 2 visits · sample IDs identical across tables ·
+          summary row count 1
+Coverage  0 steps with a bound check, 3 prose only (rows 1, 2, 3) · 0 exact steps
+          · any arguments elsewhere
+Since earlier plans: no baseline (no earlier approval names these paths)
+Runs      3 scripts (3 pinned) · any arguments · reads 2 pinned · writes 3
+          lint: step 3: not checked (`Rscript` not found. See init --tools.)
+More: `card 84bb5fce full` (every grant, file and check)
 ▶ approve  (or approve plan 84bb5fce)
 ```
+
+Three terms on the card:
+
+- `To confirm` lists the choices an agent made by default, here step 3. Read them first. The gate keeps no separate confirm for them: `approve` approves the whole plan.
+- `prose only` marks a step whose Validation cell is a sentence. Nothing checks it, and no declared check is bound to it.
+- `any arguments` means the plan names a script path, so a run of that script passes whatever arguments it gets.
 
 Approval pins the two input files and the three scripts by content hash. A changed input or script is caught later.
 
 ## 3. Run
 
 The three approved steps run. Each run leaves a receipt in `.mycelium-extra/receipts.jsonl`. Step 1 reports what it removed. Each script writes its own folder, `outputs/<script stem>/`, with `figures/`, `source_data/` and `tables/` inside; a rerun overwrites it, and `logs/CHANGES.md` records what changed. The [analysis layout](https://github.com/mdmanurung/mycelium-extra/blob/main/docs/concepts/analysis-layout.md) names every place.
+
+Step 3 needs `Rscript` on your PATH (`module load R` on a cluster). Without it step 3 fails, and `verify` reports `DOES_NOT_CONFORM`.
 
 ```text
 samples in: 25, out: 24 (dropped: D03_day28_rerun)
@@ -114,6 +138,10 @@ Validation cells: 3 are prose: nothing checks them
 
 The record agrees with the plan, but two points rest on nothing checked. The Validation cells are sentences, not checks a tool can run. The R step was never linted, because this machine has no Rscript. A gap is not a failure. It tells you which claim rests on evidence nobody checked. Close it, or say in the write-up that the point was not checked. Confirm when you want the result saved under `provenance/`.
 
+## 6. Report and hand off
+
+After the check, two commands record the work. `/mycelium-extra:analysis-report` fills the Quarto report after a run. Its `artifact <folder>` form builds a checked, private evaluation page in `.mycelium-extra-artifacts/`, and publishing asks first. `/mycelium-extra:handoff` writes a short `HANDOFF.md` with suggested skills, so a fresh session can resume. Both are listed on the [commands page](commands.md).
+
 ## What you just saw
 
 - **Plan.** The question came first, and every choice named its source. The plan table was the whole grant.
@@ -124,19 +152,21 @@ The record agrees with the plan, but two points rest on nothing checked. The Val
 
 ## Try it yourself
 
-Redraw every figure and number on this site from the fixture. It needs only Python 3.9 or later:
+Redraw every figure and number on this site from the fixture. It needs any Python 3.9 or later, here `python3.12`:
 
 ```bash
-python3 docs/scenario/make_figures.py
+git clone https://github.com/mdmanurung/mycelium-extra
+cd mycelium-extra
+python3.12 docs/scenario/make_figures.py
 ```
 
 In this replay R is hidden, so step 3 copies the expected summary instead of running R. That is why its lint shows as a gap.
 
-Regenerate the full real session on the fixture. It needs Python 3.9 or later, scilintr and Rscript (see the top of the file):
+Regenerate the full real session on the fixture. It needs any Python 3.9 or later, scilintr and Rscript (see the top of the file):
 
 ```bash
 MX_E2E_SCILINTR=/path/to/scilintr MX_E2E_RSCRIPT=/path/to/Rscript \
-  python3 tests/e2e/make_example.py /tmp/example.md
+  python3.12 tests/e2e/make_example.py /tmp/example.md
 ```
 
 Or do it by hand in a copy of `tests/fixtures/mycelium-project/`, after you install the plugin and restart the host:
