@@ -73,7 +73,7 @@ The three steps then run with no hook speaking. The full card is in [a worked ex
 
 ## What this does not guarantee
 
-The gate reads the words of a shell command. It does not trace `make`, `bash script.sh` outside the gated paths, or code run through MCP notebook tools. A runner under `xargs` or `parallel` with no script on the line (`xargs python3 < list.txt`) is denied, because its script arrives on stdin. It infers exit status from which hook fired. It catches mistakes; it is not security. See [what this does not guarantee](https://github.com/mdmanurung/mycelium-extra/blob/main/docs/concepts/not-guaranteed.md).
+The gate reads the words of a shell command. It does not trace `make`, `bash script.sh` outside the gated paths, or code run through MCP notebook tools. A runner under `xargs` or `parallel` with no script on the line (`xargs python3 < list.txt`), or with `-m`, `-c` or `-e` as its last word (`xargs python3 -m`), is denied, because its script, module or code arrives on stdin. An info flag alone passes: `xargs python3 --version` and `xargs bash --help`. It infers exit status from which hook fired. It catches mistakes; it is not security. See [what this does not guarantee](https://github.com/mdmanurung/mycelium-extra/blob/main/docs/concepts/not-guaranteed.md).
 
 ## Reference
 
