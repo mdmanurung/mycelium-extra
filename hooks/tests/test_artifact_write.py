@@ -69,6 +69,20 @@ class ArtifactWriteTest(unittest.TestCase):
             self.assertTrue(self.denied(self.write(rel)), rel)
             self.assertTrue(self.denied(self.bash("cat > {} <<'EOF'\nx\nEOF".format(rel))), rel)
 
+    def test_inline_code_writing_the_page_folder_is_not_gate_state(self):
+        # the state folder name counts only as a whole word: `.mycelium-extra-artifacts/` is another folder
+        for page in grill_visual_paths() + [skill_page_path()]:
+            for command in ["python3 -c \"open('{0}', 'w').write('{{}}')\"".format(page),
+                            "Rscript -e \"writeLines('x', '{0}')\"".format(page),
+                            "perl -e 'open(F, \">{0}\")'".format(page)]:
+                self.assertFalse(self.denied(self.bash(command)), command)
+        for command in ["python3 -c \"open('.mycelium-extra/x.json', 'w')\"",
+                        "python3 -c \"open('.mycelium-extra', 'w')\"",
+                        "python3 -c \"open('.mycelium-extra-artifacts/../.mycelium-extra/x.json', 'w')\"",
+                        "Rscript -e \"writeLines('x', '.mycelium-extra/x')\"",
+                        "perl -e 'unlink \".mycelium-extra/gate.json\"'"]:
+            self.assertTrue(self.denied(self.bash(command)), command)
+
     def test_init_ignores_the_page_folder(self):
         repo = self.root
         subprocess.run(["git", "init", "-q", repo], check=True)

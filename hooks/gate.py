@@ -55,6 +55,8 @@ from plantable import (  # noqa: F401
     plan_grants, plan_paths, plan_paths_in, plan_rows, plan_table, table_cells)
 
 STATE_DIR = ".mycelium-extra"
+# the folder name as a whole word: `.mycelium-extra-artifacts/` (UD-08) and `.mycelium-extras` are other folders
+STATE_WORD = re.compile(re.escape(STATE_DIR) + r"(?![\w-])")
 DEFAULTS = {
     "gated_paths": ["analysis/**", "nbs/**"],
     "gated_commands": ["sbatch", "snakemake", "nextflow"],
@@ -1095,7 +1097,7 @@ def writes_state(command, root, cwd):
                 token = re.sub(r"\$\{?([A-Za-z_][A-Za-z0-9_]*)\}?",
                                lambda m: values.get(m.group(1), m.group(0)), token)
             if "$" in token or "`" in token:  # unresolvable: may hold a path into the folder
-                return STATE_DIR in token or bound
+                return bool(STATE_WORD.search(token)) or bound
             path = os.path.realpath(os.path.join(virtual_cwd, os.path.expanduser(token)))
             return path == state or path.startswith(state + os.sep)
 
@@ -1159,13 +1161,13 @@ def names_state(code, root, cwd, python=False):
     # ponytail: a state path split across pieces or hidden in a multi-line string passes;
     # data-flow tracking if that ever shows up in real use
     def target(value):
-        return isinstance(value, str) and STATE_DIR in value and (
+        return isinstance(value, str) and STATE_WORD.search(value) is not None and (
             not value.split(None, 1)[1:] or "\n" not in value and writes_state(value, root, cwd))
     try:
         tree = ast.parse(code)
     except (SyntaxError, ValueError):
         values = string_literals(code) if python else None
-        return STATE_DIR in code if values is None else any(target(value) for value in values)
+        return STATE_WORD.search(code) is not None if values is None else any(target(value) for value in values)
     text = written_text(tree)
     for node in ast.walk(tree):
         kind = type(node).__name__
@@ -1221,13 +1223,13 @@ def string_literals(code):
 def binds_state(tokens):
     """Whether a variable in the command may hold a path into the state folder."""
     for j, token in enumerate(tokens):
-        if is_assignment(token) and STATE_DIR in token:
+        if is_assignment(token) and STATE_WORD.search(token):
             return True
         if token == "in" and j >= 2 and tokens[j - 2] == "for":
             for item in tokens[j + 1:]:
                 if is_separator(item):
                     break
-                if STATE_DIR in item:
+                if STATE_WORD.search(item):
                     return True
     return False
 
@@ -1254,7 +1256,7 @@ def git_wipes_state(args, ancestor):
     elif not (re.search(r"a", shorts) or "--all" in flags) or flags[:1] in (["pop"], ["apply"], ["list"], ["drop"],
                                                                             ["show"]):
         return False
-    if any(STATE_DIR in t for t in flags):  # `-e .mycelium-extra`, `:(exclude).mycelium-extra`
+    if any(STATE_WORD.search(t) for t in flags):  # `-e .mycelium-extra`, `:(exclude).mycelium-extra`
         return False
     values = {flags[k + 1] for k, t in enumerate(flags[:-1]) if t in ("-e", "--exclude", "-m", "--message")}
     pathspecs = [t for t in flags if not t.startswith("-") and t not in values and t not in ("push", "save")]
@@ -1368,13 +1370,13 @@ def segment_writes(tokens, bodies, command, inside, root, cwd, ancestor=lambda t
         return git_wipes_state(args, ancestor)
     if head in ("make", "gmake"):  # runs in the folder (`make -C .mycelium-extra x`) or builds a target in it
         return inside(".") or any(inside(t) for t in positional)
-    if head in INLINE_CODE and any(STATE_DIR in text for text in code + bodies + positional[:1 if head.endswith("awk") else 0]):
+    if head in INLINE_CODE and any(STATE_WORD.search(text) for text in code + bodies + positional[:1 if head.endswith("awk") else 0]):
         return True  # such a program cannot be traced; any mention of the folder counts as a write
     if RUNNERS.match(head):
         if any(inside(t) for t in positional + stdin):
             return True
         if not (code or bodies or positional or stdin):  # code piped in from another segment
-            return STATE_DIR in command and WRITE_CODE.search(command) is not None
+            return STATE_WORD.search(command) is not None and WRITE_CODE.search(command) is not None
         return any(names_state(text, root, cwd, head.startswith("python")) and WRITE_CODE.search(text)
                    for text in code + bodies)
     return False
