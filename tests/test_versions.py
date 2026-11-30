@@ -7,27 +7,70 @@ CHANGELOG.md names it, so a bump that misses a file fails here.
 import json
 import os
 import re
+import shutil
+import tempfile
 import unittest
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
-def read(rel):
-    with open(os.path.join(REPO, rel), encoding="utf-8") as handle:
+def read(rel, root=REPO):
+    with open(os.path.join(root, rel), encoding="utf-8") as handle:
         return handle.read()
+
+
+def find_version_mismatch(root):
+    """Return the versions by file under `root`, and the files that disagree with the manifest majority."""
+    versions = {
+        ".claude-plugin/plugin.json": json.loads(read(".claude-plugin/plugin.json", root))["version"],
+        ".codex-plugin/plugin.json": json.loads(read(".codex-plugin/plugin.json", root))["version"],
+        ".claude-plugin/marketplace.json":
+            json.loads(read(".claude-plugin/marketplace.json", root))["metadata"]["version"],
+        "opencode/package.json": json.loads(read("opencode/package.json", root))["version"],
+        # a `## [Unreleased]` heading has no digit first, so the pattern skips it
+        "CHANGELOG.md": re.search(r"^## \[(\d[^\]]*)\]", read("CHANGELOG.md", root), re.M).group(1),
+    }
+    counts = {}
+    for value in versions.values():
+        counts[value] = counts.get(value, 0) + 1
+    common = max(counts, key=counts.get)
+    return versions, sorted(name for name, value in versions.items() if value != common)
 
 
 class VersionsTest(unittest.TestCase):
     def test_manifests_and_changelog_agree(self):
-        versions = {
-            ".claude-plugin/plugin.json": json.loads(read(".claude-plugin/plugin.json"))["version"],
-            ".codex-plugin/plugin.json": json.loads(read(".codex-plugin/plugin.json"))["version"],
-            ".claude-plugin/marketplace.json":
-                json.loads(read(".claude-plugin/marketplace.json"))["metadata"]["version"],
-            "opencode/package.json": json.loads(read("opencode/package.json"))["version"],
-            "CHANGELOG.md": re.search(r"^## \[(\d[^\]]*)\]", read("CHANGELOG.md"), re.M).group(1),
-        }
+        versions, odd = find_version_mismatch(REPO)
         self.assertEqual(len(set(versions.values())), 1, versions)
+        self.assertEqual(odd, [])
+
+    def test_a_planted_version_mismatch_fails_and_names_the_file(self):
+        names = (".claude-plugin/plugin.json", ".codex-plugin/plugin.json", ".claude-plugin/marketplace.json",
+                 "opencode/package.json", "CHANGELOG.md")
+        with tempfile.TemporaryDirectory() as root:
+            for rel in names:
+                os.makedirs(os.path.dirname(os.path.join(root, rel)), exist_ok=True)
+                shutil.copy(os.path.join(REPO, rel), os.path.join(root, rel))
+            self.assertEqual(find_version_mismatch(root)[1], [])  # the copy is a faithful control
+            path = os.path.join(root, ".codex-plugin/plugin.json")
+            manifest = json.loads(read(".codex-plugin/plugin.json", root))
+            manifest["version"] = "0.0.1-planted"
+            with open(path, "w", encoding="utf-8") as handle:
+                json.dump(manifest, handle)
+            versions, odd = find_version_mismatch(root)
+            self.assertGreater(len(set(versions.values())), 1)
+            self.assertEqual(odd, [".codex-plugin/plugin.json"])
+
+    def test_the_changelog_pattern_skips_an_unreleased_heading(self):
+        names = (".claude-plugin/plugin.json", ".codex-plugin/plugin.json", ".claude-plugin/marketplace.json",
+                 "opencode/package.json", "CHANGELOG.md")
+        with tempfile.TemporaryDirectory() as root:
+            for rel in names:
+                os.makedirs(os.path.dirname(os.path.join(root, rel)), exist_ok=True)
+                shutil.copy(os.path.join(REPO, rel), os.path.join(root, rel))
+            path = os.path.join(root, "CHANGELOG.md")
+            with open(path, "w", encoding="utf-8") as handle:
+                handle.write("## [Unreleased]\n\n" + read("CHANGELOG.md"))
+            self.assertEqual(find_version_mismatch(root)[1], [])
 
     def test_manifests_share_one_description_and_the_licence(self):
         # RS-12 (1.0 review R6-07): four manifests, one description, one licence
