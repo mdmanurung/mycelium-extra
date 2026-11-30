@@ -3252,7 +3252,37 @@ def explain_figure(root, analysis_dir, figure):
     return "figure missing", "which is not a file"
 
 
-def explain_blocks(root, analysis_dir, outputs, extra, report):
+def explain_producer(root, analysis_dir, figure, outputs, receipts, mine):
+    """(verdict, why) for a figure that exists: who wrote it. A figure a matched run of this plan wrote under the
+    plan's `Outputs:` is `figure found`. One an explore run wrote is exploration and blocks, as for claims; any
+    other figure has no recorded producer and is a gap, because plot-first lets only a figure the plan's own runs
+    drew carry a conclusion."""
+    rel = None
+    for candidate in (os.path.join(analysis_dir or "", figure), figure):
+        full = os.path.join(root, candidate)
+        if os.path.isfile(full):
+            rel = os.path.normpath(candidate)
+            break
+    if rel is None:
+        return "figure found", ""
+    row = next((o for o in outputs if os.path.normpath(o["path"]) == rel), None)
+    if row is not None:
+        if row.get("explore"):
+            return "figure from an explore run", "which an explore run drew; an explore figure is not a result"
+        if row["strength"] == "supported":
+            return "figure found", ""
+        return "figure unproduced", "which no run of this plan is recorded as writing it (producer {})".format(
+            row["strength"])
+    try:
+        mtime = os.stat(os.path.join(root, rel)).st_mtime
+    except OSError:
+        return "figure found", ""
+    if explore_origin(receipts, mine, rel, mtime):
+        return "figure from an explore run", "which an explore run drew; an explore figure is not a result"
+    return "figure unproduced", "which no run of this plan is recorded as writing it"
+
+
+def explain_blocks(root, analysis_dir, outputs, extra, report, receipts=None, mine=()):
     """Each `<!-- explain -->` line, `number | factor | figure path`, in the documents verify reads for claims.
     A cited figure must be an image or PDF inside the repository; a missing, non-figure or outside path is a gap.
     `unsupported: no inspected figure` and `inconclusive...` are stated honestly and are info."""
@@ -3278,7 +3308,12 @@ def explain_blocks(root, analysis_dir, outputs, extra, report):
                         doc, number_, factor, cut(figure, 80)))
                 else:
                     verdict, why = explain_figure(root, analysis_dir, figure)
-                    if why:
+                    if verdict == "figure found" and receipts is not None:  # check() grades the producer; a bare call does not
+                        verdict, why = explain_producer(root, analysis_dir, figure, outputs, receipts, mine)
+                    if verdict == "figure from an explore run":
+                        report.add("block", "`{}`: number {} - factor `{}` cites `{}`, {}.".format(
+                            doc, number_, factor, figure, why))
+                    elif why:
                         report.add("gap", "`{}`: number {} - factor `{}` cites `{}`, {}.".format(
                             doc, number_, factor, figure, why))
                 found.append({"doc": doc, "number": number_, "factor": factor, "figure": figure, "verdict": verdict})
@@ -3876,7 +3911,7 @@ def check(root, digest, analysis_dir=None, sacct="sacct", hash_mb=2000, seconds=
     claimed = check_claims(root, analysis_dir, outputs, claims, report, budget["bytes"])
     decided = decision_log(root, analysis_dir, plan, report, approved_at)
     knob_coverage(root, planned, plan, report)
-    explained = explain_blocks(root, analysis_dir, outputs, claims, report)
+    explained = explain_blocks(root, analysis_dir, outputs, claims, report, receipts, mine)
     cited = check_citations(root, analysis_dir, outputs, claims, report, resolve_citations, contact)
     elsewhere = set(r.get("validation_check") for r in receipts if digest in r.get("plans", []) and not r.get("explore")
                     and chosen and r.get("approval_instance") != chosen)
@@ -3888,6 +3923,11 @@ def check(root, digest, analysis_dir=None, sacct="sacct", hash_mb=2000, seconds=
     scope = {"runs": len(mine), "launch": {k: launches.get(k, 0) for k in ("matched", "unmatched", "ambiguous", "legacy")},
              "outputs": len(outputs), "supported": strengths.get("supported", 0),
              "candidate": strengths.get("candidate", 0), "unresolved": strengths.get("unresolved", 0)}
+    tries = earlier_tries(root, digest)
+    if tries is None:
+        report.add("gap", "The plan's approval record could not be read for the count of earlier plan revisions and "
+                          "explore runs, so what was tried before this approval is not stated.")
+    scope["tries"] = tries
     scope["observation"] = {"gate_errors": gate_errors, "open_attempts": open_attempts, "off_contract": off_contract,
                             "steps": completion_steps(root, scripts, latest, commands, folders, granted, mine, jobs, shared)}
     return {"hash": digest, "approved_at": approved_at, "start": start, "session_id": session,
@@ -4240,6 +4280,9 @@ def render_scope(result):
     if instance.get("history"):
         lines.append("- {} run(s) of this plan under other approval instance(s) are history, not evidence for it.".format(
             sum(instance["history"].values())))
+    if scope.get("tries"):
+        lines.append("- Tried before: {}; `multiplicity {}` lists them.".format(
+            tries_line(scope["tries"]), result["hash"]))
     if scope["outputs"]:
         lines.append("- Producers: {} of {} output(s) have a supported producer; {} candidate, {} unresolved "
                      "(only a supported producer is named).".format(
@@ -4632,6 +4675,13 @@ def render_disclosure(root, result):
     else:
         lines.append("[BLANK: no run receipt in {0} names this plan, so the records do not establish what ran]"
                      .format(receipts))
+
+    if scope.get("tries"):
+        lines.append("Before this plan was approved, the records show {}; a methods paragraph should say so. {}".format(
+            tries_line(scope["tries"]), source(receipts)))
+    else:
+        lines.append("[BLANK: the earlier plan revisions and explore runs behind this plan could not be counted "
+                     "from {0}]".format(receipts))
 
     repinned = gate.read_repins(root, digest) if gate else []
     if repinned:
@@ -5440,6 +5490,25 @@ def multiplicity(root, digest):
     rows.sort(key=lambda row: row["ts"])
     return {"plan": digest, "analysis_dir": analysis_dir, "revisions": len(revisions),
             "counts": dict(counts), "rows": rows}
+
+
+def earlier_tries(root, digest):
+    """The counts behind `report` and `disclose`'s one line on what was tried before: earlier plan revisions and
+    explore runs, from `multiplicity`. None when the approval record cannot be read."""
+    try:
+        found = multiplicity(root, digest)
+    except SystemExit:
+        return None
+    counts = found["counts"]
+    return {"revisions": found["revisions"], "explore_before": counts.get("explore before", 0),
+            "explore_after": counts.get("explore after", 0)}
+
+
+def tries_line(tries):
+    """`N earlier plan revision(s) and M explore run(s) before this approval`, plus any explore run after it."""
+    return "{} earlier plan revision(s) and {} explore run(s) before this approval{}".format(
+        tries["revisions"], tries["explore_before"],
+        " (and {} after it)".format(tries["explore_after"]) if tries["explore_after"] else "")
 
 
 def render_multiplicity(result):

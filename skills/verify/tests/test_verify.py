@@ -1037,6 +1037,66 @@ class VerifyTest(unittest.TestCase):
         self.assertIn("No plan-table row, objective, `Inputs:`, `Outputs:`, binding block or scope changed.",
                       self.diff_of(old, new))
 
+    def tried_before(self):
+        """A plan, three explore tries, a revised plan that is then run. The explore receipts are an hour old, past
+        the 5 s window `report` uses for explore runs in the analysis folder. Returns the final plan's hash."""
+        def choice(value):
+            return plan("run `{}`".format(FIT), outputs=self.OUT).replace("| x |", "| {} |".format(value))
+        self.approve(choice("BH 0.1"))
+        self.hook("prompt", {"prompt": "allow explore"})
+        for extra in ("", " --fdr 0.1", " --fdr 0.2"):
+            self.run_cmd("MYCELIUM_EXTRA_EXPLORE=1 python " + FIT + extra)
+        digest = self.approve(choice("BH 0.2"))
+        self.run_cmd("python " + FIT, writes={self.OUT: "x\n"})
+        self.rewrite_receipts(lambda r: r.update(ts=r["ts"] - 3600) if r.get("explore") else None)
+        return digest
+
+    def test_report_prints_one_counts_line_of_earlier_tries(self):  # RS-04, R1 probe 6
+        digest = self.tried_before()
+        out = self.verify("report", digest)
+        line = [x for x in out.splitlines() if "earlier plan revision(s)" in x]
+        self.assertEqual(len(line), 1, out)
+        self.assertIn("1 earlier plan revision(s) and 3 explore run(s) before this approval", line[0])
+        self.assertIn("`multiplicity {}`".format(digest), line[0])
+        self.assertEqual(json.loads(self.verify("report", digest, "--json"))["scope"]["tries"]["explore_before"], 3)
+
+    def test_report_prints_the_counts_line_with_zeros_too(self):  # RS-04: the line is the default, not an alarm
+        digest = self.approve(plan("run `{}`".format(FIT), outputs=self.OUT))
+        self.run_cmd("python " + FIT, writes={self.OUT: "x\n"})
+        out = self.verify("report", digest)
+        self.assertIn("0 earlier plan revision(s) and 0 explore run(s) before this approval", out)
+        self.assertTrue(out.rstrip().endswith("Verify status: CONFORMS"), out)
+
+    def test_an_explain_figure_an_explore_run_drew_blocks(self):  # RS-04, R1 probe 8
+        digest = self.approve(plan("run `{}`".format(FIT), outputs=self.OUT))
+        self.hook("prompt", {"prompt": "allow explore"})
+        self.run_cmd("MYCELIUM_EXTRA_EXPLORE=1 python " + FIT, writes={"scratch/try.png": "png\n"})
+        self.run_cmd("python " + FIT, writes={self.OUT: "x\n"})
+        self.write("analysis/a/A.md", "# a\n<!-- explain\nlog2FC 1.8 | one donor | scratch/try.png\n-->\n")
+        out = self.verify("report", digest)
+        self.assertIn("an explore run drew;", out)
+        self.assertTrue(out.rstrip().endswith("Verify status: DOES_NOT_CONFORM"), out)
+        found = json.loads(self.verify("report", digest, "--json"))["explain"]
+        self.assertEqual(found[0]["verdict"], "figure from an explore run")
+
+    def test_an_explain_figure_no_run_of_this_plan_wrote_is_a_gap(self):  # RS-04
+        digest = self.approve(plan("run `{}`".format(FIT), outputs=self.OUT))
+        self.run_cmd("python " + FIT, writes={self.OUT: "x\n"})
+        self.write("scratch/by_hand.png", "png\n")
+        self.write("analysis/a/A.md", "# a\n<!-- explain\nlog2FC 1.8 | one donor | scratch/by_hand.png\n-->\n")
+        out = self.verify("report", digest)
+        self.assertIn("no run of this plan is recorded as writing it", out)
+        self.assertTrue(out.rstrip().endswith("Verify status: CONFORMS_WITH_GAPS"), out)
+
+    def test_an_explain_figure_a_planned_run_wrote_is_found(self):  # RS-04 control
+        digest = self.approve(plan("run `{}`".format(FIT), outputs="analysis/a/outputs/"))
+        self.run_cmd("python " + FIT, writes={self.OUT: "x\n", "analysis/a/outputs/by_donor.png": "png\n"})
+        self.write("analysis/a/A.md", "# a\n<!-- explain\nlog2FC 1.8 | one donor | outputs/by_donor.png\n-->\n")
+        out = self.verify("report", digest)
+        self.assertNotIn("no run of this plan is recorded as writing it", out)
+        self.assertNotIn("an explore run drew;", out)
+        self.assertEqual(json.loads(self.verify("report", digest, "--json"))["explain"][0]["verdict"], "figure found")
+
     def test_multiplicity_lists_revisions_and_runs_before_the_selected_plan(self):
         def choice(text, value):
             return plan("run `{}`".format(FIT)).replace("| x |", "| {} |".format(value)) + "\n" + text
@@ -4384,6 +4444,22 @@ class CitationsAndDisclosureTest(unittest.TestCase):
         # What the records cannot show is marked, not guessed.
         self.assertIn("[BLANK: no DOI, PMID or arXiv ID was found in the checked documents", out)
         self.assertIn("[BLANK: no re-pin record at .mycelium-extra/repins/{}.jsonl".format(digest), out)
+
+    def test_disclose_states_the_earlier_tries_in_one_sentence(self):  # RS-04, R1 probe 6
+        def choice(value):
+            return plan("run `{}`".format(FIT), outputs=self.OUT).replace("| x |", "| {} |".format(value))
+        self.approve(choice("BH 0.1"))
+        self.hook("prompt", {"prompt": "allow explore"})
+        for extra in ("", " --fdr 0.1", " --fdr 0.2"):
+            self.run_cmd("MYCELIUM_EXTRA_EXPLORE=1 python " + FIT + extra)
+        digest = self.approve(choice("BH 0.2"))
+        self.run_cmd("python " + FIT, writes={self.OUT: "x\n"})
+        self.rewrite_receipts(lambda r: r.update(ts=r["ts"] - 3600) if r.get("explore") else None)
+        out = self.verify("disclose", digest, "--analysis-dir", "analysis/a")
+        named = [x for x in out.splitlines() if "explore run(s)" in x]
+        self.assertEqual(len(named), 1, out)
+        self.assertIn("1 earlier plan revision(s) and 3 explore run(s)", named[0])
+        self.assertTrue(named[0].rstrip().endswith("[source: .mycelium-extra/receipts.jsonl]"), named[0])
 
     def test_disclose_blanks_the_execution_sentence_when_nothing_ran(self):
         digest = self.approve(plan("run `{}`".format(FIT)))
