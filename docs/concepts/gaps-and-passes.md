@@ -15,7 +15,7 @@ A gap is evidence the records could not establish. It is not a failure (nothing 
 - the record is too weak to say (an input pinned by size and time only, an output whose producer is only a candidate, an exit status the host did not report);
 - something ran that the plan does not describe (a run with no matched launch, a step outside an exact-execution plan).
 
-Failures are different. A failed run, an edited script, a changed input or a claim its cell contradicts is a **block**. A block is evidence of a problem, and a gap is the absence of evidence.
+Failures are different. A failed run, a script edited after its run, a changed input or a claim its cell contradicts is a **block**. A block is evidence of a problem, and a gap is the absence of evidence.
 
 ## Where gaps appear
 

@@ -6,7 +6,7 @@ New to it? Start with [Tier 3](usage.md#tier-3-verify-reportable-work). **Full d
 
 ![Conformity uses CONFORMS, CONFORMS_WITH_GAPS or DOES_NOT_CONFORM. Qualification separately uses qualified or not qualified and lists its dimensions. Neither assesses scientific validity.](figures/independent-assessments.svg)
 
-These are the exact recorded vocabularies, not a combined health score. Read the reasons and missing evidence even when the conformity line reads CONFORMS.
+These are the exact recorded vocabularies, not a combined health score. Read the qualification, the reasons and the missing evidence even when the legacy status line reads CONFORMS.
 
 For an optional practice exercise, use `/mycelium-extra:verify exercise`, then `exercise reveal` after your answer. These labelled synthetic records are printed only; nothing is saved. See [the exercise](https://github.com/mdmanurung/mycelium-extra/blob/main/docs/exercise.md#quick-synthetic-review).
 
@@ -46,7 +46,7 @@ Below the rows, the report lists:
 
 The report ends with one of three statuses.
 
-- **`DOES_NOT_CONFORM`:** a *block*, such as a failed run, a failed required check, an edited script, a changed input, an output older than the approval, a lint finding neither fixed nor waived, a claim its cell contradicts, or a claim read from an explore run.
+- **`DOES_NOT_CONFORM`:** a *block*, such as a failed run, a failed required check, a script edited after its run, a changed input, an output older than the approval, a lint finding neither fixed nor waived, a claim its cell contradicts, or a claim read from an explore run.
 - **`CONFORMS_WITH_GAPS`:** no block, but something the records cannot show, such as a missing exit status, an unattributed output, a retry that changed the command, or a tool that was not installed.
 - **`CONFORMS`:** no block and no gap.
 
@@ -67,6 +67,10 @@ Separately, `report` says whether the records are complete enough to report from
 | no blocking finding / no open gap | the report has none |
 
 A `qualified` run is always `CONFORMS`; the reverse does not hold. `--require-reportable` exits 3 when a run is not qualified.
+
+In CI, pass `--require-reportable` to `report` or `write`. Without it both exit 0 whatever the status, `DOES_NOT_CONFORM` included, so a CI job that only checks the exit code passes a blocked run. With it, `write` saves the record first and then exits 3.
+
+Every file a check reads goes in `test_paths`. The gate pins the bytes of each file listed there.
 
 ## What it writes
 

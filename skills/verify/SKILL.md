@@ -1,6 +1,6 @@
 ---
 name: verify
-description: "After an approved grill plan has run, check what ran against the plan and, once the user confirms, write provenance. Subcommands: exercise, list, report, write, disclose, diff, stale, status, multiplicity, explore, runs, refs, reproduce, knobs. Not for planning (grill) or code quality (Mycelium's review)."
+description: "After an approved grill plan has run, check what ran against the plan and, once the user confirms, write provenance. Subcommands: exercise, list, report, write, disclose, crate, diff, stale, status, multiplicity, explore, runs, refs, reproduce, knobs. Not for planning (grill) or code quality (Mycelium's review)."
 ---
 
 # Mycelium Extra: Verify
