@@ -3757,6 +3757,19 @@ class QualificationTest(unittest.TestCase):
         self.assertIn("no file under the declared output", dims["lineage"][1])
         self.assertEqual(record["overall"], "not qualified")
 
+    def lineage_reason(self, files):
+        digest = self.approve(plan("run `{}`".format(FIT), outputs="analysis/a/outputs/"))
+        self.run_cmd("python " + FIT, writes=dict(("analysis/a/outputs/" + f, "x\n") for f in files))
+        dims, _ = self.qual(digest)
+        self.assertEqual(dims["lineage"][0], "established", dims["lineage"])
+        return dims["lineage"][1]
+
+    def test_the_lineage_reason_counts_files_and_declared_words_apart(self):  # RC-07
+        self.assertIn("3 file(s) under 1 declared output(s)", self.lineage_reason(("a.tsv", "b.tsv", "c.tsv")))
+
+    def test_the_lineage_reason_for_one_file_under_one_word(self):  # control
+        self.assertIn("1 file(s) under 1 declared output(s)", self.lineage_reason(("a.tsv",)))
+
     def test_the_decision_log_appended_after_approval_is_not_an_output_gap(self):
         digest = self.approve(plan("run `{}`".format(FIT), outputs="analysis/a/"))
         self.run_cmd("python " + FIT, writes={"analysis/a/outputs/r.tsv": "x\n",
@@ -4546,6 +4559,28 @@ class CitationsAndDisclosureTest(unittest.TestCase):
         # What the records cannot show is marked, not guessed.
         self.assertIn("[BLANK: no DOI, PMID or arXiv ID was found in the checked documents", out)
         self.assertIn("[BLANK: no re-pin record at .mycelium-extra/repins/{}.jsonl".format(digest), out)
+
+    def test_disclose_cites_the_committed_bundle_so_a_clone_can_check_it(self):  # RC-10, R3b-10
+        digest, _ = self.claims_run("- 48 | outputs/numbers.json qc.n | donors")
+        self.verify("write", digest, "--analysis-dir", "analysis/a")
+        out = self.verify("disclose", digest, "--analysis-dir", "analysis/a")
+        clone = self.root + "-clone"
+        shutil.copytree(self.root, clone, ignore=shutil.ignore_patterns(".mycelium-extra"))
+        self.addCleanup(shutil.rmtree, clone, True)
+        bundle = [c for c in re.findall(r"\[source: ([^\]\s]+)", out) if "/provenance/" in c]
+        self.assertIn("analysis/a/provenance/plan-{}.md".format(digest), bundle)
+        self.assertIn("analysis/a/provenance/evidence-{}.json".format(digest), bundle)
+        for path in bundle:
+            self.assertTrue(os.path.isfile(os.path.join(clone, path)), path)
+        # The approval record still backs the script pins, which the bundle does not hold.
+        self.assertIn("[source: .mycelium-extra/approvals/{}.json]".format(digest), out)
+
+    def test_disclose_with_no_bundle_keeps_every_local_citation(self):  # control for the test above
+        digest, _ = self.claims_run("- 48 | outputs/numbers.json qc.n | donors")
+        out = self.verify("disclose", digest, "--analysis-dir", "analysis/a")
+        self.assertNotIn("/provenance/", out)
+        self.assertIn("[source: .mycelium-extra/approvals/{}.json frozen plan text]".format(digest), out)
+        self.assertIn("[source: .mycelium-extra/receipts.jsonl]", out)
 
     def test_disclose_states_the_earlier_tries_in_one_sentence(self):  # RS-04, R1 probe 6
         def choice(value):

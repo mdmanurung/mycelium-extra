@@ -4190,8 +4190,8 @@ def qualify(root, result):
                      for r in rows if r["strength"] != "supported" or r["explore"]]
         if words and not rows and not problems:
             problems.append("no file under the declared output(s) was written under this approval")
-        add("lineage", problems, "{} of {} declared output(s) have a supported producer (a matched attempt saw each "
-                                 "change)".format(len(rows), len(rows)))
+        add("lineage", problems, "{} file(s) under {} declared output(s) have a supported producer (a matched attempt "
+                                 "saw each change)".format(len(rows), len(words or [])))
 
     binding = [v for v in result.get("validation") or [] if v["required"]]
     if not binding:
@@ -4692,6 +4692,16 @@ def render_disclosure(root, result):
     receipts = os.path.join(".mycelium-extra", "receipts.jsonl")
     repins = os.path.join(".mycelium-extra", "repins", digest + ".jsonl")
     checked = "verify report for plan {} run on {}".format(digest, time.strftime("%Y-%m-%d %H:%M %z"))
+
+    def bundled(name, fallback):
+        """The committed bundle file `<analysis>/provenance/<name>-<hash>.<ext>` when `verify write` saved it, so
+        a clone without `.mycelium-extra/` can open the cited file; else the local path `fallback`."""
+        rel = os.path.normpath(os.path.join(result.get("analysis_dir") or ".", "provenance", name.format(digest)))
+        return rel if result.get("analysis_dir") and os.path.isfile(os.path.join(root, rel)) else fallback
+
+    plan_file = bundled("plan-{}.md", approval)
+    evidence_file = bundled("evidence-{}.json", receipts)
+    env_file = bundled("env-{}.txt", receipts)
     lines = ["# AI-use disclosure draft for plan " + digest, "",
              "## Each line below is one sentence and ends with the record it came from; fill in every "
              "`[BLANK: ...]` from what you know, and delete whatever you do not want to send", ""]
@@ -4708,7 +4718,7 @@ def render_disclosure(root, result):
     if steps:
         lines.append("The approved plan set out {0} step(s): {1}. {2}".format(
             len(steps), "; ".join(steps[:8]) + (" and {} more".format(len(steps) - 8) if len(steps) > 8 else ""),
-            source(approval, "frozen plan text")))
+            source(plan_file, "frozen plan text")))
     else:
         lines.append("[BLANK: the approval record at {0} names no plan step]".format(approval))
 
@@ -4735,7 +4745,7 @@ def render_disclosure(root, result):
         lines.append("The gate recorded {0} run(s) of the plan's steps under this approval: {1} with a matched "
                      "launch, {2} unmatched, {3} ambiguous, {4} from before launch matching was recorded. {5}"
                      .format(result["runs"], launch.get("matched", 0), launch.get("unmatched", 0),
-                             launch.get("ambiguous", 0), launch.get("legacy", 0), source(receipts)))
+                             launch.get("ambiguous", 0), launch.get("legacy", 0), source(evidence_file)))
     else:
         lines.append("[BLANK: no run receipt in {0} names this plan, so the records do not establish what ran]"
                      .format(receipts))
@@ -4757,7 +4767,7 @@ def render_disclosure(root, result):
 
     if result.get("envs"):
         lines.append("{0} conda environment(s) used by these runs were recorded with their package versions. {1}"
-                     .format(len(result["envs"]), source(receipts)))
+                     .format(len(result["envs"]), source(env_file)))
     else:
         lines.append("[BLANK: no conda environment was recorded for these runs, so tool versions other than the "
                      "plugin's are not in the records]")
