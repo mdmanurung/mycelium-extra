@@ -3846,6 +3846,7 @@ class AttemptEvidenceTest(unittest.TestCase):
         self.post(tool_use_id="t1", hook_event_name="PostToolUse")
         self.assertEqual(self.receipts()[0]["exit_status"], 0)
 
+    @unittest.skipIf(hasattr(os, "geteuid") and os.geteuid() == 0, "root reads a mode-0 file")
     def test_an_unreadable_lockfile_or_script_still_gets_a_receipt(self):
         self.write("requirements.txt", "pandas\n")
         self.write("analysis/x.py", "pass\n")
@@ -3858,6 +3859,7 @@ class AttemptEvidenceTest(unittest.TestCase):
         self.assertEqual(receipt["lockfiles"][0]["skipped"], "unreadable")
         self.assertEqual(receipt["script"]["skipped"], "unreadable")
 
+    @unittest.skipIf(hasattr(os, "geteuid") and os.geteuid() == 0, "root reads a mode-0 file")
     def test_fingerprint_of_an_unreadable_file_is_a_skip_not_a_crash(self):
         sys.path.insert(0, os.path.dirname(GATE))
         import gate
