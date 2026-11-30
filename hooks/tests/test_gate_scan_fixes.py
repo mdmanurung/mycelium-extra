@@ -546,14 +546,15 @@ class ScanFixTest(unittest.TestCase):
         notice = self.hook("stop", {"last_assistant_message": text})
         digest = notice["systemMessage"].split("approve plan ")[1][:8]
         self.hook("prompt", {"prompt": "approve plan " + digest})
+        return digest
 
     # RS-03 (1.0 review R2b-S1, N2, N3, R6-14): the run limit, the lock, the receipt journal and the clean-tree line
     def launch(self, command, call):
         return self.hook("tool", {"tool_name": "Bash", "tool_input": {"command": command}, "tool_use_id": call})
 
-    def report(self, command, call):
+    def report(self, command, call, code=0):
         return self.hook("post", {"hook_event_name": "PostToolUse", "tool_name": "Bash", "tool_use_id": call,
-                                  "tool_input": {"command": command}, "tool_response": {"stdout": "1", "exit_code": 0}})
+                                  "tool_input": {"command": command}, "tool_response": {"stdout": "1", "exit_code": code}})
 
     def test_rs03_a_launch_whose_post_has_not_arrived_counts_toward_the_run_limit(self):
         self.touch("analysis/x.py")
@@ -603,6 +604,81 @@ class ScanFixTest(unittest.TestCase):
             with mock.patch.object(gate, "git_state", return_value={"head": "a" * 12, "dirty": True}):
                 lines = gate.limit_changes(self.root, runs, {"bytes": 0, "deadline": 0}, {})
             self.assertEqual(any("clean tree" in line for line in lines), said, before)
+
+    # RS-09 (1.0 review R4-02, R4-06, R4-12, R4-13, R4-18, R2a N4): first-use messages
+    def reason_of(self, reply):
+        return reply["hookSpecificOutput"]["permissionDecisionReason"]
+
+    def test_rs09_the_deny_names_approvals_given_in_other_sessions(self):
+        self.touch("analysis/x.py")
+        digest = self.approve_plan(PLAN)  # session s1 holds it; approvals stay session-bound (UD-09)
+        other = self.reason_of(self.hook("tool", {"tool_name": "Bash", "tool_input": {"command": "python3 analysis/x.py"}},
+                                         session="s2"))
+        self.assertIn("Active approved plans (last 24 h): none.", other)
+        self.assertRegex(other, r"another session[^\n]*" + digest)
+        self.assertIn("types `approve` in this session", other)
+        self.touch("analysis/y.py")  # the session that holds the approval gets no such line
+        mine = self.reason_of(self.bash("python3 analysis/y.py"))
+        self.assertIn("Active approved plans (last 24 h): " + digest + ".", mine)
+        self.assertNotIn("another session", mine)
+
+    def test_rs09_a_second_approve_says_the_plan_is_already_approved(self):
+        digest = self.approve_plan(PLAN)
+        message = self.hook("prompt", {"prompt": "approve"})["systemMessage"]
+        self.assertIn(digest + " is already approved; nothing to do", message)
+        self.assertNotIn("not waiting", message)
+
+    def test_rs09_the_post_notice_says_a_run_failed(self):
+        self.touch("analysis/x.py")
+        self.approve_plan(PLAN)
+        failed = self.report("python3 analysis/x.py", "c1", code=127)["systemMessage"]
+        self.assertIn("run receipt recorded: python3 (plan ", failed.split("\n")[0])
+        self.assertIn("failed (exit 127)", failed.split("\n")[0])
+        self.assertNotIn("failed", self.report("python3 analysis/x.py", "c2", code=0)["systemMessage"])
+
+    def test_rs09_a_bare_focus_word_gets_the_documented_shape(self):
+        self.touch("analysis/demo/a.py")
+        for prompt in ("focus demo", "focus", "focus demo."):
+            reply = self.hook("prompt", {"prompt": prompt})
+            self.assertEqual(reply["decision"], "block", prompt)
+            self.assertIn("focus analysis/<name>", reply["reason"])
+        self.assertIn("Did you mean `focus analysis/demo`?", self.hook("prompt", {"prompt": "focus demo"})["reason"])
+        self.assertNotIn("Did you mean", self.hook("prompt", {"prompt": "focus nothing"})["reason"])
+        for prose in ("focus on the DE results please", "focus status", "focus end"):
+            reply = self.hook("prompt", {"prompt": prose})
+            self.assertNotIn("focus analysis/<name>", json.dumps(reply), prose)
+
+    def test_rs09_a_deny_names_the_target_once(self):
+        self.touch("analysis/a.py", "analysis/run.sh")
+        for command in ("uv run --script analysis/a.py", "cat analysis/run.sh | bash", "./analysis/run.sh"):
+            lines = [ln for ln in self.reason_of(self.bash(command)).split("\n") if ln.startswith("  - ")]
+            self.assertEqual(len(lines), 1, command)
+            words = lines[0][4:].split()
+            self.assertEqual(len(words), len(set(words)), lines[0])
+
+    def test_rs09_a_cut_ends_at_a_word_not_in_the_middle_of_one(self):
+        text = "record its path with the init skill and then re-verify"
+        for limit in range(12, len(text)):
+            cut = gate.clean(text, limit)
+            if cut != text:
+                self.assertTrue(cut.endswith("\u2026"), cut)
+                self.assertTrue(text.startswith(cut[:-1]), cut)
+                self.assertTrue(text[len(cut) - 1:len(cut)] in (" ", ""), (limit, cut))
+        wide = " ".join(["word"] * 60)
+        self.assertTrue(gate.fit(wide).endswith("word\u2026"), gate.fit(wide)[-12:])
+        self.assertEqual(gate.clean("x" * 80, 20), "x" * 19 + "\u2026")  # one long word is still cut hard
+
+    def test_rs09_the_lint_line_prints_a_repeated_note_once_and_keeps_the_action(self):
+        note = "not checked (`scilintr` not found. See init --tools.)"
+        self.assertEqual(gate.lint_summary({1: note, 2: note, 3: note}), "steps 1, 2, 3: " + note)
+        self.assertEqual(gate.lint_summary({1: "clean", 2: "1 open (x)"}), "step 2: 1 open (x)")
+        self.assertEqual(gate.lint_summary({1: "clean"}), "clean")
+        self.assertEqual(gate.lint_summary({1: note, 2: "1 open (x)"}), "step 1: " + note + "; step 2: 1 open (x)")
+        gap = ("`scilintr` not found. Install it (`pip install scilintr`) and re-verify, or record its path with the "
+               "init skill (`--tools --scilintr PATH`).")
+        self.assertEqual(gate.lint_gap_text("scilintr (Python) not checked: " + gap),
+                         "`scilintr` not found. See init --tools.")
+        self.assertEqual(gate.lint_gap_text("`/nonexistent/scilintr` not found. Install it"), "`/nonexistent/scilintr` not found.")
 
     # RS-02 (1.0 review R2b-S4): Claude Code's Monitor tool runs a shell command, so it is gated like Bash
     def launcher(self, event, payload):

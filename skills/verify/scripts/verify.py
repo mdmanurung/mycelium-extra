@@ -4257,8 +4257,15 @@ def render_scope(result):
 
 
 def cut(text, limit=120):
+    """`text` squashed to one line and shortened to `limit` characters, cut at a space when that keeps at least half
+    of the room, so a row never ends in half a word."""
     text = squash(text)
-    return text if len(text) <= limit else text[:limit - 1].rstrip() + "\u2026"
+    if len(text) <= limit:
+        return text
+    head = text[:limit - 1]
+    if text[limit - 1:limit] != " " and " " in head and len(head.rsplit(" ", 1)[0]) >= limit // 2:
+        head = head.rsplit(" ", 1)[0]
+    return head.rstrip() + "\u2026"
 
 
 def render_summary(result, saved=False):

@@ -191,7 +191,15 @@ class WhereTest(unittest.TestCase):
         touch(path, text)
         state = wh.verify_state(self.folder, now)
         self.assertEqual((state["state"], state["line"]), ("nonconforming", "Verified 2 h ago: DOES_NOT_CONFORM."))
-        self.assertIn("Run /mycelium-extra:verify", self.card())
+        self.assertIn("Run /mycelium-extra:verify", self.card())  # no saved report to read the blocker from
+        # RS-09 (R4-09): verify's own Next row names the blocker, so `where` carries it into DO NEXT
+        touch(self.p("provenance", "verify-bbbb.md"), "# Verify plan bbbb: DOES_NOT_CONFORM\n\n"
+              "Ran as planned  no: 2 of 3 steps ran  \nNext            fix the first blocker: 03_summary.R failed (exit 127).  \n")
+        card = self.card()
+        self.assertIn("1. fix the first blocker: 03_summary.R failed (exit 127).", card)
+        self.assertNotIn("Nothing pending", card)
+        self.assertEqual(wh.verify_state(self.folder, now)["next"], "fix the first blocker: 03_summary.R failed (exit 127).")
+        os.remove(self.p("provenance", "verify-bbbb.md"))
         touch(path, text.replace("DOES_NOT_CONFORM", "CONFORMS"))
         budget = wh.Budget()
         budget.count = budget.cap  # the step walks used it up

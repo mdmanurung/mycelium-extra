@@ -1123,12 +1123,12 @@ class GateTest(unittest.TestCase):
         self.assertIn("plan {} approved".format(second), result["systemMessage"])
         self.assertIsNone(self.bash("python analysis/x.py"))
         result = self.hook("prompt", {"prompt": "approve"})  # the last card is approved; the older one is not taken
-        self.assertIn("nothing approved", result["systemMessage"])
-        self.assertIn(first, result["systemMessage"])
+        self.assertIn("plan {} is already approved; nothing to do".format(second), result["systemMessage"])  # RS-09
+        self.assertIn("still waiting in this session: " + first, result["systemMessage"])
         third = show(PLAN.replace("READY", "READY_WITH_ASSUMPTIONS").replace("analysis/x.py", "analysis/x.py "))
         self.assertIn("plan {} approved".format(third), self.hook("prompt", {"prompt": "Approve plan."})["systemMessage"])
         self.assertIn("approved", self.hook("prompt", {"prompt": "approve plan " + first})["systemMessage"])
-        self.assertIn("nothing approved", self.hook("prompt", {"prompt": "Approve."})["systemMessage"])  # none left
+        self.assertIn("is already approved; nothing to do", self.hook("prompt", {"prompt": "Approve."})["systemMessage"])  # none left
 
     def test_parking_an_idea_leaves_a_waiting_plan_approvable(self):
         # the idea skill writes under todo/ and replies in one line while a card waits

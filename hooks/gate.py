@@ -2171,12 +2171,23 @@ EVIDENCE_TAG = re.compile(r"\s*\[(agent-derived|agent-asserted|human-stated)[^\]
 TAG_WORD = {"agent-derived": "derived", "agent-asserted": "asserted", "human-stated": "stated"}
 
 
+def cut_words(text, limit):
+    """`text` shortened to `limit` characters with a closing ellipsis, cut at a space when that keeps at least half
+    of the room: `record its path with the init skill` never ends `record its pat`. One long word is cut hard."""
+    if len(text) <= limit:
+        return text
+    head = text[:limit - 1]
+    if text[limit - 1:limit] != " " and " " in head and len(head.rsplit(" ", 1)[0]) >= limit // 2:
+        head = head.rsplit(" ", 1)[0]
+    return head.rstrip() + "\u2026"
+
+
 def clean(text, limit=CARD_CELL):
     """Plan text made safe to quote: no control or ANSI characters, no markup, no `approve plan`
     phrase (only the card's last line may offer one), one line, shortened."""
     text = " ".join(CONTROL.sub(" ", text).replace("`", "").replace("**", "").split())
     text = APPROVE_WORDS.sub("approve-plan", text)
-    return text if len(text) <= limit else text[:limit - 1].rstrip() + "\u2026"
+    return cut_words(text, limit)
 
 
 def comparison_text(text):
@@ -2473,7 +2484,7 @@ def names_plain(items, short):
 
 
 def fit(line):
-    return line if len(line) <= CARD_WIDTH else line[:CARD_WIDTH - 1].rstrip() + "\u2026"
+    return cut_words(line, CARD_WIDTH)
 
 
 def load_verify():
@@ -2531,10 +2542,29 @@ def lint_bullets(root, rows, config):
             out[num] = "{} open ({}){}".format(sum(mine.values()), ", ".join(
                 "{} {}".format(r, n) if n > 1 else r for r, n in mine.most_common(3)), extra)
         elif unchecked:
-            out[num] = "not checked ({}){}".format(re.sub(r"^scilintr(?: \(\w+\))? (?:not checked:? ?)?", "", unchecked[0])[:90], extra)
+            out[num] = "not checked ({}){}".format(lint_gap_text(unchecked[0]), extra)
         else:
             out[num] = "clean" + extra
     return out
+
+
+def lint_gap_text(gap):
+    """A lint gap as one short clause: its first sentence, and where the way out is. The gap's full text is in the
+    verify report; cutting it at a fixed length used to drop the action (`or record its pat`)."""
+    text = re.sub(r"^scilintr(?: \(\w+\))? (?:not checked:? ?)?", "", gap)
+    first = re.split(r"(?<=\.)\s", text, 1)[0]
+    return first + (" See init --tools." if "--tools" in text else "")
+
+
+def lint_summary(lint):
+    """The compact card's lint line from {step number: note}: `clean`, or each step's note, with one note shared by
+    several steps printed once."""
+    notes = collections.OrderedDict((num, value) for num, value in lint.items() if value != "clean")
+    if not notes:
+        return "clean"
+    if len(notes) > 1 and len(set(notes.values())) == 1:
+        return "steps {}: {}".format(", ".join(str(num) for num in notes), next(iter(notes.values())))
+    return "; ".join("step {}: {}".format(num, value) for num, value in notes.items())
 
 
 def amendment_card(root, config, digest, text, record, paths, commands, outputs, pins, scripts, rows, short, quote,
@@ -2883,8 +2913,7 @@ def procedure_card(root, text, config, digest, pins, outside, previous, scripts,
             "{} file{}".format(kinds["file"], "" if kinds["file"] == 1 else "s") if kinds["file"] else ""]))
         compact.append("Runs".ljust(10) + grants + " \u00b7 any arguments \u00b7 " + counts)
     if lint:
-        notes = ["step {}: {}".format(num, value) for num, value in lint.items() if value != "clean"]
-        compact.append(" " * 10 + "lint: " + ("; ".join(notes) if notes else "clean"))
+        compact.append(" " * 10 + "lint: " + lint_summary(lint))
     compact += lines[steps_end:can_run_at - 1]
     compact += [line for line in lines[reads_at + 2:cover_at] if broad or not line.startswith("P = ")]
     if script_diff_lines:
@@ -3653,7 +3682,8 @@ def on_tool(event, root, config):
     hashes = ", ".join(r["hash"] for r in approvals) or "none"
     lines = ["mycelium-extra gate: blocked because no active approved plan covers this run."]
     for label, paths in blocked:
-        lines.append("  - {}{}".format(label, (" " + ", ".join(paths)) if paths else ""))
+        lines.append("  - {}".format(", ".join(paths) if label in paths else
+                                     label + ((" " + ", ".join(paths)) if paths else "")))
     for wrapped in wrap_blocked:
         lines.append("An `sbatch --wrap` payload is covered only when one approved plan names both sbatch and "
                      "what the payload runs ({}); plans that cover them separately do not count.".format(
@@ -3668,6 +3698,13 @@ def on_tool(event, root, config):
                      "resolved by the gate, so it is read as written and no plan covers it. Write each script "
                      "path literally.")
     lines.append("Active approved plans (last {} h): {}.".format(config["approval_hours"], hashes))
+    session = event.get("session_id") or ""
+    elsewhere = [r["hash"] for r in (active_approvals(root, config) or []) if r.get("session_id") != session and (
+        r["hash"] not in [a["hash"] for a in approvals])]
+    if elsewhere:  # approvals stay session-bound (UD-09): say where the missing one is, and the way out
+        lines.append("Approved in another session (last {} h): {}. An approval holds only in the session that gave it. "
+                     "Ask the agent to show the plan again, and the user types `approve` in this session.".format(
+                         config["approval_hours"], ", ".join(sorted(set(elsewhere)))))
     lines.append("Present a plan whose plan table names these paths (prose, Evidence, and Source "
                  "citations do not count) and that ends with the grill status line; "
                  "the user approves it by typing `approve`. Do not work around this "
@@ -4283,6 +4320,17 @@ def on_prompt(event, root, config):
                 return {"decision": "block", "reason": str(error)}
             return {"systemMessage": message,
                     "hookSpecificOutput": {"hookEventName": "UserPromptSubmit", "additionalContext": message}}
+    bare = re.match(r"^\s*focus(?:\s+(?:switch\s+)?(\S+))?\s*[.!]?\s*$", prompt, re.IGNORECASE)
+    if bare and not focus_module().VERB.match(prompt):  # `focus demo`, `focus`: say the shape instead of nothing
+        module = focus_module()
+        word = (bare.group(1) or "").rstrip(".!")
+        near = ["{}/{}".format(top, word) for top in module.roots_of(config)
+                if word and re.fullmatch(module.PART, word) and os.path.isdir(os.path.join(root, top, word))]
+        reason = ("mycelium-extra: nothing changed. `focus` needs a folder with a slash, such as `focus analysis/<name>` "
+                  "(also `focus status`, `focus end`, `focus switch <folder>`).")
+        if near:
+            reason += " Did you mean `focus {}`?".format(near[0])
+        return {"decision": "block", "reason": reason}
     if re.match(r"\s*where\b", prompt, re.IGNORECASE):
         card = where_card(event, root, config, prompt)
         if card:
@@ -4423,6 +4471,13 @@ def prompt_commands(event, root, config):
         at = record.get("approved_at") if isinstance(record, dict) else None
         return isinstance(at, (int, float)) and not isinstance(at, bool) and at >= (p.get("ts") or 0)
     waiting = [p for p in pending if plan_ready(p) and not p.get("invalid") and not approved_since_shown(p)]
+    if match.group(1) is None and pending and pending[-1] not in waiting and plan_ready(pending[-1]) and (
+            not pending[-1].get("invalid") and approved_since_shown(pending[-1])):
+        message = "mycelium-extra: plan {} is already approved; nothing to do.{}".format(
+            pending[-1]["hash"], " Other plans still waiting in this session: {}.".format(
+                ", ".join(p["hash"] for p in waiting)) if waiting else "")
+        return {"systemMessage": message,
+                "hookSpecificOutput": {"hookEventName": "UserPromptSubmit", "additionalContext": message}}
     if match.group(1) is None and not (pending and pending[-1] in waiting):
         message = ("mycelium-extra: nothing approved. `approve` takes the plan shown last, and it is not waiting "
                    "(pending in this session: {}). Show the plan again, or send `approve plan <hash>`.".format(known))
@@ -4938,8 +4993,9 @@ def on_post(event, root, config):
         add_git_states(root, receipt, git is not None)
         append_line(state_path(root, "receipts.jsonl"), receipt)
         what = "{} job {}".format(label, receipt["job_id"]) if receipt.get("job_id") else label
-        notes.append("{} ({})".format(what, "plan " + receipt["plans"][-1] if records
-                                      else "explore run" if explore else "no approved plan"))
+        failed = ", failed (exit {})".format(status) if isinstance(status, int) and not isinstance(status, bool) and status else ""
+        notes.append("{} ({}){}".format(what, "plan " + receipt["plans"][-1] if records
+                                        else "explore run" if explore else "no approved plan", failed))
     result = {"systemMessage": "mycelium-extra: run receipt recorded: {}.".format("; ".join(notes))}
     if coverage:
         result["systemMessage"] += "\nmycelium-extra: coverage: " + "; ".join(sorted(set(coverage))) + "."

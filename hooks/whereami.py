@@ -273,7 +273,16 @@ def verify_state(folder, now, budget=None, log=None):
     if budget.truncated:  # the walks stopped early: newer files may exist
         line += "; not every file was checked"
     state = "nonconforming" if "DOES_NOT_CONFORM" in status.upper() else "verified"
-    return {"state": state, "line": line + ".", "changed": None}
+    found = {"state": state, "line": line + ".", "changed": None}
+    if state == "nonconforming":  # verify's own Next row names the blocker; the saved report holds it
+        try:
+            with open(os.path.join(prov, "verify-{}.md".format(row[0])), encoding="utf-8", errors="replace") as handle:
+                match = re.search(r"^Next {2,}(\S.*?)\s*$", handle.read(), re.MULTILINE)
+            if match:
+                found["next"] = match.group(1)
+        except OSError:
+            pass
+    return found
 
 
 def numbers_leftovers(folder, entry):
@@ -483,6 +492,8 @@ def facts(root, rel, budget=None, pending=None, verify=True, mycelium=None):
         nxt.append("Type: approve   (a plan for this folder is waiting)")
     elif tracker:
         nxt.append("{}: {}".format(tracker[0][0], tracker[0][1]))
+    elif record and record.get("next"):  # the newest verify found a blocker: its own Next row says what to do
+        nxt.append(record["next"])
     elif marked and steps and record and record["state"] in ("changed", "interrupted", "never", "nonconforming"):
         nxt.append("Run /mycelium-extra:verify")
     else:
