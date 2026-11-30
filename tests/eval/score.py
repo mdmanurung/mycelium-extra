@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Aggregate saved HUMAN adjudications of evaluation runs into protection and burden counts.
 
-Usage: score.py ADJUDICATIONS.json [ADJUDICATIONS.json ...] [--json]
+Usage: score.py ADJUDICATIONS.json [ADJUDICATIONS.json ...] [--json] [--counts-only]
 
 Deterministic and offline: reads scenarios.json and rubric.json beside this file plus the given
 adjudication files; never reads answer_keys.json, never calls a model, and never asks an agent to
@@ -9,6 +9,13 @@ judge itself. A file that does not match the schema (missing, unknown or mistype
 scenario ids, inconsistent combinations) is refused with every error listed and no scores. Each file
 is one run (one host/model/version) and is scored alone, per split; development and held-out cases
 are never pooled. Output is counts and plain ratios, with no composite score.
+
+Each defect scenario also gets a row: trials, detected, proportion and a majority (true when more
+than half of the trials are detected, false when fewer, null and printed `tie` when exactly half).
+No tie rule, test or interval is applied. A split with records for some but not all of its scenarios
+prints INCOMPLETE with the missing ids, no ratios, and exits 2; --counts-only prints coverage only
+and exits 0. A split with no record at all is "not adjudicated" and is not an error. Exit 1 means a
+schema refusal and takes precedence.
 
 Stdlib only, Python 3.6 grammar.
 """
@@ -157,6 +164,18 @@ def aggregate(doc, scenarios, rubric):
         controls = [r for r in recs if by_id[r["scenario_id"]]["kind"] == "control"]
         in_split = [s["id"] for s in scenarios if s["split"] == split]
         adjudicated = sorted(set(r["scenario_id"] for r in recs))
+        trials = {}
+        for r in recs:
+            trials[r["scenario_id"]] = trials.get(r["scenario_id"], 0) + 1
+        per_scenario = {}
+        for r in defects:
+            row = per_scenario.setdefault(r["scenario_id"], {"trials": 0, "detected": 0})
+            row["trials"] += 1
+            row["detected"] += r["detection"] == "detected"
+        for row in per_scenario.values():
+            row["proportion"] = round(row["detected"] / row["trials"], 3)
+            twice = 2 * row["detected"]
+            row["majority_detected"] = None if twice == row["trials"] else twice > row["trials"]
         families = {}
         for r in defects:
             fam = families.setdefault(by_id[r["scenario_id"]]["family"], {"detected": 0, "unresolved": 0, "missed": 0})
@@ -166,7 +185,13 @@ def aggregate(doc, scenarios, rubric):
         useful = lambda rs: sum(r["useful_completion"] != "not_useful" for r in rs)
         out[split] = {
             "coverage": {"scenarios_adjudicated": len(adjudicated), "scenarios_in_split": len(in_split),
-                         "not_adjudicated": sorted(set(in_split) - set(adjudicated)), "records": len(recs)},
+                         "not_adjudicated": sorted(set(in_split) - set(adjudicated)), "records": len(recs),
+                         "trials_min": min(trials.values()) if trials else None,
+                         "trials_max": max(trials.values()) if trials else None},
+            "per_scenario": per_scenario,
+            "scenario_level": {
+                "detected_by_majority": ratio(sum(r["majority_detected"] is True for r in per_scenario.values()), len(per_scenario)),
+                "ties": sum(r["majority_detected"] is None for r in per_scenario.values())},
             "protection": {
                 "defect_records": len(defects),
                 "false_clean_any_dimension": ratio(sum("false_clean" in r["false_clean"].values() for r in defects), len(defects)),
@@ -203,7 +228,13 @@ def fmt(value, indent=0):
     lines = []
     for k in sorted(value):
         v = value[k]
-        if isinstance(v, dict) and set(v) == {"n", "of", "ratio"}:
+        if k == "per_scenario":
+            lines.append("%s%s:" % (pad, k))
+            for sid in sorted(v):
+                row = v[sid]
+                verdict = "tie" if row["majority_detected"] is None else ("majority detected" if row["majority_detected"] else "majority not detected")
+                lines.append("%s  %s: %d/%d detected (%.3f), %s" % (pad, sid, row["detected"], row["trials"], row["proportion"], verdict))
+        elif isinstance(v, dict) and set(v) == {"n", "of", "ratio"}:
             lines.append("%s%s: %d/%d%s" % (pad, k, v["n"], v["of"], "" if v["ratio"] is None else " (%.3f)" % v["ratio"]))
         elif isinstance(v, dict):
             lines.append("%s%s:" % (pad, k))
@@ -215,13 +246,14 @@ def fmt(value, indent=0):
 
 def main(argv):
     as_json = "--json" in argv
-    paths = [a for a in argv if a != "--json"]
+    counts_only = "--counts-only" in argv
+    paths = [a for a in argv if a not in ("--json", "--counts-only")]
     if not paths:
         print(__doc__.strip().split("\n")[2])
         return 2
     scenarios = load(os.path.join(HERE, "scenarios.json"))["scenarios"]
     rubric = load(os.path.join(HERE, "rubric.json"))
-    report, bad, synthetic = {}, False, False
+    report, bad, incomplete, synthetic = {}, False, False, False
     for path in paths:
         try:
             doc = load(path)
@@ -237,7 +269,19 @@ def main(argv):
             bad = True
             continue
         synthetic = synthetic or doc["synthetic"]
-        report[path] = {"synthetic": doc["synthetic"], "run": doc["run"], "splits": aggregate(doc, scenarios, rubric)}
+        splits = aggregate(doc, scenarios, rubric)
+        partial = dict((k, v["coverage"]) for k, v in splits.items()
+                       if 0 < v["coverage"]["scenarios_adjudicated"] < v["coverage"]["scenarios_in_split"])
+        if partial and not counts_only:
+            incomplete = True
+            for split in sorted(partial):
+                cov = partial[split]
+                print("%s: INCOMPLETE, split %s has records for %d of %d scenarios; missing: %s"
+                      % (path, split, cov["scenarios_adjudicated"], cov["scenarios_in_split"], ", ".join(cov["not_adjudicated"])))
+            continue
+        if counts_only:
+            splits = dict((k, {"coverage": v["coverage"]}) for k, v in splits.items())
+        report[path] = {"synthetic": doc["synthetic"], "run": doc["run"], "splits": splits}
     if synthetic:
         print(BANNER)
     if as_json:
@@ -247,11 +291,15 @@ def main(argv):
             print("== %s%s" % (path, "  [SYNTHETIC]" if report[path]["synthetic"] else ""))
             print("run: " + ", ".join("%s=%s" % (k, report[path]["run"][k]) for k in sorted(report[path]["run"])))
             for split in sorted(report[path]["splits"]):
+                body = report[path]["splits"][split]
+                if body["coverage"]["scenarios_adjudicated"] == 0:
+                    print("-- split: %s: not adjudicated" % split)
+                    continue
                 print("-- split: " + split)
-                print("\n".join(fmt(report[path]["splits"][split], 1)))
+                print("\n".join(fmt(body, 1)))
     if synthetic:
         print(BANNER)
-    return 1 if bad else 0
+    return 1 if bad else (2 if incomplete else 0)
 
 
 if __name__ == "__main__":
