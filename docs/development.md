@@ -153,6 +153,20 @@ The 0.28.0 gate edits are the post-run notice (M1) and the `planning_line` write
 
 The B8 fixes made 45 of the 78 listed differences change, all in one way. File pins and receipt lockfile records now hold an `mtime_ns` key (fixed at `1700000000000000000` in the harness), and nothing else differs. Against 0.36.2 (`gate_diff.py --base afda6d3`), 128 of 173 cases are identical and the other 45 differ in state only; no exit status or output changed. The oracle was rewritten with `--write-expect`. Its JSON matches the old one in every case once `mtime_ns` is removed, and the same 78 cases are listed. The regression tests are in `hooks/tests/test_gate_faults.py`. This before and after was shown to the user in the 0.36.3 report before the push.
 
+#### Oracle regeneration for the RS-09 first-use messages, 2026-11-30
+
+RS-01 and RS-03 changed no decision in the 173 cases (`gate_diff.py` against `HEAD`: 173 of 173 identical, each time). RS-09 changed the text of 14 of the 78 listed differences and nothing else; the same 78 cases are listed, none is new or missing, and no exit status or decision changed. Against `HEAD` before RS-09, 159 of 173 were identical and these 14 differed:
+
+| Difference | Why intended |
+|---|---|
+| tool approval from another session | The deny adds a line naming approvals given in another session (UD-09: approvals stay session-bound) |
+| stop procedure card, the same with a later plan that changes a choice, fuzz #24 | The card's lint note keeps its action ("`scilintr` not found. See init --tools.") instead of a cut at 90 characters, and a note shared by several steps prints once ("steps 1, 2: ..."); the pending plan's stored card text changes with it (state) |
+| stop procedure card with a later plan that only adds a step | The same lint note, in the stored card (state only) |
+| post event exit code, fuzz #50 | The post notice says `failed (exit N)` for a run with a non-zero exit status |
+| fuzz #4, #15, #16, #76, #79, #95, #98 | A deny line names a target once: `analysis/x.py,w`, not `analysis/x.py,w analysis/x.py,w` |
+
+The oracle was rewritten with `--write-expect` and reviewed with a script that prints the changed lines of each case; every other case is byte-identical. The regression tests are `test_rs09_*` in `hooks/tests/test_gate_scan_fixes.py`.
+
 ## Gate module map
 
 `hooks/gate.py` is the entry point and holds the decisions. Two stdlib-only modules beside it hold code that has no decision in it. `gate.py` imports every public name from both, so `gate.tokenize` and the rest still work for tests and other modules.
