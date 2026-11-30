@@ -28,6 +28,14 @@ HAVE_H5PY = importable("h5py")
 NO_H5PY = "h5py is not installed; the .h5ad tests need it to build their fixture (uv pip install h5py)"
 
 
+class H5pyRequiredTest(unittest.TestCase):
+    """CI sets MX_REQUIRE_H5PY=1 after installing h5py: a missing one then fails here and does not skip 21 tests."""
+
+    @unittest.skipUnless(os.environ.get("MX_REQUIRE_H5PY"), "local run: h5py is optional (set MX_REQUIRE_H5PY=1 to require it)")
+    def test_h5py_is_installed(self):
+        self.assertTrue(HAVE_H5PY, "MX_REQUIRE_H5PY is set, but " + NO_H5PY)
+
+
 def invoke(checks, filters=None, table="samples.tsv", root=FIXTURES, as_json=True, env=None):
     """Run the checker from stdin, as the skill does; return (exit code, stdout text)."""
     contract = {"schema": "mycelium-extra.data_contract.v1", "table": table,

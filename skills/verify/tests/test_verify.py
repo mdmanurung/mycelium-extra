@@ -466,6 +466,13 @@ class VerifyTest(unittest.TestCase):
         self.assertIn("interrupted", self.verify("stale"))
         self.assertIn("Saved provenance bundle is interrupted", self.verify("report", digest))
 
+    @staticmethod
+    def place(record, ts):
+        """Put a receipt at `ts` (and its launch start just before), so a test does not depend on host speed."""
+        record["ts"] = ts
+        if record.get("started") is not None:
+            record["started"] = ts - 0.005
+
     def test_unknown_exit_status_is_a_gap(self):
         # Claude Code's Bash result may carry no exit status; the run is then not a success.
         digest = self.approve(plan("run `{}`".format(FIT)))
@@ -486,7 +493,11 @@ class VerifyTest(unittest.TestCase):
         self.assertIn("| `{}` | ran (exit status unknown) |".format(FIT), out)
         self.assertTrue(out.rstrip().endswith("Verify status: CONFORMS_WITH_GAPS"), out)
         self.run_cmd("python " + FIT)  # a later run that reports exit 0 conforms
-        self.write("analysis/a/outputs/fit.tsv", "x\n", mtime=time.time())
+        # The three receipts and the output sit within a second of each other, whatever the host's speed: the verdict
+        # is about writers inside the 5 s window, and a slow hook would otherwise push the first two out of it.
+        base, order = receipt["ts"], iter(range(10))
+        self.rewrite_receipts(lambda r: self.place(r, base + 0.01 * next(order)))
+        self.write("analysis/a/outputs/fit.tsv", "x\n", mtime=base + 0.05)
         repeated = self.verify("report", digest)
         self.assertIn("competing timestamp-compatible writers", repeated)
         self.assertTrue(repeated.rstrip().endswith("Verify status: CONFORMS_WITH_GAPS"))
@@ -3484,6 +3495,9 @@ class LineageAndExploreHistoryTest(unittest.TestCase):
         digest = self.approve(plan("run `{}`".format(FIT), outputs=self.OUT))
         first = self.unobserved_run()
         second = self.unobserved_run()  # the same command, a moment later
+        shift = second["ts"] - 0.5 - first["ts"]  # half a second apart, whatever the host's speed
+        self.rewrite_receipts(lambda r: r.update(ts=r["ts"] + shift, started=None if r.get("started") is None
+                                                 else r["started"] + shift) if r["ts"] == first["ts"] else None)
         self.write(self.OUT, "x\n", mtime=second["ts"] - 1)
         self.lineage(self.act(second, [self.OUT]))
         entry = self.producer(digest)

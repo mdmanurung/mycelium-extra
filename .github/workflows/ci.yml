@@ -27,8 +27,13 @@ jobs:
       - uses: actions/checkout@v7
       - name: Trust the checkout (the container runs as root)
         run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+      - name: Install h5py (the .h5ad tests build their fixtures with it)
+        run: python3 -m pip install --quiet h5py
       - name: Unit and end-to-end tests
         shell: bash
+        env:
+          # A missing h5py fails the data-contract tests; it would otherwise skip 21 of them unseen.
+          MX_REQUIRE_H5PY: "1"
         run: |
           fail=0
           for t in hooks/tests/test_*.py skills/*/tests/test_*.py tests/test_*.py; do
@@ -37,6 +42,12 @@ jobs:
             echo "::endgroup::"
           done
           exit $fail
+      - name: The .h5ad tests ran (the log shows each one; a skip fails the step)
+        shell: bash
+        run: |
+          set -o pipefail
+          python3 skills/data-contract-check/tests/test_data_contract_check.py -v H5adTest H5adLayerTest 2>&1 | tee "$RUNNER_TEMP/h5ad.log"
+          if grep -q "h5py is not installed" "$RUNNER_TEMP/h5ad.log"; then echo "::error::the .h5ad tests were skipped"; exit 1; fi
       - name: Ablations
         run: python3 tests/e2e/ablate.py
       - name: Adversarial audit

@@ -18,7 +18,7 @@ UPSTREAM = Path(os.environ.get('MYCELIUM_UPSTREAM', '/nonexistent-mycelium-check
 PACK = ROOT / 'plans/sc-conventions-revised/network/conventions/single-cell-analysis'
 
 
-@unittest.skipUnless((UPSTREAM / 'skills/core/scripts').is_dir(), 'set MYCELIUM_UPSTREAM to test real helpers')
+@unittest.skipUnless((UPSTREAM / 'skills/core/scripts').is_dir(), 'local-only: set MYCELIUM_UPSTREAM to a Mycelium checkout to test its real helpers')
 class MyceliumInterfaces(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
@@ -32,7 +32,7 @@ class MyceliumInterfaces(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         return result.stdout
 
-    @unittest.skipUnless(PACK.is_dir(), 'reviewed local-only convention pack absent')
+    @unittest.skipUnless(PACK.is_dir(), 'local-only: the reviewed convention pack under plans/ is gitignored, so CI and a fresh clone skip this')
     def test_install_revised_pack_and_dependency(self):
         guidance = self.project / 'MYCELIUM.md'
         guidance.write_text('# Project\n\n### Domain (opt-in)\nNo domain conventions installed yet.\n')

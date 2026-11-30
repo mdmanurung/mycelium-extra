@@ -13,6 +13,8 @@ folder. Timestamps and the temp root are normalized. Run it under each interpret
 """
 
 import argparse
+import atexit
+import difflib
 import hashlib
 import json
 import os
@@ -60,6 +62,47 @@ def case(name, kind, payload, files=None, approvals=(), git=None, explore=(), se
     return dict(name=name, kind=kind, payload=payload, files=dict(BASE_FILES, **(files or {})),
                 approvals=list(approvals), git=git, explore=list(explore), seen=seen,
                 symlinks=symlinks, outside=outside, session=session, approval_session=approval_session)
+
+
+# The gate gives each git call 3 s (`GIT_TIMEOUT`) and each hook 5 to 8 s of hashing (`pin_seconds`,
+# `TOOL_HASH_SECONDS`), and records `dirty: null` or a size-only fingerprint when one runs out. On a loaded host that
+# made the oracle fail with no change in the code (R6-01). The product keeps its limits; this launcher, used for both
+# sides of every case, loads the gate by path, lifts those limits to LIMIT seconds, and calls its `main`.
+LIMIT = 60
+LAUNCHER = """\
+import importlib.util, os, subprocess, sys
+LIMIT = %d
+real = subprocess.run
+def run(*args, **kwargs):  # any other timeout on a git call (hooks/stateio.py has 2 s)
+    argv = args[0] if args else kwargs.get("args")
+    if isinstance(argv, (list, tuple)) and argv and os.path.basename(str(argv[0])) == "git" \\
+            and kwargs.get("timeout") is not None and kwargs["timeout"] < LIMIT:
+        kwargs["timeout"] = LIMIT
+    return real(*args, **kwargs)
+subprocess.run = run
+path = os.path.abspath(sys.argv[1])
+sys.path.insert(0, os.path.dirname(path))
+spec = importlib.util.spec_from_file_location("gate", path)
+gate = importlib.util.module_from_spec(spec)
+sys.modules["gate"] = gate
+spec.loader.exec_module(gate)
+gate.GIT_TIMEOUT = LIMIT
+gate.TOOL_HASH_SECONDS = LIMIT
+gate.DEFAULTS["pin_seconds"] = LIMIT
+sys.exit(gate.main([path] + sys.argv[2:]))
+""" % LIMIT
+_launcher = []
+
+
+def launcher():
+    """Path of the launcher script, written once per run into a temp folder that is removed at exit."""
+    if not _launcher:
+        folder = tempfile.mkdtemp(prefix="gate-diff-launch-")
+        atexit.register(shutil.rmtree, folder, ignore_errors=True)
+        _launcher.append(os.path.join(folder, "launch_gate.py"))
+        with open(_launcher[0], "w") as handle:
+            handle.write(LAUNCHER)
+    return _launcher[0]
 
 
 def write(root, rel, text):
@@ -118,7 +161,7 @@ def run(gate, c):
         write(elsewhere, "analysis/y.py", "print(9)\n")
         write(elsewhere, "fixture.dat", "synthetic external input\n")
         event = dict(c["payload"], session_id=c["session"], cwd=elsewhere if c["outside"] else root)
-        proc = subprocess.Popen([sys.executable, gate, c["kind"]], stdin=subprocess.PIPE,
+        proc = subprocess.Popen([sys.executable, launcher(), gate, c["kind"]], stdin=subprocess.PIPE,
                                 stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                                 env=dict(os.environ, PYTHONDONTWRITEBYTECODE="1"))
         out, err = proc.communicate(json.dumps(event).encode("utf-8"))
@@ -144,6 +187,21 @@ def run(gate, c):
     finally:
         shutil.rmtree(root, ignore_errors=True)
         shutil.rmtree(elsewhere, ignore_errors=True)
+
+
+def describe_difference(field, old, new):
+    """The whole difference of one compared field, as a unified diff: nothing is cut, so a failure on a loaded host
+    shows its cause (`dirty: null`, a missing lockfile) and not only the first 2000 characters of it."""
+    if field == "rc":
+        return "   rc old: {!r}\n   rc new: {!r}\n".format(old["rc"], new["rc"])
+    if field == "state":
+        side = lambda seen: "".join("== {}\n{}{}".format(rel, text, "" if text.endswith("\n") else "\n")
+                                    for rel, text in seen["state"]).splitlines(True)
+    else:
+        side = lambda seen: seen[field].splitlines(True)
+    return "".join("   " + line if line.endswith("\n") else "   " + line + "\n"
+                   for line in difflib.unified_diff(side(old), side(new), "{} old".format(field),
+                                                    "{} new".format(field), n=1))
 
 
 def bash(command, response=None):
@@ -353,7 +411,7 @@ def main():
                     given = c["payload"]["tool_input"]
                     print("   command: {!r}".format(given.get("command", given.get("file_path"))))
                 for field in diffs:
-                    print("   {} old: {!r}\n   {} new: {!r}".format(field, a[field], field, b[field])[:2000])
+                    sys.stdout.write(describe_difference(field, a, b))
         print("{} {}: {}/{} identical (base {}, new {})".format(
             os.path.basename(sys.executable), sys.version.split()[0], len(cases) - len(actual), len(cases),
             args.base, os.path.relpath(os.path.abspath(args.new), REPO)))

@@ -54,7 +54,7 @@ CI (`.github/workflows/ci.yml`) runs on every push to `main`, every pull request
 | `python:3.12-bookworm` | `C.UTF-8` |
 | `python:3.14-bookworm` | `C.UTF-8` |
 
-Each leg then runs, in order: every `hooks/tests/test_*.py`, `skills/*/tests/test_*.py`, and `tests/test_*.py` file with `python3` (a failure is reported and the loop goes on, then the step fails); `python3 tests/e2e/ablate.py`; `python3 tests/adversarial_audit.py` (151 locked contracts); and `tests/check_links.py` over the tracked Markdown files. Files outside those patterns, such as `tests/integration_workflows.py`, are not run by CI. The Sphinx build is a separate workflow, `docs.yml`.
+Each leg first installs `h5py` and sets `MX_REQUIRE_H5PY=1`, so the 21 `.h5ad` tests in `skills/data-contract-check/tests/test_data_contract_check.py` run and a missing h5py fails the file instead of skipping them. Then it runs, in order: every `hooks/tests/test_*.py`, `skills/*/tests/test_*.py`, and `tests/test_*.py` file with `python3` (a failure is reported and the loop goes on, then the step fails); the `.h5ad` test classes again with `-v`, so the log lists each test and an h5py skip fails the step (the one anndata round-trip test still skips there, as expected); `python3 tests/e2e/ablate.py`; `python3 tests/adversarial_audit.py` (151 locked contracts); and `tests/check_links.py` over the tracked Markdown files. Files outside those patterns, such as `tests/integration_workflows.py`, are not run by CI. The tests that need the gitignored convention pack under `plans/` or a Mycelium checkout (`MYCELIUM_UPSTREAM`) cannot run on CI or in a fresh clone; their skip reason starts with `local-only:`, and `tests/test_ci_pins.py` keeps it so. The Sphinx build is a separate workflow, `docs.yml`.
 
 **`gate-diff`** runs on pull requests and on demand (`gh workflow run CI`, or the Actions button), in `python:3.14-bookworm` with full history. It compares the working tree's gate against the **fixed** base `267d9e244d1f50abef2d024c9632c50df1911823` (the 0.10.2 release), not the pull request's base commit. The pin must name the same commit as `hooks/tests/gate_diff_expected.json`; `tests/test_ci_pins.py` fails if the two drift apart:
 
@@ -64,6 +64,8 @@ python3 hooks/tests/gate_diff.py --self-check
 ```
 
 The first command fails unless every difference from that base matches `hooks/tests/gate_diff_expected.json` exactly (the old and new exit status, output, and state for each case), the base, fuzz count, seed, and case count match, and no case differs that is not listed. The second compares the current source with itself and requires no differences. Because the base is fixed, the listed differences are expected on every pull request, and any other change in a decision turns the check red until the oracle is updated and reviewed.
+
+`gate_diff.py` starts both gates through a small launcher that lifts the gate's 3 s git timeout and its 5 to 8 s hashing budget to 60 s for the comparison only (the gate itself keeps 3 s, and `hooks/tests/test_gate_diff.py` checks both). Without it a stalled `git` on a loaded host recorded `dirty: null` on both sides and failed the run with no change in the code. A failing case prints its whole difference as a unified diff.
 
 The comparison skips `denies.jsonl` (the deny log records no decision), so a new line there is never a difference.
 
