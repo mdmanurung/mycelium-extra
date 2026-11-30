@@ -53,7 +53,7 @@ Send each as the whole prompt. The hook answers these itself; the agent does not
 | `approve plan <hash>` | Approves a plan card. | `approvals/<hash>.json`, `approval-instances/<hash>/<id>.json`, one line in `approvals.jsonl` |
 | `approve amendment <hash>` | Approves an amendment card. | same |
 | `approve freeze <hash>` | Approves a freeze card; the pins become the scripts you reviewed. | same |
-| `approve <hash>` or `approve plan` / `approve` with no hash | Plain `approve <hash>` works on any card. With no hash it works only when exactly one card is waiting and it is the one shown last; otherwise nothing is approved and the reply lists the pending hashes. | same |
+| `approve <hash>` or `approve plan` / `approve` with no hash | Plain `approve <hash>` works on any card. With no hash it takes the card shown last, if that card is still waiting; otherwise nothing is approved and the reply lists the pending hashes. | same |
 | `approve plan <hash> <number>` | Answers the comprehension question when `checkpoint_steps` is set. Not an approval when it is unset. | same, on a right answer |
 | `card <hash> checks`, `card <hash> diff`, `card <hash> full` | Shows the rest of a card. `card <hash>` alone means `full`. | nothing |
 | `freeze <hash>` | Shows the freeze card: scripts changed since the approval, with diffs, the steps to re-run, runs so far and gaps now. | a pending freeze entry in `pending/` |

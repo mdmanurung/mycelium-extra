@@ -9,7 +9,7 @@ run. Verification checks its recorded evidence, not whether the science is right
 
 ## What you control here
 
-- **Your typed word:** `approve plan <hash>` (or bare `approve` when exactly one card is waiting). Nothing covered runs before you type it.
+- **Your typed word:** `approve plan <hash>` (or bare `approve` for the card shown last). Nothing covered runs before you type it.
 - **Shown to you:** the plan, then a card with the question, each choice and who made it, the checks, and what the plan lets run.
 - **To say no:** don't approve, or ask `grill` to change the plan. To skip the gate entirely, don't run `init`.
 
@@ -23,7 +23,7 @@ Follow [Installation](../installation.md) for your host, then restart it. Check 
 /mycelium-extra:init
 ```
 
-`init` writes `.mycelium-extra/gate.json` and ignores `.mycelium-extra/` in `.gitignore`. By default it gates scripts under `analysis/**` and `nbs/**` and the commands `sbatch`, `snakemake` and `nextflow`, and an approval lasts 24 hours. It never changes a gate that is already on.
+`init` writes `.mycelium-extra/gate.json` and adds `.mycelium-extra/`, `.mycelium-extra-artifacts/` and verify's lock files to `.gitignore`. By default it gates scripts under `analysis/**` and `nbs/**` and the commands `sbatch`, `snakemake` and `nextflow`, and an approval lasts 24 hours. It never changes a gate that is already on.
 
 ## 3. Grill
 
@@ -31,7 +31,7 @@ Follow [Installation](../installation.md) for your host, then restart it. Check 
 /mycelium-extra:grill Test whether the day 28 minus day 0 change differs between the vaccine and placebo arms.
 ```
 
-`grill` first asks for your question and the claim you hope to make, in your own words. It then reads the repository, asks only what you must decide (at most five questions), and ends with a brief and one status line: `Plan status: READY`, `READY_WITH_ASSUMPTIONS` or `DECISION_REQUIRED`. It runs nothing.
+`grill` first asks for your question and the claim you hope to make, in your own words. It then reads the repository, asks only what you must decide (five questions, not counting impactful choices, which it always asks), and ends with a brief and one status line: `Plan status: READY`, `READY_WITH_ASSUMPTIONS` or `DECISION_REQUIRED`. It runs nothing.
 
 Read the plan table. Only its **Step** column grants a run, so check that it names every script.
 
