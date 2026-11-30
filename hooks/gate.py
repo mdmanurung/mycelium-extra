@@ -896,8 +896,11 @@ def analyse_command(command, root, cwd, config):
                 head = os.path.basename(ctokens[info["head"]])
                 args = runner_args(ctokens[info["head"] + 1:])
                 fed = any(os.path.basename(t) in ("xargs", "parallel") for t in ctokens[:info["head"]])
-                if fed and RUNNERS.match(head) and not info_flag_only(head, args) and not any(
-                        not t.startswith("-") or t in ("-c", "-e", "-m", "--eval") for t in args):
+                # `echo analysis.x | xargs python3 -m`: a trailing -m/-c/-e takes its module or code from stdin too
+                inline = ("-c", "-e", "-m", "--eval")
+                if fed and RUNNERS.match(head) and not info_flag_only(head, args) and (
+                        bool(args) and args[-1] in inline
+                        or not any(not t.startswith("-") or t in inline for t in args)):
                     label, paths = head, []
         if label is None and copies:
             # a gated script copied, moved, linked or written out earlier in this command, then run from there

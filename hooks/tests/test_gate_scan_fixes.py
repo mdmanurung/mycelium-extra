@@ -399,6 +399,23 @@ class ScanFixTest(unittest.TestCase):
         ]:
             self.assertTrue(self.denied(self.bash(command)), command)
 
+    def test_a_trailing_inline_flag_takes_its_module_or_code_from_stdin(self):
+        # `echo analysis.x | xargs python3 -m` runs analysis/x.py as a module: xargs appends the module name
+        for command in [
+            "echo analysis.x | xargs python3 -m",
+            "xargs python3 -u -m < list.txt",
+            "xargs python3 -c",
+            "echo analysis.x | parallel python3 -m",
+            "xargs Rscript -e",
+            "xargs bash -c",
+        ]:
+            self.assertTrue(self.denied(self.bash(command)), command)
+        for command in [  # the module or code is on the line, so the gate reads it
+            "xargs python3 -m json.tool",
+            "xargs python3 -c 'import sys; print(sys.argv)'",
+        ]:
+            self.assertIsNone(self.bash(command), command)
+
     def test_a_consent_phrase_handed_to_a_host_cli_is_denied(self):
         # RB-03, R2a F3: a host started from Bash fires the prompt hook, so its prompt reads as the user's typing
         for command in [

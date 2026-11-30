@@ -6,6 +6,8 @@ All notable changes to mycelium-extra are listed here, newest first. The format 
 
 ### Fixed
 
+- Gate: `echo analysis.x | xargs python3 -m` is denied. A trailing `-m`, `-c`, `-e` or `--eval` under `xargs` or `parallel` takes its module or code from stdin, which no plan can cover.
+
 - Gate: `xargs python3 -V`, `--version`, `-h`, `--help` and `-VV`, and `xargs bash --version` / `--help`, are no longer denied, because the flag ends the run before it reads a script xargs appends. Any extra argument, and `Rscript`, `sh`, `perl`, `node` and the rest, stay denied.
 
 ### Changed
