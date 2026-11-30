@@ -14,7 +14,7 @@ Approving writes an immutable record, `.mycelium-extra/approval-instances/<hash>
 
 ### Run limit
 
-One approval can cover many runs of the same scripts, and after enough re-runs the plan you approved may no longer describe what runs. Set `"max_runs_per_approval": 3` (any whole number of 1 or more) in `gate.json`, and the fourth gated run is denied with the number of runs so far and what differs from the first of them: the commit, uncommitted changes, and each script's content (shown even with `pin_scripts` off). Present the plan again; approving it (`approve` or `approve plan <hash>`) restarts the count.
+One approval can cover many runs of the same scripts, and after enough re-runs the plan you approved may no longer describe what runs. Set `"max_runs_per_approval": 3` (any whole number of 1 or more) in `gate.json`, and the fourth gated run is denied (runs the gate let through whose result has not arrived yet count too, so parallel calls cannot overshoot) with the number of runs so far and what differs from the first of them: the commit, uncommitted changes, and each script's content (shown even with `pin_scripts` off). Present the plan again; approving it (`approve` or `approve plan <hash>`) restarts the count.
 
 - The count comes from the run receipts since the approval, so it matches `verify`: explore runs do not count, a `command -v` lookup is not a run, a failed run is, and a denied run leaves no receipt. A run is counted when its receipt arrives, so runs still in flight, or two runs in one command, can overshoot by that many. A Slurm job counts when it is submitted.
 - The approval file is not changed. `verify list` and `verify status` show `(limit N reached (M since approval))` next to the run count, derived from the same receipts.

@@ -334,8 +334,12 @@ class LoopGuardTest(unittest.TestCase):
             reply = run(command, "block")
             self.assertTrue(self.denied(reply), command)
             self.assertIn("could not parse this command", reply["hookSpecificOutput"]["permissionDecisionReason"])
-            self.assertEqual(run(command, "warn"), {})
-        self.assertEqual(run("ls -l", "block"), {})
+            warned = run(command, "warn")  # RS-03: a crash is said, never denied, in warn mode
+            self.assertFalse(self.denied(warned))
+            self.assertIn("loop guard failed (ValueError: boom)", warned["systemMessage"])
+        said = run("ls -l", "block")  # nothing risky: not denied, but the failure is said
+        self.assertFalse(self.denied(said))
+        self.assertIn("loop guard failed", said["systemMessage"])
 
     def test_dash_is_the_branch_before_the_last_checkout_in_the_same_command(self):
         self.freeze_a()  # HEAD exp/a, previous branch: main (from freeze_a's checkout -b: none), set it
@@ -366,6 +370,33 @@ class LoopGuardTest(unittest.TestCase):
             self.assertEqual(self.bash(command), {}, command)
         self.assertTrue(self.denied(self.bash("git commit -m --help")))  # a message, not an option
         self.assertTrue(self.denied(self.bash("git commit -m x")))
+
+    def test_a_failing_guard_says_so_in_warn_and_block_mode(self):
+        # RS-03 (R2b-N4): a crash was printed to stderr only, so the hook looked like a pass
+        import io
+        from unittest import mock
+        sys.path.insert(0, os.path.join(PLUGIN, "hooks"))
+        import loop_guard
+        event = json.dumps({"tool_name": "Bash", "tool_input": {"command": "ls"}, "cwd": self.root})
+        for mode in ("warn", "block"):
+            self.loops(mode)
+            for action in ("tool", "stop"):
+                target = "tool_hook" if action == "tool" else "stop_hook"
+                out = io.StringIO()
+                with mock.patch.object(loop_guard, target, side_effect=KeyError("boom")), \
+                        mock.patch.object(sys, "stdin", mock.Mock(buffer=io.BytesIO(event.encode()))), \
+                        mock.patch.object(sys, "stdout", out), mock.patch.object(sys, "stderr", io.StringIO()):
+                    self.assertEqual(loop_guard.main([action]), 0)
+                reply = json.loads(out.getvalue())
+                self.assertIn("loop guard failed", reply["systemMessage"], (mode, action))
+                self.assertIn("KeyError", reply["systemMessage"])
+        self.loops("off")  # off stays silent
+        out = io.StringIO()
+        with mock.patch.object(loop_guard, "tool_hook", side_effect=KeyError("boom")), \
+                mock.patch.object(sys, "stdin", mock.Mock(buffer=io.BytesIO(event.encode()))), \
+                mock.patch.object(sys, "stdout", out), mock.patch.object(sys, "stderr", io.StringIO()):
+            self.assertEqual(loop_guard.main(["tool"]), 0)
+        self.assertEqual(out.getvalue(), "")
 
 
 if __name__ == "__main__":

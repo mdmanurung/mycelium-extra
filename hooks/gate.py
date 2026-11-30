@@ -1545,6 +1545,26 @@ def take_launch(root, event):
     return (take_attempt(root, event)["attempt"] or {}).get("runs") or {}
 
 
+def open_launches(root, digest, since):
+    """How many runs under approval `digest` the gate let through since `since` whose Post has not arrived: a
+    receipt is written only at Post, so parallel calls would otherwise all pass a run limit. A call's launch
+    record is removed when its Post is read, so a run is never counted as a launch and as a receipt."""
+    folder, found = state_path(root, "launches"), 0
+    try:
+        names = os.listdir(folder)
+    except OSError:
+        return 0
+    for name in names:
+        record = read_json(os.path.join(folder, name), {}) if name.endswith(".json") else {}
+        attempts = record.get("attempts") if isinstance(record, dict) and record.get("ambiguous") else [record]
+        for attempt in attempts if isinstance(attempts, list) else []:
+            if not isinstance(attempt, dict) or not isinstance(attempt.get("ts"), (int, float)) or attempt["ts"] < since:
+                continue
+            for entries in (attempt.get("runs") or {}).values():
+                found += sum(1 for e in entries if isinstance(e, dict) and digest in (e.get("plans") or []))
+    return found
+
+
 def stat_pair(path):
     """[size, mtime_ns] of a path, or None when it does not exist."""
     try:
@@ -2275,18 +2295,28 @@ def all_approvals(root, config=None):
     return sorted(found, key=lambda record: record.get("approved_at", 0), reverse=True)
 
 
-def read_receipts(root):
-    receipts = []
+def read_receipts_checked(root):
+    """(receipts, number of non-blank lines that did not parse). A torn line (two machines appending to one file
+    on a network drive) loses a receipt, so a count taken from the rest may be low."""
+    receipts, unread = [], 0
     try:
-        with open(state_path(root, "receipts.jsonl"), encoding="utf-8") as handle:
+        with open(state_path(root, "receipts.jsonl"), encoding="utf-8", errors="replace") as handle:
             for line in handle:
                 try:
-                    receipts.append(json.loads(line))
+                    record = json.loads(line)
                 except ValueError:
-                    continue
+                    record = None
+                if isinstance(record, dict):
+                    receipts.append(record)
+                else:
+                    unread += bool(line.strip())
     except OSError:
         pass
-    return receipts
+    return receipts, unread
+
+
+def read_receipts(root):
+    return read_receipts_checked(root)[0]
 
 
 def baseline_plan(root, config, digest, text, paths, outputs):
@@ -3136,11 +3166,13 @@ def checkpoint_reply(root, session, plan, steps, answer):
 def limit_changes(root, runs, budget, cache):
     """What differs now from the first run counted under an approval: the commit, and each script's content
     (shown even with `pin_scripts` off). The approval's changed inputs already block; a changed pinned script is re-pinned."""
+    if not runs:  # only launches still open: no first run to compare with
+        return []
     first, lines = runs[0], []
     now, before = git_state(root), first.get("git")
     if before and now and before.get("head") != now["head"]:
         lines.append("HEAD {} -> {}".format(before["head"][:12], now["head"][:12]))
-    elif before and now and not before.get("dirty") and now.get("dirty"):
+    elif before and now and before.get("dirty") is False and now.get("dirty"):  # null is unknown, not clean
         lines.append("uncommitted changes now; the first run was on a clean tree")
     seen = {}
     for receipt in runs:
@@ -3383,8 +3415,14 @@ def state_lock(root, name):
         import stateio
         guard = stateio.locked(state_path(root, "locks", name + ".lock"))
         guard.__enter__()
-    except Exception:
+    except Exception as error:  # the update goes ahead unlocked; the journal says so
         guard = None
+        try:
+            append_line(state_path(root, "gate-errors.jsonl"), {"ts": int(time.time()), "event": "state_lock",
+                        "error": "lock {} not taken ({}); the update went ahead without it".format(name, clean(str(error), 120)),
+                        "decision": "allow"})
+        except (OSError, ValueError):
+            pass
     try:
         yield
     finally:
@@ -3544,15 +3582,20 @@ def on_tool(event, root, config):
                 unchecked.append(rel)
         if limit and all(newest["hash"] != h for h, _, _ in capped):
             try:
-                runs = load_verify().approval_runs(root, config, newest["hash"], newest.get("approved_at", 0),
-                                                   read_receipts(root))
+                receipts, unread = read_receipts_checked(root)
+                runs = load_verify().approval_runs(root, config, newest["hash"], newest.get("approved_at", 0), receipts)
+                waiting = open_launches(root, newest["hash"], newest.get("approved_at", 0))
+                if unread and not (limit_notice and "receipt line(s)" in limit_notice):
+                    limit_notice = ((limit_notice + " ") if limit_notice else "") + (
+                        "mycelium-extra gate: {} receipt line(s) in receipts.jsonl could not be read, so the run count "
+                        "under max_runs_per_approval may be low.".format(unread))
             except Exception as error:  # fail open on the limit alone, and say so
                 limit_notice = ("mycelium-extra gate: max_runs_per_approval not checked ({}: {})."
                                 .format(type(error).__name__, error))
                 limit = None
             else:
-                if len(runs) >= limit:
-                    capped.append((newest["hash"], len(runs), limit_changes(root, runs, budget, cache)))
+                if len(runs) + waiting >= limit:  # runs still open count: their receipts come at Post
+                    capped.append((newest["hash"], len(runs) + waiting, limit_changes(root, runs, budget, cache)))
     if exact_refused:
         return deny("\n".join(exact_refused))
     if stale_validation and not blocked:  # a pinned test or expectation file changed: checked before the pins below

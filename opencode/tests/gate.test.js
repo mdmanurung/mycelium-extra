@@ -419,6 +419,17 @@ test("a failed tool call still receives the gate's notice", async () => {
   assert.match(calls.synthetic[0].text, /gate error \(tool\).*not checked/)
 })
 
+test("a loop guard that did not answer is said, not ignored (RS-03)", async () => {
+  // the gate answers {}; the loop guard process exits 1
+  const root = fakeRoot(`case "$*" in *loop_guard*) exit 1;; esac\necho '{}'`)
+  writeFileSync(join(root, "hooks", "loop_guard.py"), "")
+  const { handlers } = await setupWith(root, gatedRepo())
+  await handlers.before[0](SHELL("c1"))
+  const event = { ...SHELL("c1"), status: "completed", result: { content: "out" } }
+  await handlers.after[0](event)
+  assert.match(event.result.content, /gate error \(loop guard\)/)
+})
+
 test("a timed-out gate resolves null", async () => {
   const root = fakeRoot("sleep 5")
   const reply = await __test__.runGate({ py: join(root, "hooks", "py.sh"), gate: "g" }, "tool", {}, 200)

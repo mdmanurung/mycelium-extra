@@ -547,6 +547,63 @@ class ScanFixTest(unittest.TestCase):
         digest = notice["systemMessage"].split("approve plan ")[1][:8]
         self.hook("prompt", {"prompt": "approve plan " + digest})
 
+    # RS-03 (1.0 review R2b-S1, N2, N3, R6-14): the run limit, the lock, the receipt journal and the clean-tree line
+    def launch(self, command, call):
+        return self.hook("tool", {"tool_name": "Bash", "tool_input": {"command": command}, "tool_use_id": call})
+
+    def report(self, command, call):
+        return self.hook("post", {"hook_event_name": "PostToolUse", "tool_name": "Bash", "tool_use_id": call,
+                                  "tool_input": {"command": command}, "tool_response": {"stdout": "1", "exit_code": 0}})
+
+    def test_rs03_a_launch_whose_post_has_not_arrived_counts_toward_the_run_limit(self):
+        self.touch("analysis/x.py")
+        self.config({"max_runs_per_approval": 1})
+        self.approve_plan(PLAN)
+        run = "python3 analysis/x.py"
+        self.assertIsNone(self.launch(run, "c1"))  # allowed
+        self.assertTrue(self.denied(self.launch(run, "c2")), "call 2 passed while call 1 was still open")
+        self.assertIn("used for 1 run(s)", self.launch(run, "c3")["hookSpecificOutput"]["permissionDecisionReason"])
+        self.report(run, "c1")  # the receipt replaces the open launch: still one run, not two
+        reply = self.launch(run, "c4")
+        self.assertIn("used for 1 run(s)", reply["hookSpecificOutput"]["permissionDecisionReason"])
+        # a limit of 2 lets the second open call through and stops the third
+        self.config({"max_runs_per_approval": 2})
+        self.assertIsNone(self.launch(run, "c5"))
+        self.assertTrue(self.denied(self.launch(run, "c6")))
+
+    def test_rs03_a_lock_that_stayed_busy_is_logged(self):
+        import stateio
+        os.makedirs(os.path.join(self.root, ".mycelium-extra", "locks"))
+        with stateio.locked(os.path.join(self.root, ".mycelium-extra", "locks", "demo.lock")):
+            with gate.state_lock(self.root, "demo"):  # waits 2 s, then goes ahead unlocked
+                pass
+        with open(os.path.join(self.root, ".mycelium-extra", "gate-errors.jsonl")) as handle:
+            lines = [json.loads(line) for line in handle]
+        self.assertEqual([line["event"] for line in lines], ["state_lock"])
+        self.assertIn("demo", lines[0]["error"])
+
+    def test_rs03_unreadable_receipt_lines_are_counted_and_said(self):
+        folder = os.path.join(self.root, ".mycelium-extra")
+        with open(os.path.join(folder, "receipts.jsonl"), "w") as handle:
+            handle.write('{"ts": 1, "plans": ["abc"]}\n{"ts": 2, "pla\n\n[1]\n')
+        receipts, unread = gate.read_receipts_checked(self.root)
+        self.assertEqual((len(receipts), unread), (1, 2))  # a torn line and a non-object; the blank line is not one
+        self.assertEqual(len(gate.read_receipts(self.root)), 1)
+        self.touch("analysis/x.py")
+        self.config({"max_runs_per_approval": 5})
+        self.approve_plan(PLAN)
+        reply = self.launch("python3 analysis/x.py", "c1")
+        self.assertIn("2 receipt line(s)", reply["systemMessage"])
+
+    def test_rs03_a_null_dirty_flag_is_not_a_clean_tree(self):
+        from unittest import mock
+        runs = [{"git": {"head": "a" * 12, "dirty": None}}]
+        for before, said in ((None, False), (True, False), (False, True)):
+            runs = [{"git": {"head": "a" * 12, "dirty": before}}]
+            with mock.patch.object(gate, "git_state", return_value={"head": "a" * 12, "dirty": True}):
+                lines = gate.limit_changes(self.root, runs, {"bytes": 0, "deadline": 0}, {})
+            self.assertEqual(any("clean tree" in line for line in lines), said, before)
+
     # RS-02 (1.0 review R2b-S4): Claude Code's Monitor tool runs a shell command, so it is gated like Bash
     def launcher(self, event, payload):
         payload = dict(payload, session_id="s1", cwd=self.root)

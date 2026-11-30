@@ -883,6 +883,9 @@ def main(argv):
                 reply = unparsed_reply(event, root)
         except Exception:
             reply = None
+        if reply is None and mode in ("warn", "block"):  # the guard is on, so a crash must not read as a pass
+            reply = {"systemMessage": "mycelium-extra loop guard failed ({}: {}); this {} was not checked by the loop "
+                     "guard.".format(type(err).__name__, str(err)[:120], "call" if action == "tool" else "stop")}
         if reply is None:
             return 0
     if reply:

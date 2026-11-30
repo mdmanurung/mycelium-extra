@@ -327,7 +327,8 @@ export default {
         const loop = await runGate(loopPaths, "tool", toolEvent(event, cwd), TIMEOUTS.tool)
         const loopReason = loop && denyReason(loop)
         if (loopReason) throw new Error(loopReason)
-        const loopNotice = loop && toolNotice(loop)
+        // a null reply is a loop guard that crashed or timed out: say so, as for the gate itself
+        const loopNotice = loop ? toolNotice(loop) : gateFailure("loop guard")
         if (loopNotice) notice = [notice, loopNotice].filter(Boolean).join("\n\n")
       }
       if (notice) {

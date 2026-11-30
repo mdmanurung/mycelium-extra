@@ -110,6 +110,33 @@ class ProvenanceTest(unittest.TestCase):
         p.atomic(os.path.join(self.folder, "complete-aaaaaaaa.json"), "[]")
         self.assertEqual(p.bundle_state(self.folder, "aaaaaaaa"), "interrupted")
 
+    def test_a_crlf_index_survives_backup_and_recovery(self):
+        # RS-03 (R2b-S3): a text-mode copy turned CRLF into LF, so the backup no longer matched its recorded hash
+        publish(self.folder, "aaaaaaaa", "one")
+        index = os.path.join(self.folder, "PROVENANCE.md")
+        with open(index, "rb") as handle:
+            lf = handle.read()
+        crlf = lf.replace(b"\n", b"\r\n")
+        with open(index, "wb") as handle:
+            handle.write(crlf)
+
+        class Crash(Exception):
+            pass
+
+        def fault(stage):
+            if stage == "PROVENANCE.md":  # after the index was replaced, before the pending marker is cleared
+                raise Crash(stage)
+
+        with self.assertRaises(Crash):
+            p.publish(self.folder, "bbbbbbbb", lambda stage: build(stage, "bbbbbbbb", "two"), fault)
+        self.assertEqual(p.bundle_state(self.folder, "bbbbbbbb"), "interrupted")
+        p.recover(self.folder)  # raised "damaged staged/previous member" before the fix
+        p.publish(self.folder, "cccccccc", lambda stage: build(stage, "cccccccc", "three"))
+        self.assertEqual(p.bundle_state(self.folder, "cccccccc"), "complete")
+        p.copy(index, index + ".copy")
+        with open(index, "rb") as a, open(index + ".copy", "rb") as b:
+            self.assertEqual(a.read(), b.read())
+
 
 if __name__ == "__main__":
     unittest.main()

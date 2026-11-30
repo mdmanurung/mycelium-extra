@@ -35,7 +35,8 @@ def atomic(path, text):
         raise ValueError("refusing a symlinked state target")
     fd, tmp = tempfile.mkstemp(prefix=".tmp-", dir=parent)
     try:
-        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+        binary = isinstance(text, bytes)  # bytes are written as they are (a CRLF backup keeps its CRLF); text as UTF-8
+        with os.fdopen(fd, "wb" if binary else "w", encoding=None if binary else "utf-8") as handle:
             handle.write(text)
             handle.flush()
             os.fsync(handle.fileno())

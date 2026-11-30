@@ -28,7 +28,7 @@ def load(path):
 
 
 def copy(source, target):
-    with open(source, encoding="utf-8", errors="surrogateescape") as handle:
+    with open(source, "rb") as handle:  # bytes, not text: the recorded hash covers the raw file, line endings included
         atomic(target, handle.read())
 
 
