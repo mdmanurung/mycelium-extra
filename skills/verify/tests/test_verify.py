@@ -3456,6 +3456,53 @@ class LineageAndExploreHistoryTest(unittest.TestCase):
         self.assertIn("explicit", entry["reason"])
         self.assertNotIn("inferred", entry["reason"])
 
+    def v2_action(self, receipt, command, outputs=(), **extra):
+        """One action as Mycelium 0.11 writes it (shape checked against a manifest its extract_data_lineage.py wrote):
+        a committed `bash_cmd` that keeps only allowlisted words, plus event_id, host_session_id and observation_id."""
+        fields = dict(event_id="e1", host="claude", host_session_id="hs1", observation_status="no-known-overlap",
+                      observation_id="claude:" + str(receipt["call_id"]))
+        fields.update(extra)
+        return self.act(receipt, outputs, command=command, **fields)
+
+    def test_a_v2_manifest_with_a_redacted_command_joins_by_observation_id(self):
+        digest = self.approve(plan("run `{}`".format(FIT), outputs=self.OUT))
+        receipt = self.unobserved_run("python {} --sample donor7 --seed 42".format(FIT))
+        self.write(self.OUT, "x\n", mtime=receipt["ts"] - 1)
+        # Mycelium's own session id is a date counter, not the host's, so the session rule cannot join this.
+        self.lineage(self.v2_action(receipt, "python {} --sample <v> --seed 42".format(FIT), [self.OUT]),
+                     session="2026-10-01-001")
+        entry = self.producer(digest)
+        self.assertEqual((entry["evidence_method"], entry["strength"]), ("lineage-record", "candidate"))
+        self.assertIn("explicit", entry["reason"])
+
+    def test_a_redacted_command_matches_by_wildcard_when_no_id_is_present(self):
+        digest = self.approve(plan("run `{}`".format(FIT), outputs=self.OUT))
+        receipt = self.unobserved_run("python {} --sample donor7 --seed 42".format(FIT))
+        self.write(self.OUT, "x\n", mtime=receipt["ts"] - 1)
+        self.lineage(self.act(receipt, [self.OUT], command="python {} --sample <v> --seed 42".format(FIT)))
+        entry = self.producer(digest)
+        self.assertEqual((entry["evidence_method"], entry["strength"]), ("lineage-record", "candidate"))
+        self.assertIn("inferred", entry["reason"])
+
+    def test_a_wildcard_does_not_hide_a_different_command(self):  # control
+        digest = self.approve(plan("run `{}`".format(FIT), outputs=self.OUT))
+        receipt = self.unobserved_run("python {} --sample donor7 --seed 42".format(FIT))
+        self.write(self.OUT, "x\n", mtime=receipt["ts"] - 1)
+        self.lineage(self.act(receipt, [self.OUT], command="python {} --sample <v> --seed 7".format(FIT)))
+        self.assertNotEqual(self.producer(digest)["evidence_method"], "lineage-record")
+
+    def test_a_background_launch_without_outputs_is_not_a_failed_run(self):
+        digest = self.approve(plan("run `{}`".format(FIT), outputs=self.OUT))
+        receipt = self.unobserved_run("python {} --sample donor7 --seed 42".format(FIT))
+        self.write(self.OUT, "x\n", mtime=receipt["ts"] - 1)
+        background = self.v2_action(receipt, "nohup python {} --sample <v> &".format(FIT), exit=None, io="unresolved",
+                                    observation_id="claude:toolu_other", observation_status="background")
+        self.lineage(self.v2_action(receipt, "python {} --sample <v> --seed 42".format(FIT), [self.OUT]), background,
+                     session="2026-10-01-001")
+        out = self.verify("report", digest)
+        self.assertEqual(self.producer(digest)["evidence_method"], "lineage-record")
+        self.assertNotIn("lineage records exit", out)
+
     def test_a_static_path_the_attempt_did_not_write_is_not_producer_evidence(self):
         digest = self.approve(plan("run `{}`".format(FIT), outputs=self.OUT))
         receipt = self.run_cmd("python " + FIT)  # a print-only script: its attempt saw no output change
