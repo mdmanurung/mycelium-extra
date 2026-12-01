@@ -51,6 +51,14 @@ Three kinds compare the table with a file the plan names. The declared file must
 
 For all three, a pass means only the stated comparison held.
 
+## Which checker runs
+
+When the project's `.mycelium/plugin-root` names a Mycelium 0.11 or later, the skill runs Mycelium's checker. That checker has the `unique`, `nesting`, `batch_estimability` and `unit_scope` checks, `rows: samples`, and `--ledger` / `--emit-contract`. Otherwise the bundled checker runs: no Mycelium, an older one, or a plugin-root that points at a folder that is gone.
+
+The bundled checker also runs when the contract uses `unique_key`, `sample_alignment`, `identifiers` or `h5ad_layer`, or when you pass `--result-json`, because Mycelium's checker has neither. `--profile-only` always uses the bundled one. Set `MYCELIUM_EXTRA_CHECKER=bundled` to force it. `--ledger` needs Mycelium 0.11 and is a usage error without it.
+
+One stderr line says which checker ran and why. Mycelium's output and exit codes pass through unchanged.
+
 ## 2. Run it
 
 From the project root, stdin form only, so Mycelium's hooks stay closed:

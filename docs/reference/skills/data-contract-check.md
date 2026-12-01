@@ -22,6 +22,10 @@ Invoke with `/mycelium-extra:data-contract-check`. Run from the project root, st
 | `--json` | `{"checks": [...], "alerts": [...]}` instead of text. |
 | `--result-json PATH` | Also write `mycelium-extra.contract_result.v1`: contract and input hashes, each check's id, kind, status, message, alerts and `runnable`, the exit code and an overall status. Write it outside the repository until the plan is approved. |
 
+## Which checker runs
+
+With a Mycelium 0.11 or later named in `.mycelium/plugin-root`, the skill runs Mycelium's checker and passes its output and exit code through. Without one (none, older, or a plugin-root that points at a missing folder), it runs the bundled checker. Contracts that use `unique_key`, `sample_alignment`, `identifiers` or `h5ad_layer`, and runs with `--result-json` or `--profile-only`, stay on the bundled checker. `MYCELIUM_EXTRA_CHECKER=bundled` forces it. `--ledger`, `--emit-contract` and `--overwrite` go to Mycelium and need 0.11. One stderr line names the checker that ran and why.
+
 ## The nine check kinds
 
 | Kind | What it checks |

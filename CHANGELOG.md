@@ -4,6 +4,10 @@ All notable changes to mycelium-extra are listed here, newest first. The format 
 
 ## [Unreleased]
 
+### Changed
+
+- `data-contract-check` runs Mycelium's checker when `.mycelium/plugin-root` names Mycelium 0.11 or later, and the bundled one otherwise or for Extra-only kinds and `--result-json`; one stderr line says which ran and why.
+
 ### Fixed
 
 - Tests: the test runner triples the hooks' watchdog limits through `MYCELIUM_EXTRA_TEST_HOOK_SCALE`, so `LauncherTest` and ablation A-10 no longer fail on a loaded machine. Real hook limits are unchanged.
