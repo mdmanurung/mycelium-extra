@@ -3757,6 +3757,19 @@ class QualificationTest(unittest.TestCase):
         self.assertIn("no file under the declared output", dims["lineage"][1])
         self.assertEqual(record["overall"], "not qualified")
 
+    def lineage_reason(self, files):
+        digest = self.approve(plan("run `{}`".format(FIT), outputs="analysis/a/outputs/"))
+        self.run_cmd("python " + FIT, writes=dict(("analysis/a/outputs/" + f, "x\n") for f in files))
+        dims, _ = self.qual(digest)
+        self.assertEqual(dims["lineage"][0], "established", dims["lineage"])
+        return dims["lineage"][1]
+
+    def test_the_lineage_reason_counts_files_and_declared_words_apart(self):  # RC-07
+        self.assertIn("3 file(s) under 1 declared output(s)", self.lineage_reason(("a.tsv", "b.tsv", "c.tsv")))
+
+    def test_the_lineage_reason_for_one_file_under_one_word(self):  # control
+        self.assertIn("1 file(s) under 1 declared output(s)", self.lineage_reason(("a.tsv",)))
+
     def test_the_decision_log_appended_after_approval_is_not_an_output_gap(self):
         digest = self.approve(plan("run `{}`".format(FIT), outputs="analysis/a/"))
         self.run_cmd("python " + FIT, writes={"analysis/a/outputs/r.tsv": "x\n",
@@ -4387,7 +4400,7 @@ class CitationsAndDisclosureTest(unittest.TestCase):
     for _name in ("setUp", "tearDown", "write", "fake_sacct", "fake_tool", "hook", "approve", "run_cmd",
                   "post_only", "verify", "read_receipts", "rewrite_receipts", "outputs_of", "bound_plan",
                   "binding", "run_check", "fit_plan", "exact_plan", "reapproved_with_new_input", "OUT",
-                  "CHECK", "EXPECT", "EVID", "claims_run"):
+                  "CHECK", "EXPECT", "EVID", "claims_run", "conda_env"):
         locals()[_name] = VerifyTest.__dict__[_name]
     del _name
 
@@ -4546,6 +4559,75 @@ class CitationsAndDisclosureTest(unittest.TestCase):
         # What the records cannot show is marked, not guessed.
         self.assertIn("[BLANK: no DOI, PMID or arXiv ID was found in the checked documents", out)
         self.assertIn("[BLANK: no re-pin record at .mycelium-extra/repins/{}.jsonl".format(digest), out)
+
+    def test_disclose_cites_the_committed_bundle_so_a_clone_can_check_it(self):  # RC-10, R3b-10
+        digest, _ = self.claims_run("- 48 | outputs/numbers.json qc.n | donors")
+        self.verify("write", digest, "--analysis-dir", "analysis/a")
+        out = self.verify("disclose", digest, "--analysis-dir", "analysis/a")
+        clone = self.root + "-clone"
+        shutil.copytree(self.root, clone, ignore=shutil.ignore_patterns(".mycelium-extra"))
+        self.addCleanup(shutil.rmtree, clone, True)
+        bundle = [c for c in re.findall(r"\[source: ([^\]\s]+)", out) if "/provenance/" in c]
+        self.assertIn("analysis/a/provenance/plan-{}.md".format(digest), bundle)
+        self.assertIn("analysis/a/provenance/evidence-{}.json".format(digest), bundle)
+        for path in bundle:
+            self.assertTrue(os.path.isfile(os.path.join(clone, path)), path)
+        # The approval record still backs the script pins, which the bundle does not hold.
+        self.assertIn("[source: .mycelium-extra/approvals/{}.json]".format(digest), out)
+
+    def test_disclose_with_no_bundle_keeps_every_local_citation(self):  # control for the test above
+        digest, _ = self.claims_run("- 48 | outputs/numbers.json qc.n | donors")
+        out = self.verify("disclose", digest, "--analysis-dir", "analysis/a")
+        self.assertNotIn("/provenance/", out)
+        # The exact lines main prints for this fixture: every citation is a `.mycelium-extra/` record.
+        self.assertIn("The approved plan set out 1 step(s): run `{}`. [source: .mycelium-extra/approvals/{}.json "
+                      "frozen plan text]".format(FIT, digest), out)
+        self.assertIn("The gate recorded 1 run(s) of the plan's steps under this approval: 1 with a matched "
+                      "launch, 0 unmatched, 0 ambiguous, 0 from before launch matching was recorded. "
+                      "[source: .mycelium-extra/receipts.jsonl]", out)
+        self.assertIn("[BLANK: no conda environment was recorded for these runs", out)
+
+    def test_disclose_falls_back_to_receipts_when_a_run_came_after_write(self):  # review finding 1
+        digest, _ = self.claims_run("- 48 | outputs/numbers.json qc.n | donors")
+        self.verify("write", digest, "--analysis-dir", "analysis/a")
+        self.run_cmd("python " + FIT, writes={"analysis/a/outputs/de.tsv": "gene\tlog2fc\tpadj\tshare\nIL7R\t1\t0.04\t0.3\n"})
+        out = self.verify("disclose", digest, "--analysis-dir", "analysis/a")
+        self.assertIn("The gate recorded 2 run(s) of the plan's steps under this approval: 2 with a matched "
+                      "launch, 0 unmatched, 0 ambiguous, 0 from before launch matching was recorded. "
+                      "[source: .mycelium-extra/receipts.jsonl]", out)
+        self.assertNotIn("evidence-{}.json".format(digest), out)
+        # The frozen plan text does not change with a rerun, so its bundle copy is still cited.
+        self.assertIn("analysis/a/provenance/plan-{}.md".format(digest), out)
+
+    def env_run(self, name="fakeenv"):
+        prefix = os.path.join(self.root, "envs", name)
+        self.write("envs/{}/conda-meta/a-1-0.json".format(name), json.dumps({"url": "https://x/a-1-0.conda", "md5": "aa"}))
+        self.write("envs/{}/conda-meta/history".format(name), "==> 2024 <==\n", mtime=time.time() - 7200)
+        self.write("envs/{}/bin/python".format(name), "")
+        with open(os.path.join(self.root, "home/.conda/environments.txt"), "a") as handle:
+            handle.write(prefix + "\n")
+        self.run_cmd("conda run -n {} python {}".format(name, FIT), writes={"analysis/a/outputs/fit.tsv": "x\n"})
+
+    def env_disclosure(self, digest):
+        out = self.verify("disclose", digest, "--analysis-dir", "analysis/a")
+        return [l for l in out.splitlines() if "conda environment" in l]
+
+    def test_disclose_cites_the_env_file_when_it_lists_the_live_envs(self):  # review finding 2
+        self.conda_env()
+        digest = self.approve(plan("run `{}`".format(FIT)))
+        self.env_run()
+        self.verify("write", digest, "--analysis-dir", "analysis/a")
+        self.assertEqual(["1 conda environment(s) used by these runs were recorded with their package versions. "
+                          "[source: analysis/a/provenance/env-{}.txt]".format(digest)], self.env_disclosure(digest))
+
+    def test_disclose_falls_back_to_receipts_when_an_env_came_after_write(self):  # review finding 2
+        self.conda_env()
+        digest = self.approve(plan("run `{}`".format(FIT)))
+        self.env_run()
+        self.verify("write", digest, "--analysis-dir", "analysis/a")
+        self.env_run("second")
+        self.assertEqual(["2 conda environment(s) used by these runs were recorded with their package versions. "
+                          "[source: .mycelium-extra/receipts.jsonl]"], self.env_disclosure(digest))
 
     def test_disclose_states_the_earlier_tries_in_one_sentence(self):  # RS-04, R1 probe 6
         def choice(value):
