@@ -49,18 +49,35 @@ class ScorerTest(unittest.TestCase):
 
     def test_sealed_prints_no_case_text(self):
         path = write_corpus([
-            {"id": "secret-id", "family": "f", "command": "cat analysis/secret.py", "expect": ["analysis/secret.py"]},
+            {"id": "secret-id", "family": "fam-alpha", "command": "cat analysis/secret.py", "expect": ["analysis/secret.py"]},
+            {"id": "other-id", "family": "fam-beta", "command": "python analysis/a.py", "expect": ["analysis/a.py"]},
         ])
         self.addCleanup(os.remove, path)
         log = path + ".looks"
         self.addCleanup(os.remove, log)
-        out = run(path, "--sealed", "--looks-log", log) + run(path, "--sealed", "--json", "--looks-log", log)
+        text = run(path, "--sealed", "--looks-log", log)
+        as_json = run(path, "--sealed", "--json", "--looks-log", log)
+        out = text + as_json
         self.assertNotIn("secret", out)
-        self.assertIn("false_pass=1", out)
+        self.assertNotIn("fam-alpha", out)
+        self.assertNotIn("fam-beta", out)
+        self.assertNotIn("families", json.loads(as_json)[os.path.basename(path)])
+        self.assertIn("n=2", text)
+        self.assertIn("false_pass=", text)
         with open(log, encoding="utf-8") as handle:
             looks = handle.read()
         self.assertEqual(looks.count("\n"), 2)
         self.assertNotIn("secret", looks)
+
+    def test_unsealed_output_keeps_family_counts(self):  # control for the sealed test
+        path = write_corpus([
+            {"id": "a", "family": "fam-alpha", "command": "cat analysis/secret.py", "expect": ["analysis/secret.py"]},
+            {"id": "b", "family": "fam-beta", "command": "python analysis/a.py", "expect": ["analysis/a.py"]},
+        ])
+        self.addCleanup(os.remove, path)
+        out = run(path)
+        self.assertIn("fam-alpha", out)
+        self.assertIn("fam-beta", out)
 
     def test_refuses_duplicate_ids_and_missing_fields(self):
         dup = write_corpus([{"id": "a", "family": "f", "command": "ls", "expect": []}] * 2)

@@ -51,6 +51,8 @@ Classifier latency is not a guardrail (C5): it measured median 0.09 ms and p95 0
 
 Figure: `tests/bench/results/789d7d6/gate_by_family.png` (37 seeds), with source data `gate_by_family.tsv` beside it, drawn by `tests/bench/plot_gate_baseline.R`.
 
-Every sealed look is logged in `tests/bench/results/heldout_looks.log`. Round 1 looked three times before the log existed, without tuning on the result. No freeze ran before round 1. Round 2 is frozen by the sha256 manifest `tests/bench/results/freeze-round2.sha256`; the `iterate` tree freeze comes with B7.
+Every sealed look is logged in `tests/bench/results/heldout_looks.log`. Five looks came before the log existed (baseline at 789d7d6 twice, candidate b6 three times), without tuning on the result; the log holds one more, on 2026-11-24, so there are six looks in all. Until this change sealed output also printed per-family counts, and the tracked figures `gate_by_family.png` plot held-out by family. From this change (UD-28) sealed output is totals only. No freeze ran before round 1. Round 2 is frozen by the sha256 manifest `tests/bench/results/freeze-round2.sha256`; the `iterate` tree freeze comes with B7. The held-out hash is kept in the card only (see the split table), so `sha256sum -c` on the manifest never reads the held-out file.
 
 On 2026-11-30 the round-2 manifest was re-sealed for `mined.jsonl` (m0458 relabelled for the 0.39.0 tokenizer), `seeds.jsonl` (13 R2a cases) and `card.md`.
+
+On 2026-12-01 the round-2 manifest was re-sealed for `score_gate.py` (sealed output is totals only, UD-28) and `card.md` (look count, held-out hash moved out of the manifest, R5-04, R5-13).
