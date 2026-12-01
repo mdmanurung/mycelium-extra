@@ -1,7 +1,7 @@
 """mycelium-extra plan-approval gate for Claude Code, Codex, and OpenCode hooks.
 
 Usage (from hooks/hooks.json): gate.py stop | prompt | tool | post
-Reads the hook JSON on stdin. Stdlib-only; runs on Python 3.9+.
+Reads the hook JSON on stdin. Stdlib-only; runs on Python 3.12+.
 
 Active only in a repository with .mycelium-extra/gate.json. It never emits
 "allow": a command passes by the hook staying silent, so the user's own
@@ -55,6 +55,7 @@ from plantable import (  # noqa: F401
     plan_grants, plan_paths, plan_paths_in, plan_rows, plan_table, table_cells)
 
 STATE_DIR = ".mycelium-extra"
+SCHEMA_VERSION = 1  # integer marker on the frozen records this file writes (RC-23); readers never require it
 # the folder name as a whole word: `.mycelium-extra-artifacts/` (UD-08) and `.mycelium-extras` are other folders
 STATE_WORD = re.compile(re.escape(STATE_DIR) + r"(?![\w-])")
 DEFAULTS = {
@@ -954,6 +955,57 @@ def info_flag_only(head, args):
                 or head == "bash" and args in (["--version"], ["--help"]))
 
 
+DRY_RUN_TOKEN = re.compile(r"^-[pnrkqFfTa]*n[pnrkqFfTa]*$")  # the `-n` forms skills/new-analysis/templates/run.sh reads
+ENV_ASSIGNMENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
+UNRESOLVED = re.compile(r"[$`*?\[{]")  # `$X`, `${X}`, `$(...)`, backticks, globs, loop variables, find's `{}`
+SHELL_OPTIONS = re.compile(r"^-[euxvEB]+$")  # bash/sh options that leave the script it runs unchanged
+
+
+def dry_run_flag(args):
+    """Whether a dry-run token stands among the arguments; after `--` a `-n` is a target, not the flag."""
+    if "--" in args:
+        args = args[:args.index("--")]
+    return any(DRY_RUN_TOKEN.match(t) for t in args)
+
+
+def dry_run_segment(label, paths, tokens, run_cwd, root, config):
+    """Whether a gated segment is a true `-n` dry run the gate lets pass without a plan (UD-10): `snakemake`
+    (the program, not a repo script of that name) with a dry-run token after its command word, or one `run.sh`
+    (direct, or the first operand of a plain `bash`/`sh`) with a dry-run token after the script path. These
+    never pass (the user closed them on 2026-12-01): an environment assignment before the command (run.sh
+    execs `${SNAKEMAKE:-snakemake}`), a bash/sh option other than a plain one, and any token holding an
+    expansion or glob that cannot be resolved. A wrapper's own `-n` (`srun -n 4 snakemake`) and bash's own `-n`
+    (`bash -n run.sh`) do not count. `--dry-run` and `--dryrun` are not dry-run tokens here."""
+    if isinstance(run_cwd, UnknownFolder) or any(UNRESOLVED.search(t) for t in tokens):
+        return False
+    if label == "snakemake":
+        words = [j for j, t in enumerate(tokens) if os.path.basename(t) == "snakemake"]
+        if not words or tokens[words[0]] != "snakemake" or any(ENV_ASSIGNMENT.match(t) for t in tokens[:words[0]]):
+            return False
+        return dry_run_flag(tokens[words[0] + 1:])
+    if len(paths) != 1 or os.path.basename(paths[0]) != "run.sh":
+        return False
+    plain = command_words(tokens)
+    if any(ENV_ASSIGNMENT.match(t) for t in tokens[:len(tokens) - len(plain)]):
+        return False
+    if os.path.basename(plain[0]) == "run.sh":
+        rest = plain[1:]
+    elif os.path.basename(plain[0]) in ("bash", "sh") and label in ("bash", "sh"):
+        options = []
+        for k, token in enumerate(plain[1:], 1):
+            if not token.startswith("-"):
+                break
+            options.append(token)
+        else:
+            return False
+        if os.path.basename(token) != "run.sh" or not all(SHELL_OPTIONS.match(o) for o in options):
+            return False  # `bash -s`, `bash -c`, `bash -n`, `bash -o pipefail run.sh`: not read as a plain run
+        rest = plain[k + 1:]
+    else:
+        return False
+    return dry_run_flag(rest)
+
+
 def single_shell_command(command, root, cwd, config):
     """Whether the shell's status and output belong to one command, including shell wrappers."""
     while True:
@@ -1538,7 +1590,11 @@ def abandon_launch(folder, name, stamp):
     """Move a launch record that never reported back to launches/abandoned/: an incomplete attempt, kept."""
     kept = os.path.join(folder, "abandoned")
     os.makedirs(kept, exist_ok=True)
-    os.replace(os.path.join(folder, name), os.path.join(kept, "{}-{}".format(int(stamp), name)))
+    target = os.path.join(kept, "{}-{}".format(int(stamp), name))
+    os.replace(os.path.join(folder, name), target)
+    record = read_json(target, None)  # the kept copy carries the marker too; an unreadable one stays as it was
+    if isinstance(record, dict) and "schema_version" not in record:
+        write_json(target, dict(record, schema_version=SCHEMA_VERSION))
 
 
 def create_exclusive(path, data):
@@ -1580,7 +1636,7 @@ def write_launch(root, event, runs, attempt_id=None, pins_unchecked=None):
     now = time.time()
     attempt = {"ts": now, "started": now, "attempt_id": attempt_id or os.urandom(8).hex(), "call_id": call_id(event),
                "cwd": repo_relative(root, root, event.get("cwd") or root) or ".", "runs": runs,
-               "pins_unchecked": list(pins_unchecked or [])}
+               "pins_unchecked": list(pins_unchecked or []), "schema_version": SCHEMA_VERSION}
     focus = open_focus(root, event)
     if focus:  # what the session said at launch; the receipt copies it, never today's focus
         attempt.update(focus_id=focus[0], focus_folder=focus[1])
@@ -1589,7 +1645,8 @@ def write_launch(root, event, runs, attempt_id=None, pins_unchecked=None):
     if call_id(event) is None and not create_exclusive(path, attempt):
         existing = read_json(path, {})
         attempts = existing.get("attempts") if existing.get("ambiguous") else [existing]
-        write_json(path, {"ts": now, "ambiguous": True, "attempts": (attempts or []) + [attempt]})
+        write_json(path, {"ts": now, "ambiguous": True, "attempts": (attempts or []) + [attempt],
+                          "schema_version": SCHEMA_VERSION})
     elif call_id(event) is not None:
         write_json(path, attempt)
 
@@ -1679,14 +1736,15 @@ def take_attempt(root, event):
         folder = os.path.dirname(path)
         os.makedirs(os.path.join(folder, "abandoned"), exist_ok=True)
         write_json(os.path.join(folder, "abandoned", "{}-{}".format(int(record.get("ts", 0)), os.path.basename(path))),
-                   record)
+                   dict(record, schema_version=record.get("schema_version", SCHEMA_VERSION)))
         return {"match": "unmatched", "attempt": None, "candidates": [],
                 "note": "launch record older than {} h".format(LAUNCH_SECONDS // 3600)}
     if record.get("ambiguous"):
         attempts = [a for a in record.get("attempts") or [] if isinstance(a, dict)]
         ids = record.get("candidates") or [a.get("attempt_id") for a in attempts]
         if len(attempts) > 1:  # which attempt this Post belongs to is not known: one is consumed, never named
-            create_exclusive(path, dict(record, attempts=attempts[1:], candidates=ids))
+            create_exclusive(path, dict(record, attempts=attempts[1:], candidates=ids,
+                                        schema_version=record.get("schema_version", SCHEMA_VERSION)))
         return {"match": "ambiguous", "attempt": None, "candidates": ids,
                 "note": "{} identical launches without a call id".format(len(ids))}
     if not record.get("attempt_id"):
@@ -3294,7 +3352,8 @@ def set_planning_line(root, text, digest, approved_at, config):
         log = state_path(root, "gate-errors.jsonl")
         if os.path.isfile(log):
             try:
-                append_line(log, {"ts": time.time(), "event": "planning_line", "error": clean(repr(error), 200)})
+                append_line(log, {"ts": time.time(), "event": "planning_line", "schema_version": SCHEMA_VERSION,
+                                  "error": clean(repr(error), 200)})
             except OSError:
                 pass
 
@@ -3548,7 +3607,8 @@ def repin_scripts(root, repins, budget, session_id):
         notes += lines
         entries.append((record, {"ts": time.time(), "hash": record["hash"], "instance_id": record.get("instance_id"),
                                  "rel": rel, "pin": pin, "old": old.get("sha256"), "session_id": session_id,
-                                 "added": counts and counts[0], "removed": counts and counts[1]}))
+                                 "added": counts and counts[0], "removed": counts and counts[1],
+                                 "schema_version": SCHEMA_VERSION}))
     if entries:
         with state_lock(root, "repins"):
             for record, entry in entries:
@@ -3602,7 +3662,7 @@ def state_lock(root, name):
     except Exception as error:  # the update goes ahead unlocked; the journal says so
         guard = None
         try:
-            append_line(state_path(root, "gate-errors.jsonl"), {"ts": int(time.time()), "event": "state_lock",
+            append_line(state_path(root, "gate-errors.jsonl"), {"ts": int(time.time()), "event": "state_lock", "schema_version": SCHEMA_VERSION,
                         "error": "lock {} not taken ({}); the update went ahead without it".format(name, clean(str(error), 120)),
                         "decision": "allow"})
         except (OSError, ValueError):
@@ -3714,6 +3774,8 @@ def on_tool(event, root, config):
         if wrapped:  # one plan must name sbatch and what its --wrap payload runs, as the receipt requires
             records = [r for r in records if names_all(root, r, wrapped)]
         if not records:
+            if dry_run_segment(label, paths, tokens, run_cwd, root, config):
+                continue  # a `-n` dry run needs no plan (UD-10); a covered one takes the path below
             blocked.append((label, paths))
             if wrapped:
                 wrap_blocked.append(wrapped)
@@ -4414,7 +4476,8 @@ def freeze_entry(root, config, digest):
             digest, " ({} deleted)".format(len(deleted)) if deleted else ""))
     card = freeze_card(root, config, record, scripts, changed, new, deleted)
     entry = {"hash": digest, "ts": time.time(), "text": record["plan"], "pins": record.get("pins") or {},
-             "scripts": scripts, "ready": True, "freeze": True, "card": {"full": card, "diff": card}}
+             "scripts": scripts, "ready": True, "freeze": True, "card": {"full": card, "diff": card},
+             "schema_version": SCHEMA_VERSION}
     entry.update((key, record[key]) for key in ("validation", "execution") if record.get(key))
     return entry, card
 
@@ -4675,7 +4738,7 @@ def prompt_commands(event, root, config):
         pins = plan.get("pins") or {}
         scripts = plan.get("scripts") or {}
         record = {"hash": wanted, "approved_at": time.time(), "session_id": event.get("session_id"),
-                  "plan": plan["text"], "pins": pins, "scripts": scripts}
+                  "plan": plan["text"], "pins": pins, "scripts": scripts, "schema_version": SCHEMA_VERSION}
         record.update((key, plan[key]) for key in ("validation", "execution") if plan.get(key))
         record["instance_id"] = write_instance(root, record, bool(plan.get("ready")))
         clear_scan_memo()
@@ -4721,7 +4784,8 @@ def on_stop(event, root, config):
             pending = [p for p in read_json(path, []) if isinstance(p, dict) and isinstance(p.get("hash"), str)]
             previous = next((p for p in pending if p["hash"] == digest and plan_ready(p)), None)
             pending = [p for p in pending if p["hash"] != digest]
-            entry = {"hash": digest, "ts": time.time(), "text": text, "pins": {}, "ready": False}
+            entry = {"hash": digest, "ts": time.time(), "text": text, "pins": {}, "ready": False,
+                     "schema_version": SCHEMA_VERSION}
             pending.append(entry)
             write_json(path, pending[-10:])  # a timeout while pinning keeps the text, but it is not approvable yet
         pins, outside = pin_inputs(root, text, config)

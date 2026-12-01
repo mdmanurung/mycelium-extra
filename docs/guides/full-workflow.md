@@ -53,8 +53,8 @@ finished code for the reportable run. An ordinary edit to a script the plan name
 is re-pinned with a notice, rather than blocked; freeze the reviewed code again
 before a reportable rerun (see [Pinned scripts](../approval-gate.md#pinned-scripts)).
 Use `allow explore` for a separate, nonreportable debugging loop. Changed pinned
-inputs and exact-execution contracts can require a revised approval. Dry runs
-still need approval. Use one
+inputs and exact-execution contracts can require a revised approval. A `-n` dry
+run passes without a plan, but `--dry-run` still needs one. Use one
 `PLAN.md`, revised in place, and record revisions in `TRACKER.md`.
 
 Verification reports missing evidence separately from failures; saving provenance
