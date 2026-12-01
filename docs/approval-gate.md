@@ -30,7 +30,7 @@ approve
 Before each shell call, the gate denies a gated run unless an approval from the last `approval_hours` (default 24) names it. Two kinds of run are gated:
 
 - **Scripts** under `gated_paths` (default `analysis/**`, `nbs/**`), however they are started, of the command forms the gate reads (see [Limits](#limits)): by interpreter, directly, through `conda run`, `uv run`, `env`, `srun`, `timeout`, and similar wrappers.
-- **Commands** in `gated_commands` (default `sbatch`, `snakemake`, `nextflow`). A dry run is gated too, because a Snakefile is Python.
+- **Commands** in `gated_commands` (default `sbatch`, `snakemake`, `nextflow`). A `-n` dry run (`snakemake -n`, `bash run.sh -n`) passes without a plan. A Snakefile is Python, so its top-level code still runs. The long forms `--dry-run` and `--dryrun` still need a plan. The run's receipt names no approved plan. `verify` reports that as a run with no approved plan when the run path lies under the plan's analysis folder.
 
 Only the plan table's **Step** column grants a run. A path in a Choice, Validation or Source cell, in prose, or in a citation approves nothing. Name each script by its project-relative path, or an enclosing folder at least two levels deep. Write paths literally: a `$VAR`, `$(...)` or loop variable cannot be resolved and is denied. Reading files (`cat`, `rg`, `git`) is never gated.
 
@@ -102,6 +102,7 @@ Other optional keys, the `.mycelium-extra/` file layout, lint-on-write, command 
 - It catches mistakes; an agent set on bypassing it through Bash can do so.
 - It reads the words of a shell command. Runs through `make`, a `pixi run`, `just` or `npm run` task, `at`, `batch` or an unlisted `bash script.sh` are not traced; a script path that is a shell expansion it cannot resolve is denied, so write paths literally.
 - Tools other than Bash and the file-edit tools, such as MCP notebook execution, bypass both the gate and the lineage. On Claude Code, `Monitor` is gated like Bash.
+- A `run.sh` that does real work when given `-n` runs without a plan and is not checked. Only a true dry run passes: an environment prefix (`SNAKEMAKE=... bash run.sh -n`), a script named `snakemake`, `bash -s`, `snakemake -- -n` and a path or argument holding an unresolved expansion or glob are still denied.
 - A script edited after approval is re-pinned with a notice, not blocked: a covered run can execute code newer than the code you approved. `freeze` and `verify` show what changed.
 - Size-and-mtime and folder fingerprints miss an edit that keeps both.
 - An internal gate error fails open and says so, unless `on_error` is `"deny"`. The message is shown once per hour per error kind in a session; every error is still logged.

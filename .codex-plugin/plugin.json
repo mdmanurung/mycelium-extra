@@ -1,7 +1,7 @@
 {
   "name": "mycelium-extra",
   "version": "0.39.1",
-  "description": "Repository-aware, bounded challenge and scoping for research and software work",
+  "description": "Mycelium Extra keeps analysis decisions with the researcher. Before a run it shows each consequential choice with its source. After a run it shows where the record departs from the approved plan, and it shows an unchecked item as a gap.",
   "author": {
     "name": "Mikhael Manurung"
   },
@@ -11,8 +11,8 @@
   "hooks": "./hooks/codex.json",
   "interface": {
     "displayName": "Mycelium Extra",
-    "shortDescription": "Challenge plans using repository evidence",
-    "longDescription": "Search project memory and code before asking, challenge consequential assumptions, and return a sourced plan. Challenge a draft before approval with independent Codex engineering and Biomni biomedical reviews in Claude Code or OpenCode; Codex-host invocation provides engineering critique only. Settle past Mycelium decisions, check sample-table assumptions, and create a new analysis folder. Approval hooks and execution verification work in Claude Code, Codex, and OpenCode; missing exit status remains a verification gap.",
+    "shortDescription": "Keeps analysis decisions with the researcher",
+    "longDescription": "Mycelium Extra keeps analysis decisions with the researcher. Before a run it shows each consequential choice with its source. After a run it shows where the record departs from the approved plan, and it shows an unchecked item as a gap. Whether researchers decide better or faster with it was not tested. Search project memory and code before asking, challenge consequential assumptions, and return a sourced plan. Challenge a draft before approval with independent Codex engineering and Biomni biomedical reviews in Claude Code or OpenCode; Codex-host invocation provides engineering critique only. Settle past Mycelium decisions, check sample-table assumptions, and create a new analysis folder. Approval hooks and execution verification work in Claude Code, Codex, and OpenCode; missing exit status remains a verification gap.",
     "developerName": "Mikhael Manurung",
     "category": "Productivity",
     "capabilities": ["Interactive", "Read", "Write"],

@@ -3,7 +3,7 @@
 
 No biological conclusion is validated. Exit: 0=pass, 1=usage error (nothing was
 judged), 2=declared contract failed, 3=gap/malformed/unavailable. JSON follows
-mycelium-extra.contract_result.v1. Python 3.9+, standard library only. This tool
+mycelium-extra.contract_result.v1. Python 3.12+, standard library only. This tool
 does not execute notebooks or plots.
 """
 import argparse

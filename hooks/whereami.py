@@ -11,7 +11,7 @@ analysis doc, `provenance/`); nothing is written by a model. The one write is th
 
     python3 hooks/whereami.py [short|all] [--repo DIR] [--cwd DIR] [--session ID] [--no-write]
 
-Stdlib-only; Python 3.9+.
+Stdlib-only; Python 3.12+.
 """
 
 import glob

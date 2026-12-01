@@ -30,4 +30,4 @@ Read this when authoring stages. The library lives above the `STAGES` marker in 
 
 ## Tests
 
-`python3.11 skills/setup-wizard/tests/test_template.py` runs `bash -n`, the example stage, and each helper with stubbed `sbatch`, `squeue` and `sacct`.
+`python3.12 skills/setup-wizard/tests/test_template.py` runs `bash -n`, the example stage, and each helper with stubbed `sbatch`, `squeue` and `sacct`.

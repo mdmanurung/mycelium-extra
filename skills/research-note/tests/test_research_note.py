@@ -1,4 +1,4 @@
-"""Run: python3.11 skills/research-note/tests/test_research_note.py"""
+"""Run: python3.12 skills/research-note/tests/test_research_note.py"""
 
 import os
 import re

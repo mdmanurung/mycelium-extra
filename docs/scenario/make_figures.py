@@ -3,7 +3,7 @@
     python3 docs/scenario/make_figures.py [OUTDIR]
 
 Default output: docs/figures/scenario/*.svg and docs/scenario/facts.json. With OUTDIR, all six
-files go there (the test uses this). Standard library only, Python 3.9 or later.
+files go there (the test uses this). Standard library only, Python 3.12 or later.
 
 The replay uses tests/e2e/harness.py, which runs the real hooks on a temp copy of
 tests/fixtures/mycelium-project: the plan (tests/e2e/plans/baseline_plan.md) is shown, one run is
@@ -22,8 +22,8 @@ from xml.sax.saxutils import escape
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(HERE))
-if sys.version_info < (3, 9):
-    sys.exit("{}: running Python {}.{}.{}; use Python 3.9 or later (for example python3.12).".format(
+if sys.version_info < (3, 12):
+    sys.exit("{}: running Python {}.{}.{}; use Python 3.12 or later (for example python3.12).".format(
         os.path.basename(__file__), *sys.version_info[:3]))
 sys.path.insert(0, os.path.join(REPO, "tests", "e2e"))
 import harness  # noqa: E402

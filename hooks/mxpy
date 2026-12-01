@@ -1,5 +1,5 @@
 #!/bin/sh
-# Run mycelium-extra's Python, which needs 3.9 or later. Agent Bash calls use this file (no .sh suffix, so Mycelium's detector ignores it); hooks go through py.sh. $MYCELIUM_EXTRA_PYTHON if set (used as is), else
+# Run mycelium-extra's Python, which needs 3.12 or later. Agent Bash calls use this file (no .sh suffix, so Mycelium's detector ignores it); hooks go through py.sh. $MYCELIUM_EXTRA_PYTHON if set (used as is), else
 # python3 when it is new enough (an activated env keeps its packages), else the newest python3.N on PATH that runs.
 # --hook skips the python3 version probe (a versioned name implies its version) and falls back to python3 whatever
 # it is: gate_run.py then reports an old one through gate.json's on_error. A candidate that is on PATH but
@@ -10,11 +10,11 @@ py=${MYCELIUM_EXTRA_PYTHON:-}
 # A missing or non-executable override would exit 126/127 with no JSON on every call: in hook mode ignore it.
 if [ -n "$py" ] && [ -n "$hook" ] && ! "$py" -V </dev/null >/dev/null 2>&1; then py=; fi
 if [ -z "$py" ] && [ -z "$hook" ] &&
-   python3 -c 'import sys; sys.exit(sys.version_info < (3, 9))' </dev/null >/dev/null 2>&1; then
+   python3 -c 'import sys; sys.exit(sys.version_info < (3, 12))' </dev/null >/dev/null 2>&1; then
   py=python3
 fi
 if [ -z "$py" ]; then
-  for name in python3.14 python3.13 python3.12 python3.11 python3.10 python3.9; do
+  for name in python3.14 python3.13 python3.12; do
     if command -v "$name" >/dev/null 2>&1 && "$name" -V </dev/null >/dev/null 2>&1; then py=$name; break; fi
   done
 fi
@@ -23,7 +23,7 @@ if [ -z "$py" ]; then
   if [ -z "$hook" ]; then
     found=none
     if command -v python3 >/dev/null 2>&1; then found=$(python3 -V 2>&1 </dev/null) || found=none; fi
-    echo "mycelium-extra needs Python 3.9 or later, found $found; set MYCELIUM_EXTRA_PYTHON to one" >&2
+    echo "mycelium-extra needs Python 3.12 or later, found $found; set MYCELIUM_EXTRA_PYTHON to one" >&2
     exit 1
   fi
   # No interpreter that runs. A bare exec would exit 127 with no JSON, which every host reads as "no

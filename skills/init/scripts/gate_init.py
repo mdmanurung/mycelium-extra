@@ -11,7 +11,7 @@ Never changes an existing gate.json: after init, the gate's settings are the
 user's to edit by hand. `--tools` also records where the scilintr linters are in
 .mycelium-extra/tools.json (separate from gate.json, so it works on a gate that is
 already on). `--diagnose` only reads and reports (effective config, hook registrations, Mycelium version,
-available tools, last observed receipt and gate error); it writes nothing. Stdlib-only; runs on Python 3.9+.
+available tools, last observed receipt and gate error); it writes nothing. Stdlib-only; runs on Python 3.12+.
 """
 
 import argparse
@@ -222,6 +222,7 @@ def record_tools(root, flags, dry_run):
     if not isinstance(tools, dict):
         print("note: {} is not a JSON object; rebuilding it from checked tools.".format(path))
         tools = {}
+    tools.pop("schema_version", None)  # the marker is not a tool; it is added again when the file is written
     # order: flag, environment variable, the env lucid-coder.yaml names, PATH
     python = find_tool(flags[0] or os.environ.get("MX_SCILINTR") or env_tool(root, "python", program="scilintr"),
                        "MX_SCILINTR", "scilintr")
@@ -238,6 +239,8 @@ def record_tools(root, flags, dry_run):
         print("scilintr (R) not found or not working: {}. Pass --rscript PATH of an Rscript whose R has "
               "scilintr installed (after `module load`, `which Rscript`) or set MX_RSCRIPT.".format(
                   rscript or "no `Rscript` on PATH"))
+    if tools:
+        tools["schema_version"] = 1  # UD-63; only a file that is written gets it, so no tool still means no file
     if dry_run:
         print("would write {}: {}".format(path, json.dumps(tools)))
         return

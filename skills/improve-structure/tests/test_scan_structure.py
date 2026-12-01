@@ -1,4 +1,4 @@
-"""Run: python3.11 skills/improve-structure/tests/test_scan_structure.py
+"""Run: python3.12 skills/improve-structure/tests/test_scan_structure.py
 
 The scanner finds each smell in tests/fixtures/smelly and nothing in tests/fixtures/clean.
 """

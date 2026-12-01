@@ -7,9 +7,10 @@ What counts as code: every file under hooks/, skills/ and opencode/, except any 
 `tests`. Test files and test fixtures hold names too, but they follow the code and do not set it.
 (Today the names found with and without the tests folders are the same 25.)
 
-The page records what the code writes today. It chooses no marker form and no freeze.
+The page records what the code writes today and the two marker conventions (UD-63). It lists the
+eight records that carry `schema_version`, and the generated files that nobody edits.
 
-Standard library only; runs on Python 3.9.
+Standard library only; runs on Python 3.12.
 """
 
 import os
@@ -71,6 +72,50 @@ def written_by_files(page_text):
     return {name: FILE_IN_CELL.findall(cells[1]) for name, cells in table_rows(page_text).items()}
 
 
+CONVENTION_RECORDS = ("approvals/<hash>.json", "pending/<session>.json", "repins/<hash>.jsonl", "launches/",
+                      "gate-errors.jsonl", "tools.json", "complete-<hash>.json", "score_gate.py --json")
+
+
+def page_section(page_text, heading):
+    """Lines under the `## ` heading that starts with `heading`, up to the next `## ` heading."""
+    lines, inside = [], False
+    for line in page_text.splitlines():
+        if line.startswith("## "):
+            inside = line.startswith("## " + heading)
+            continue
+        if inside:
+            lines.append(line)
+    return "\n".join(lines)
+
+
+def missing_convention_items(page_text):
+    """Parts of the two-convention record the page lacks: the field names and the eight records."""
+    missing = [word for word in ("mycelium-extra.<name>.v<N>", "schema_version") if word not in page_text]
+    block = page_section(page_text, "Convention 2")
+    missing += [item for item in CONVENTION_RECORDS if item not in block]
+    return missing
+
+
+def generated_without_writer(source_root, page_text):
+    """Generated files on the page that do not exist in the repository and that no code file names."""
+    code = ""
+    for folder in CODE_FOLDERS:
+        for base, dirs, files in os.walk(os.path.join(source_root, folder)):
+            dirs[:] = [d for d in dirs if d not in SKIP_FOLDERS]
+            for name in files:
+                try:
+                    with open(os.path.join(base, name), encoding="utf-8") as handle:
+                        code += handle.read()
+                except (OSError, UnicodeDecodeError):
+                    continue
+    lost = []
+    for name in re.findall(r"`([^`]+)`", page_section(page_text, "Generated, do not edit")):
+        literal = max(re.split(r"<[^>]*>", name), key=len)
+        if not os.path.exists(os.path.join(source_root, name)) and literal not in code:
+            lost.append(name)
+    return lost
+
+
 def read_page():
     with open(PAGE, encoding="utf-8") as handle:
         return handle.read()
@@ -117,12 +162,19 @@ class RegistryTest(unittest.TestCase):
             self.assertTrue(cells[1].startswith("none found") or written_by_files(self.page)[name],
                             name + ": the 'Written by' cell names no file and does not say `none found`")
 
-    def test_page_states_it_chooses_no_marker_form_and_no_freeze(self):
-        text = self.page
-        self.assertRegex(text, r"does not choose a marker form")
-        self.assertRegex(text, r"no freeze")
-        for banned in ("Proposed", "Frozen"):
-            self.assertNotIn(banned, text, "the page must not carry a '{}' column or label".format(banned))
+    def test_page_names_both_conventions_and_the_eight_records(self):
+        self.assertEqual(missing_convention_items(self.page), [])
+
+    def test_missing_record_or_convention_fails(self):
+        self.assertEqual(missing_convention_items(self.page.replace("- `tools.json`\n", "", 1)), ["tools.json"])
+        self.assertIn("schema_version", missing_convention_items(self.page.replace("schema_version", "version_marker")))
+
+    def test_generated_files_exist_or_a_writer_names_them(self):
+        self.assertEqual(generated_without_writer(REPO, self.page), [])
+
+    def test_planted_generated_file_fails(self):
+        planted = self.page.replace("- `PROVENANCE.md`\n", "- `PROVENANCE.md`\n- `planted-output.md`\n", 1)
+        self.assertEqual(generated_without_writer(REPO, planted), ["planted-output.md"])
 
 
 if __name__ == "__main__":

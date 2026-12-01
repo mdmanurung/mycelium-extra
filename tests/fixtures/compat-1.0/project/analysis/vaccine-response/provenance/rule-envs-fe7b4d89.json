@@ -1,0 +1,21 @@
+{
+ "envs": [
+  {
+   "changed_after_run": false,
+   "file": "analysis/vaccine-response/envs/step02.yaml",
+   "layout_checked_against": "Snakemake 9.27.0 with conda 24.9.2 (one real run, 2026-10-20)",
+   "packages": [
+    "https://conda.example/pkgs/scipy-1.11.4.conda#10ea590d34cd351cff2ce4d34f754a02"
+   ],
+   "pip": [
+    "rule-pkg==2.0"
+   ],
+   "prefix": "/FIXTURE_ROOT/./.snakemake/conda/0123456789abcdef",
+   "rule": "step02_paired_test",
+   "sha256": "78707a2b6318a42c14e4850ed0bdd184159a84be4fcbdb3022ef9aad98a47725"
+  }
+ ],
+ "hash": "fe7b4d89",
+ "note": "Read from `.snakemake/conda/`; the layout was checked against one real run (Snakemake 9.27.0 with conda 24.9.2 (one real run, 2026-10-20)), other versions are not validated.",
+ "schema": "mycelium-extra.rule-envs.v1"
+}

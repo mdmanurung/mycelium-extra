@@ -1,6 +1,6 @@
 """Independent contract probes; exit 1 means at least one contract was violated.
 
-Run with Python 3.9+: python tests/adversarial_audit.py --output /tmp/audit.json
+Run with Python 3.12+: python tests/adversarial_audit.py --output /tmp/audit.json
 Only disposable temporary projects are mutated. This is an audit, not a golden
 test suite: failures remain visible until the underlying behavior is repaired.
 """

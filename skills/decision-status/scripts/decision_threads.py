@@ -1,6 +1,6 @@
 """List the Mycelium decision entries a task touches, oldest first.
 
-Read-only and stdlib-only; runs on Python 3.9+. Run it from stdin so
+Read-only and stdlib-only; runs on Python 3.12+. Run it from stdin so
 Mycelium's hooks do not open the post-action cycle:
 
     <plugin>/hooks/mxpy - --living-dir .living --tag cycombine --term cytovi < decision_threads.py

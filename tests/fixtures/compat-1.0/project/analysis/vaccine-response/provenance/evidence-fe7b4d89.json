@@ -1,0 +1,248 @@
+{
+  "analysis_path": "analysis/vaccine-response",
+  "approval_instance": "b947cbccfab3ad0a",
+  "conformity": "CONFORMS_WITH_GAPS",
+  "coverage": {
+    "candidate": 0,
+    "environment": "recorded",
+    "launch": {
+      "ambiguous": 0,
+      "legacy": 0,
+      "matched": 6,
+      "unmatched": 0
+    },
+    "observation": {
+      "gate_errors": 0,
+      "off_contract": 0,
+      "open_attempts": 0,
+      "steps": [
+        {
+          "complete": true,
+          "step": "[withheld step label; see original report]",
+          "why": "ran (exit 0 from hook event)"
+        },
+        {
+          "complete": true,
+          "step": "[withheld step label; see original report]",
+          "why": "ran (exit 0 from hook event)"
+        },
+        {
+          "complete": true,
+          "step": "[withheld step label; see original report]",
+          "why": "ran (exit 0 from hook event)"
+        },
+        {
+          "complete": true,
+          "step": "[withheld step label; see original report]",
+          "why": "ran (exit 0 from hook event)"
+        },
+        {
+          "complete": true,
+          "step": "[withheld step label; see original report]",
+          "why": "ran (exit 0 from hook event)"
+        }
+      ]
+    },
+    "outputs": 4,
+    "runs": 6,
+    "supported": 4,
+    "unresolved": 0
+  },
+  "findings": [
+    [
+      "info",
+      "Edited since approval and re-pinned by the gate (a working scope, not a freeze): `analysis/vaccine-response/scripts/01_select_samples.py` x1 (last 2026-12-01 10:16 +0000). `[withheld command/arguments]` shows the diffs and approves them."
+    ],
+    [
+      "gap",
+      "`analysis/vaccine-response/Snakefile` was modified when it ran, so no commit holds the code that ran."
+    ],
+    [
+      "gap",
+      "`analysis/vaccine-response/Snakefile` is a wrapper, and no Snakemake records show which steps ran inside it."
+    ],
+    [
+      "gap",
+      "`analysis/vaccine-response/scripts/01_select_samples.py` ran at 2026-12-01 10:16 +0000 as edited since approval (approved 102be7022f98, ran 861fe1e2bc69); no approval froze that version. `[withheld command/arguments]` shows the diff and approves it; then run the plan again."
+    ],
+    [
+      "gap",
+      "`analysis/vaccine-response/scripts/01_select_samples.py` was modified when it ran, so no commit holds the code that ran."
+    ],
+    [
+      "gap",
+      "`analysis/vaccine-response/scripts/04_check.py` was untracked when it ran, so no commit holds the code that ran."
+    ],
+    [
+      "info",
+      "3 other script(s) in the analysis folder are not in the plan, and no run of them since the approval was recorded."
+    ],
+    [
+      "info",
+      "Fact tags in `analysis/vaccine-response/VACCINE_RESPONSE.md` Key Findings: 5 agent-derived."
+    ],
+    [
+      "info",
+      "Conda env `vaccine-env` (session `CONDA_PREFIX`): 2 packages recorded; 1 pip package."
+    ],
+    [
+      "info",
+      "Rule env `analysis/vaccine-response/envs/step02.yaml` (rule `step02_paired_test`): file sha256 78707a2b6318, 1 packages recorded; 1 pip."
+    ],
+    [
+      "info",
+      "scilintr: 4 Python file(s) clean."
+    ],
+    [
+      "info",
+      "scilintr: 2 R file(s) clean."
+    ],
+    [
+      "info",
+      "8 number(s) in `analysis/vaccine-response/VACCINE_RESPONSE.md` near its claims block are not claims, so not checked: L21 `0.05`, L21 `28`, L21 `0`, L24 `2`, L24 `924`, L25 `12`, L25 `6`, L25 `6`."
+    ],
+    [
+      "info",
+      "No DOI, PMID or arXiv ID in the checked document(s)."
+    ],
+    [
+      "gap",
+      "Validation `V1` (plan row 4, required; declared researcher-approved, not verified) has unsupported evidence: the data-contract result is passed (exit 0); not established, so the plan's acceptance expectation is not counted as met."
+    ],
+    [
+      "info",
+      "4 Validation cells are prose only; nothing checks them."
+    ]
+  ],
+  "generated_at": "2026-12-01T10:16:06Z",
+  "limitations": [
+    "Evidence linkage is not scientific validity.",
+    "Missing SHA256 is not content identity; size/mtime is weak."
+  ],
+  "outputs": [
+    {
+      "evidence_method": "attempt-observed",
+      "explore": false,
+      "fingerprint": {
+        "mtime": 1796120170,
+        "sha256": "b980761d554c4338b622d64378014068cf4017797be480f8aedee365cd18a0bd",
+        "size": 1072
+      },
+      "fingerprint_method": "sha256",
+      "path": "analysis/vaccine-response/outputs/samples_used.tsv",
+      "producer_attempt": "ef322d4160922e3b",
+      "strength": "supported"
+    },
+    {
+      "evidence_method": "attempt-observed",
+      "explore": false,
+      "fingerprint": {
+        "mtime": 1796120169,
+        "sha256": "67c17edf1d9b7457c4424df7ec4eab958058b29edfdd696e9810b26077898db3",
+        "size": 1902
+      },
+      "fingerprint_method": "sha256",
+      "path": "analysis/vaccine-response/outputs/de_results.tsv",
+      "producer_attempt": "23b32439ccdeeeb5",
+      "strength": "supported"
+    },
+    {
+      "evidence_method": "attempt-observed",
+      "explore": false,
+      "fingerprint": {
+        "mtime": 1796120169,
+        "sha256": "409ac0ca64d2e8c6047e4fdb922ce52f88b1d77440e614767b6210e8fdf9fabb",
+        "size": 47
+      },
+      "fingerprint_method": "sha256",
+      "path": "analysis/vaccine-response/outputs/summary.tsv",
+      "producer_attempt": "6f47e03d12211f34",
+      "strength": "supported"
+    },
+    {
+      "evidence_method": "attempt-observed",
+      "explore": false,
+      "fingerprint": {
+        "mtime": 1796120170,
+        "sha256": "284f6dd10d2f546c11a67cfea565c285d94c6e2f0dea675bd89ae8004edda96e",
+        "size": 282
+      },
+      "fingerprint_method": "sha256",
+      "path": "analysis/vaccine-response/outputs/check.json",
+      "producer_attempt": "33584d5f17645ec5",
+      "strength": "supported"
+    }
+  ],
+  "plan_hash": "fe7b4d89",
+  "producer": {
+    "name": "mycelium-extra",
+    "version": "0.39.1"
+  },
+  "qualification": {
+    "dimensions": [
+      {
+        "dimension": "authorization",
+        "reason": "6 of 6 run(s) are matched launches under approval instance b947cbccfab3ad0a",
+        "state": "established"
+      },
+      {
+        "dimension": "completion",
+        "reason": "all 5 planned step(s): the latest attempt of each completed",
+        "state": "established"
+      },
+      {
+        "dimension": "code and input identity",
+        "reason": "script `analysis/vaccine-response/scripts/01_select_samples.py` ran as edited since approval; no approval froze that version",
+        "state": "not established"
+      },
+      {
+        "dimension": "lineage",
+        "reason": "4 file(s) under 4 declared output(s) have a supported producer (a matched attempt saw each change)",
+        "state": "established"
+      },
+      {
+        "dimension": "required validation",
+        "reason": "`V1` unsupported",
+        "state": "not established"
+      },
+      {
+        "dimension": "claim linkage",
+        "reason": "8 claim cell(s) matched and their outputs have supported producers",
+        "state": "established"
+      },
+      {
+        "dimension": "no blocking finding",
+        "reason": "no finding blocks this plan",
+        "state": "established"
+      },
+      {
+        "dimension": "no open gap",
+        "reason": "6 gap finding(s) open, listed under Findings",
+        "state": "not established"
+      }
+    ],
+    "limitation": "code and input identity not established: restore or re-approve the changed code or input (`[withheld command/arguments]` for code changed since approval, then run the plan again), or pin it with a content hash. 3 of 8 dimensions are not established. 6 gap finding(s) open.",
+    "overall": "not qualified"
+  },
+  "references": {
+    "env": "env-fe7b4d89.txt",
+    "lint": "lint-fe7b4d89.txt",
+    "outputs": "outputs-fe7b4d89.tsv",
+    "pip": "pip-fe7b4d89.txt",
+    "plan": "plan-fe7b4d89.md",
+    "receipts": "receipts-fe7b4d89.jsonl",
+    "report": "verify-fe7b4d89.md",
+    "rule_envs": "rule-envs-fe7b4d89.json",
+    "validation": "validation-fe7b4d89.json"
+  },
+  "schema": "mycelium-extra.evidence-handoff.v1",
+  "snapshot_digest": "9e59f523220e9af7497f784e71aaa265dbeb066f2fb3f0f4e208a0218b1e8b73",
+  "withheld": [
+    "commands and arguments",
+    "environment values",
+    "raw data",
+    "step labels may contain command arguments",
+    "text containing commands, environment values or absolute paths",
+    "transcripts"
+  ]
+}

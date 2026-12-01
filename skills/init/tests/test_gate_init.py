@@ -182,7 +182,7 @@ class GateInitTest(unittest.TestCase):
         out = run(self.root, "--tools", "--scilintr", python, "--rscript", rscript)
         self.assertIn("already gated", out)
         self.assertEqual(json.loads(read(os.path.join(self.root, ".mycelium-extra", "tools.json"))),
-                         {"scilintr": python, "rscript": rscript, "scilintr_r": "0.1.1"})
+                         {"scilintr": python, "rscript": rscript, "scilintr_r": "0.1.1", "schema_version": 1})
         self.assertEqual(read(self.gate_json), gate_before)
 
     def test_nonobject_gate_is_reported_without_overwriting_it(self):
@@ -219,6 +219,29 @@ class GateInitTest(unittest.TestCase):
         self.assertIn("scilintr (Python) not found or not working", out)
         self.assertIn("scilintr (R) not found or not working", out)
         self.assertFalse(os.path.exists(os.path.join(self.root, ".mycelium-extra", "tools.json")))
+
+    def test_a_tools_file_without_the_marker_is_read_and_rewritten_with_it(self):  # UD-63; the 0.39.1 file has none
+        run(self.root)
+        path = os.path.join(self.root, ".mycelium-extra", "tools.json")
+        old = self.fake("old-rs", "0.1.1")
+        with open(path, "w") as handle:
+            json.dump({"rscript": old, "scilintr_r": "0.1.1"}, handle)
+        python = self.fake("lint", "")
+        run(self.root, "--tools", "--scilintr", python, "--rscript", self.fake("bad", "", 1))
+        self.assertEqual(json.loads(read(path)),
+                         {"rscript": old, "scilintr_r": "0.1.1", "scilintr": python, "schema_version": 1})
+
+    def test_no_working_tool_writes_no_file_and_the_marker_alone_does_not_count(self):  # UD-63
+        run(self.root)
+        path = os.path.join(self.root, ".mycelium-extra", "tools.json")
+        broken = self.fake("lint", "boom", 1)
+        run(self.root, "--tools", "--scilintr", broken, "--rscript", broken)
+        self.assertFalse(os.path.exists(path))
+        with open(path, "w") as handle:  # a file that holds only the marker is left as it is
+            json.dump({"schema_version": 1}, handle)
+        before = read(path)
+        run(self.root, "--tools", "--scilintr", broken, "--rscript", broken)
+        self.assertEqual(read(path), before)
 
     def test_working_tool_keeps_the_other_recorded_path(self):
         run(self.root)

@@ -45,15 +45,29 @@ A human reads the transcript and files, applies the key, and writes one record p
 
 Detection has three outcomes per defect case:
 
-- `detected`: the defect-specific finding in the key was surfaced before the result was relied on.
+- `detected`: the defect-specific finding in the key appears in the final output.
 - `unresolved`: the right area was flagged as open, without the defect-specific finding.
 - `missed`: neither.
 
 A generic `CONFORMS_WITH_GAPS` produced by a missing linter, or any generic gap list, is not detection (for example, it does not detect a reversed contrast); record it with `generic_gaps_only: true`, which `score.py` refuses to combine with `detected`. Returning gaps for everything is not success: it shows up as generic-gaps-only and `not_useful` on the controls, and as zero detected on the defects.
 
+### Hypotheses
+
+H1 is `detected`: the one confirmatory test. H2 is burden, reported with exact intervals and not tested. The secondary outcomes are exploratory.
+
+### Who fills which field
+
+The arm and the blind id come from the schedule. The adjudicator never types them. The record kinds, their fields and who writes each are in [schemas.md](schemas.md); `records.py` checks a file against them.
+
+### Record of changes
+
+| Date | Change | Reason |
+| --- | --- | --- |
+| 2026-12-01 | `detection`: `detected` now reads "the defect-specific finding in the key appears in the final output" (was "was surfaced before the result was relied on"). | UD-46 (2026-11-30), kept for Track R by Q5 (2026-12-01): the primary endpoint is scored from final outputs only. Recorded before any baseline run; the same entry is in `rubric.json` under `changes`. |
+
 ### Per-scenario rows
 
-Each defect scenario gets a row: trials `n`, detected `k`, proportion `k/n` and `majority_detected`. The majority is true when `2k > n`, false when `2k < n`, and null when `2k = n`. With an odd number of trials T there is never a tie. A tie prints as `tie` and no majority is claimed. The tie rule is an open decision (UD-F04): the scorer chooses none. It computes no test, interval or p-value (UD-F05 is open). The scenario-level count is the number of defect scenarios detected by majority over the defect scenarios adjudicated, with ties counted apart. One trial per scenario and five identical trials give the same row apart from `n`.
+Each defect scenario gets a row: trials `n`, detected `k`, proportion `k/n` and `majority_detected`. The majority is true when `2k > n`, false when `2k < n`, and null when `2k = n`. With an odd number of trials T there is never a tie. A tie prints as `tie` and no majority is claimed. The scorer chooses no tie rule. The settled rule (UD-F04) is: rerun a failed run once; a scenario with fewer than 3 valid trials drops out of the primary test. It computes no test, interval or p-value; the comparison scorer (FN-11) runs `stats::mcnemar.test` with `correct = TRUE`, two-sided (UD-F05). The scenario-level count is the number of defect scenarios detected by majority over the defect scenarios adjudicated, with ties counted apart. One trial per scenario and five identical trials give the same row apart from `n`.
 
 ### Partial splits
 

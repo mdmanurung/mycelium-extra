@@ -51,7 +51,7 @@ One line per check: `PASS`, `WARN`, `GAP` or `BLOCK`, with the rows it ran on; a
 | Exit | Meaning |
 |---|---|
 | 0 | clean, or warnings only |
-| 1 | malformed contract (bad JSON, unknown kind or key, missing key, `max_share` out of range); also `mxpy` finding no Python 3.9 or later |
+| 1 | malformed contract (bad JSON, unknown kind or key, missing key, `max_share` out of range); also `mxpy` finding no Python 3.12 or later |
 | 2 | blocking alert |
 | 3 | a gap and nothing blocking |
 

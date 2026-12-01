@@ -3,7 +3,7 @@
 Run: python3 tests/slop_lint.py <file.html> [...]   (exit 1 when there are findings)
 Use: from slop_lint import lint; lint(html_text) -> [(rule_id, line, message), ...]
 
-Stdlib only, Python 3.9+, no browser and no Node. It reads HTML and CSS as text, so it
+Stdlib only, Python 3.12+, no browser and no Node. It reads HTML and CSS as text, so it
 checks only what text can show. DESIGN.md at the repo root holds the tokens it checks against.
 
 The ideas come from two MIT-licensed rule sets. No code or prose is copied.

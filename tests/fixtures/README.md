@@ -32,3 +32,5 @@ test compares it with the real R output when `Rscript` is on `PATH`.
 
 Under 40 files and 200 KB for `mycelium-project/`, so a reviewer can read all of it.
 `tests/test_fixture_data.py` enforces the budget.
+
+`compat-1.0/` holds the records mycelium-extra 0.39.1 wrote, for the backward-read test `tests/test_compat_fixtures.py`. It is never regenerated: a later format gets a new folder (see its `README.md`).

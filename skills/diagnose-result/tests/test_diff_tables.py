@@ -1,4 +1,4 @@
-"""Run: python3.11 skills/diagnose-result/tests/test_diff_tables.py"""
+"""Run: python3.12 skills/diagnose-result/tests/test_diff_tables.py"""
 
 import contextlib
 import gzip

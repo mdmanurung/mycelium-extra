@@ -1,0 +1,8 @@
+.mycelium/
+# mycelium-extra approval gate: short-lived execution state
+.mycelium-extra/
+# mycelium-extra analysis-report artifact: the evaluation page, not a record
+.mycelium-extra-artifacts/
+# mycelium-extra verify: write lock and in-flight transaction, never committed
+**/provenance/.publish.lock
+**/provenance/.transactions/

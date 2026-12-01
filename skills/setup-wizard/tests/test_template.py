@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Tests for templates/template.sh. Run: python3.11 skills/setup-wizard/tests/test_template.py
+"""Tests for templates/template.sh. Run: python3.12 skills/setup-wizard/tests/test_template.py
 
 Runs bash only. Slurm commands are stubs on PATH. MX_WIZARD_YES=1 is test-only.
 """

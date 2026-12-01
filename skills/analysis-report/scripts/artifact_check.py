@@ -11,7 +11,7 @@ dark-mode token blocks, a body background, no colour literal outside the token b
 stylesheet hosts, no alert/confirm/print/download, at most 16 MB), the banner, and that every number on
 the page appears in the .qmd or in numbers.json. Numbers inside <code class="hash">, inside data URIs, in
 <style>/<script>, in ISO dates (YYYY-MM-DD), and glued to letters or underscores (s01, run_2, 12px) are not claims and are skipped.
-Exit 0 when clean, 1 with one finding per line. Stdlib-only; Python 3.9+.
+Exit 0 when clean, 1 with one finding per line. Stdlib-only; Python 3.12+.
 """
 
 import argparse

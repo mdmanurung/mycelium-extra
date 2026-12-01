@@ -1,0 +1,50 @@
+{
+ "binding": {
+  "checks": [
+   {
+    "defined_by": "researcher-approved",
+    "definition_sha256": "9cfe90f4ff25fe0c33ebc16de01e16f88aa0ee8e053155dd9e2fbe3fc137c68a",
+    "evidence_path": "analysis/vaccine-response/outputs/check.json",
+    "files": {
+     "analysis/vaccine-response/tests/expect.json": "0c06ec79f6bdbb1d626216823482d6fe8e4d496e1ed153e83d5f84563810b312"
+    },
+    "id": "V1",
+    "invocation": [
+     "python3",
+     "analysis/vaccine-response/scripts/04_check.py"
+    ],
+    "plan_row": "4",
+    "required": true,
+    "test_paths": [
+     "analysis/vaccine-response/tests/expect.json"
+    ]
+   }
+  ],
+  "version": 1
+ },
+ "hash": "fe7b4d89",
+ "instance": "b947cbccfab3ad0a",
+ "results": [
+  {
+   "attempt_id": "33584d5f17645ec5",
+   "defined_by": "researcher-approved",
+   "definition_sha256": "9cfe90f4ff25fe0c33ebc16de01e16f88aa0ee8e053155dd9e2fbe3fc137c68a",
+   "evidence_path": "analysis/vaccine-response/outputs/check.json",
+   "evidence_sha256": "284f6dd10d2f546c11a67cfea565c285d94c6e2f0dea675bd89ae8004edda96e",
+   "files": {
+    "analysis/vaccine-response/tests/expect.json": "0c06ec79f6bdbb1d626216823482d6fe8e4d496e1ed153e83d5f84563810b312"
+   },
+   "id": "V1",
+   "invocation": [
+    "python3",
+    "analysis/vaccine-response/scripts/04_check.py"
+   ],
+   "outcome": "unsupported",
+   "plan_row": "4",
+   "reason": "the data-contract result is passed (exit 0)",
+   "required": true,
+   "warnings": []
+  }
+ ],
+ "schema": "mycelium-extra.validation-record.v1"
+}

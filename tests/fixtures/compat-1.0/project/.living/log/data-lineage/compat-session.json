@@ -1,0 +1,30 @@
+{
+ "session_id": "compat-session",
+ "actions": [
+  {
+   "ts": "2026-12-01T10:16:03.936106Z",
+   "script": "/FIXTURE_ROOT/analysis/vaccine-response/scripts/01_select_samples.py",
+   "bash_cmd": "python3 analysis/vaccine-response/scripts/01_select_samples.py"
+  },
+  {
+   "ts": "2026-12-01T10:16:04.301305Z",
+   "script": "/FIXTURE_ROOT/analysis/vaccine-response/scripts/02_paired_test.py",
+   "bash_cmd": "python3 analysis/vaccine-response/scripts/02_paired_test.py"
+  },
+  {
+   "ts": "2026-12-01T10:16:04.750151Z",
+   "script": "/FIXTURE_ROOT/analysis/vaccine-response/scripts/03_summary.R",
+   "bash_cmd": "Rscript analysis/vaccine-response/scripts/03_summary.R"
+  },
+  {
+   "ts": "2026-12-01T10:16:05.098231Z",
+   "script": "/FIXTURE_ROOT/analysis/vaccine-response/scripts/01_select_samples.py",
+   "bash_cmd": "python3 analysis/vaccine-response/scripts/01_select_samples.py"
+  },
+  {
+   "ts": "2026-12-01T10:16:05.816849Z",
+   "script": "/FIXTURE_ROOT/analysis/vaccine-response/scripts/04_check.py",
+   "bash_cmd": "python3 analysis/vaccine-response/scripts/04_check.py"
+  }
+ ]
+}

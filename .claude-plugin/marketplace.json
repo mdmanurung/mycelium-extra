@@ -6,13 +6,13 @@
     "url": "https://github.com/mdmanurung"
   },
   "metadata": {
-    "description": "Repository-aware, bounded challenge and scoping for research and software work",
+    "description": "Mycelium Extra keeps analysis decisions with the researcher. Before a run it shows each consequential choice with its source. After a run it shows where the record departs from the approved plan, and it shows an unchecked item as a gap.",
     "version": "0.39.1"
   },
   "plugins": [
     {
       "name": "mycelium-extra",
-      "description": "Repository-aware, bounded challenge and scoping for research and software work",
+      "description": "Mycelium Extra keeps analysis decisions with the researcher. Before a run it shows each consequential choice with its source. After a run it shows where the record departs from the approved plan, and it shows an unchecked item as a gap.",
       "license": "MIT",
       "source": "./"
     }

@@ -1,0 +1,104 @@
+[
+ {
+  "hash": "fe7b4d89",
+  "ts": 1796120163.4551504,
+  "text": "**Objective.** Test whether the day 28 minus day 0 change in gene expression differs between vaccine and placebo arms (reference: placebo; positive log2FC means higher in vaccine).\n\nInputs: data/processed/vaccine-cohort/sample_metadata.tsv data/processed/vaccine-cohort/counts.tsv\nOutputs: analysis/vaccine-response/outputs/samples_used.tsv analysis/vaccine-response/outputs/de_results.tsv analysis/vaccine-response/outputs/summary.tsv analysis/vaccine-response/outputs/check.json\n\n| # | Step | Choice | Source | Validation |\n|---|---|---|---|---|\n| 1 | run `analysis/vaccine-response/scripts/01_select_samples.py` | keep preferred_acquisition == TRUE | repo: .living/decisions.md | 24 rows, 12 donors x 2 visits |\n| 2 | run `analysis/vaccine-response/scripts/02_paired_test.py` | median-of-ratios; exact permutation; BH, \u03b1 = 0.05 | repo: .living/decisions.md | sample IDs identical across tables |\n| 3 | run `analysis/vaccine-response/scripts/03_summary.R` | hits at padj < 0.05 | default: matches step 2 | summary row count 1 |\n| 4 | run `analysis/vaccine-response/scripts/04_check.py` | exact counts file as pinned | default: matches step 2 | check passes |\n| 5 | run `snakemake --use-conda --cores 1 -s analysis/vaccine-response/Snakefile` | per-rule conda env | default: matches step 2 | exits 0 |\n\n<!-- validation-bindings {\"version\": 1, \"checks\": [{\"id\": \"V1\", \"plan_row\": \"4\", \"required\": true, \"defined_by\": \"researcher-approved\", \"test_paths\": [\"analysis/vaccine-response/tests/expect.json\"], \"invocation\": [\"python3\", \"analysis/vaccine-response/scripts/04_check.py\"], \"evidence_path\": \"analysis/vaccine-response/outputs/check.json\"}]} -->\n\nPlan status: READY",
+  "pins": {
+   "data/processed/vaccine-cohort/sample_metadata.tsv": {
+    "size": 1122,
+    "mtime": 1796116563,
+    "mtime_ns": 1796116563144015789,
+    "sha256": "528eb39bc0b327f0e5ea818fd0fed1933163e8078cba38548cc19e0c405027f0"
+   },
+   "data/processed/vaccine-cohort/counts.tsv": {
+    "size": 6848,
+    "mtime": 1796116563,
+    "mtime_ns": 1796116563144015789,
+    "sha256": "914e90d45f3dce594da2eb35fd689df6fa0c37062ef1f25ee7c47bb818c4ed3a"
+   }
+  },
+  "ready": true,
+  "scripts": {
+   "analysis/vaccine-response/Snakefile": {
+    "size": 1688,
+    "mtime": 1796120163,
+    "mtime_ns": 1796120163305316678,
+    "sha256": "6f65d6e84b58199c6ed51915c8a95425724502bf1405a5d5c817ef9bfa973dd3"
+   },
+   "analysis/vaccine-response/scripts/01_select_samples.py": {
+    "size": 1281,
+    "mtime": 1796116563,
+    "mtime_ns": 1796116563144015789,
+    "sha256": "102be7022f98f85765fd7707848729993b7c09f77fb4b27bd4b966771f9bd57c"
+   },
+   "analysis/vaccine-response/scripts/02_paired_test.py": {
+    "size": 3804,
+    "mtime": 1796116563,
+    "mtime_ns": 1796116563144015789,
+    "sha256": "4df348ce01ab084755794017adbe747479e2be5c9c1f89b13e2bb0dba810092a"
+   },
+   "analysis/vaccine-response/scripts/04_check.py": {
+    "size": 443,
+    "mtime": 1796120163,
+    "mtime_ns": 1796120163305316678,
+    "sha256": "64992c77bd153b162cf9666be9a22f8b29bb6af9f38e7df41af845a89756120c"
+   }
+  },
+  "validation": {
+   "version": 1,
+   "checks": [
+    {
+     "id": "V1",
+     "required": true,
+     "plan_row": "4",
+     "defined_by": "researcher-approved",
+     "test_paths": [
+      "analysis/vaccine-response/tests/expect.json"
+     ],
+     "files": {
+      "analysis/vaccine-response/tests/expect.json": "0c06ec79f6bdbb1d626216823482d6fe8e4d496e1ed153e83d5f84563810b312"
+     },
+     "invocation": [
+      "python3",
+      "analysis/vaccine-response/scripts/04_check.py"
+     ],
+     "evidence_path": "analysis/vaccine-response/outputs/check.json",
+     "definition_sha256": "9cfe90f4ff25fe0c33ebc16de01e16f88aa0ee8e053155dd9e2fbe3fc137c68a"
+    }
+   ]
+  },
+  "card": {
+   "full": "mycelium-extra \u00b7 plan fe7b4d89 ready for approval\nSince earlier plans: no baseline (no earlier approval names these paths)\nQuestion   none in the plan\nGoal       Test whether the day 28 minus day 0 change in gene expression differs between vaccine and placebo arms (reference: placebo; positive log2FC means higher in vaccine).\nTo confirm: step 3, 4, 5\n\nSequence   (* = a default or inherited choice; confirm it)\n    1 01_select_samples.py\n        - choice: keep preferred_acquisition == TRUE  [repo: .living/decisions.md]\n        - check: 24 rows, 12 donors x 2 visits\n        - lint: clean\n  \u2193 2 02_paired_test.py\n        - choice: median-of-ratios; exact permutation; BH, \u03b1 = 0.05  [repo: .living/decisions.md]\n        - check: sample IDs identical across tables\n        - lint: clean\n  \u2193 3 03_summary.R*\n        - choice: hits at padj < 0.05\n        - assumed: matches step 2\n        - check: summary row count 1\n  \u2193 4 04_check.py*\n        - choice: exact counts file as pinned\n        - assumed: matches step 2\n        - check: check passes\n        - lint: clean\n  \u2193 5 snakemake --use-conda --cores 1 -s Snakefile*\n        - choice: per-rule conda env\n        - assumed: matches step 2\n        - check: exits 0\n\nCAN RUN (in full) \u00b7 broad grant: any arguments\n  script   analysis/vaccine-response/Snakefile  pinned\n  script   analysis/vaccine-response/scripts/01_select_samples.py  pinned\n  script   analysis/vaccine-response/scripts/02_paired_test.py  pinned\n  script   analysis/vaccine-response/scripts/03_summary.R\n  script   analysis/vaccine-response/scripts/04_check.py  pinned\n  command  snakemake  (any invocation)\nReads 2 pinned under data/processed/vaccine-cohort/: counts.tsv, sample_metadata.tsv\nWrites 4 under analysis/vaccine-response/outputs/: check.json, de_results.tsv, samples_used.tsv, \u2026 and 1 more\nValidation bindings (the gate pins the files; `declared by` is the plan's own claim, not verified)\n  V1 \u00b7 row 4 \u00b7 required \u00b7 declared by researcher-approved \u00b7 1 test file pinned \u00b7 runs python3 analysis/vaccine-response/scripts/04_check.py: gated, named in the plan table\n\u25b6 approve  (or approve plan fe7b4d89)",
+   "checks": "Checks of plan fe7b4d89\n 1  24 rows, 12 donors x 2 visits\n 2  sample IDs identical across tables\n 3  summary row count 1\n 4  check passes\n 5  exits 0",
+   "diff": "No script diff on this card."
+  },
+  "kind": "plan"
+ },
+ {
+  "hash": "9177f5db",
+  "ts": 1796120166.98923,
+  "text": "**Objective.** Test whether the day 28 minus day 0 change in gene expression differs between vaccine and placebo arms (reference: placebo; positive log2FC means higher in vaccine).\n\nInputs: data/processed/vaccine-cohort/sample_metadata.tsv data/processed/vaccine-cohort/counts.tsv\nOutputs: analysis/vaccine-followup/outputs/samples_used.tsv analysis/vaccine-followup/outputs/de_results.tsv analysis/vaccine-followup/outputs/summary.tsv\n\n| # | Step | Choice | Source | Validation |\n|---|---|---|---|---|\n| 1 | run `analysis/vaccine-followup/scripts/01_select_samples.py` | keep preferred_acquisition == TRUE | repo: .living/decisions.md | 24 rows, 12 donors x 2 visits |\n| 2 | run `analysis/vaccine-followup/scripts/02_paired_test.py` | median-of-ratios; exact permutation; BH, \u03b1 = 0.05 | repo: .living/decisions.md | sample IDs identical across tables |\n| 3 | run `analysis/vaccine-followup/scripts/03_summary.R` | hits at padj < 0.05 | default: matches step 2 | summary row count 1 |\n\nPlan status: READY",
+  "pins": {
+   "data/processed/vaccine-cohort/sample_metadata.tsv": {
+    "size": 1122,
+    "mtime": 1796116563,
+    "mtime_ns": 1796116563144015789,
+    "sha256": "528eb39bc0b327f0e5ea818fd0fed1933163e8078cba38548cc19e0c405027f0"
+   },
+   "data/processed/vaccine-cohort/counts.tsv": {
+    "size": 6848,
+    "mtime": 1796116563,
+    "mtime_ns": 1796116563144015789,
+    "sha256": "914e90d45f3dce594da2eb35fd689df6fa0c37062ef1f25ee7c47bb818c4ed3a"
+   }
+  },
+  "ready": true,
+  "scripts": {},
+  "card": {
+   "full": "mycelium-extra \u00b7 plan 9177f5db ready for approval\nSince earlier plans: no baseline (no earlier approval names these paths)\nQuestion   none in the plan\nGoal       Test whether the day 28 minus day 0 change in gene expression differs between vaccine and placebo arms (reference: placebo; positive log2FC means higher in vaccine).\nTo confirm: step 3\n\nSequence   (* = a default or inherited choice; confirm it)\n    1 01_select_samples.py\n        - choice: keep preferred_acquisition == TRUE  [repo: .living/decisions.md]\n        - check: 24 rows, 12 donors x 2 visits\n  \u2193 2 02_paired_test.py\n        - choice: median-of-ratios; exact permutation; BH, \u03b1 = 0.05  [repo: .living/decisions.md]\n        - check: sample IDs identical across tables\n  \u2193 3 03_summary.R*\n        - choice: hits at padj < 0.05\n        - assumed: matches step 2\n        - check: summary row count 1\n\nCAN RUN (in full) \u00b7 broad grant: any arguments\n  script   analysis/vaccine-followup/scripts/01_select_samples.py\n  script   analysis/vaccine-followup/scripts/02_paired_test.py\n  script   analysis/vaccine-followup/scripts/03_summary.R\nReads 2 pinned under data/processed/vaccine-cohort/: counts.tsv, sample_metadata.tsv\nWrites 3 under analysis/vaccine-followup/outputs/: de_results.tsv, samples_used.tsv, summary.tsv\nNot established before running\n  - Validation on rows 1, 2, 3 is prose: no validation-bindings check is bound to it\n  Out of scope here: whether the science is right, and runs the gate's hooks do not see\n\u25b6 approve  (or approve plan 9177f5db)",
+   "checks": "Checks of plan 9177f5db\n 1  24 rows, 12 donors x 2 visits\n 2  sample IDs identical across tables\n 3  summary row count 1",
+   "diff": "No script diff on this card."
+  },
+  "kind": "plan"
+ }
+]

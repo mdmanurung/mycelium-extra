@@ -1,6 +1,6 @@
 # The control model
 
-Mycelium Extra is built around one question: does every function leave you, the researcher, in control of what is planned, what runs, what is recorded, and what is claimed? This page turns that question into seven plain promises. Each one says what the tool does and shows where you meet it. The reviews before a release score every function against the same seven.
+Mycelium Extra is built around one question: does every function leave you, the researcher, in control of what is planned, what runs, what is recorded, and what is claimed? This page turns that question into seven plain promises. Each one says what the tool does and shows where you meet it. The reviews before a release score every function against the same seven. The seven promises are how the tool serves the five jobs on the [jobs page](jobs.md), and release reviews also record each function's job.
 
 The promises describe how the tool behaves when everything works. They do not turn it into a lock. See [What is not guaranteed](not-guaranteed.md) for what they leave out.
 

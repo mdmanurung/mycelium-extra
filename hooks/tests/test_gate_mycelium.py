@@ -1,4 +1,4 @@
-"""Run: python3.11 hooks/tests/test_gate_mycelium.py
+"""Run: python3.12 hooks/tests/test_gate_mycelium.py
 
 The post-run notice for each runner Mycelium does or does not detect, and the approval-time
 `**Planning**:` line (gate.json `planning_line`)."""
