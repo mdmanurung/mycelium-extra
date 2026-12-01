@@ -1,0 +1,1 @@
+{"schema": "mycelium-extra.contract_result.v1", "status": "passed", "exit_code": 0, "runnable": "all_ran", "not_run": [], "contract": {"path": "analysis/vaccine-response/tests/expect.json", "sha256": "0c06ec79f6bdbb1d626216823482d6fe8e4d496e1ed153e83d5f84563810b312"}, "checks": []}

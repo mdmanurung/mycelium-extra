@@ -37,6 +37,22 @@ SCRIPTS = harness.SCRIPTS
 METHOD = "analysis/method-demo"  # holds the frozen evaluator the loop guard hashes
 HOOKS = os.path.join(REPO, "hooks")
 PY_SH = os.path.join(HOOKS, "py.sh")
+CHECK = ANALYSIS + "/scripts/04_check.py"
+CHECK_OUT = ANALYSIS + "/outputs/check.json"
+EXPECT = ANALYSIS + "/tests/expect.json"
+SNAKEFILE = ANALYSIS + "/Snakefile"
+SNAKE_CMD = "snakemake --use-conda --cores 1 -s " + SNAKEFILE
+RULE_ENV = ANALYSIS + "/envs/step02.yaml"
+RUN_FOLDER = "run_20261201_paired-test"
+CHECK_TEXT = """import hashlib, json
+raw = open("{expect}", "rb").read()
+result = {{"schema": "mycelium-extra.contract_result.v1", "status": "passed", "exit_code": 0, "runnable": "all_ran",
+          "not_run": [], "contract": {{"path": "{expect}", "sha256": hashlib.sha256(raw).hexdigest()}}, "checks": []}}
+open("{out}", "w").write(json.dumps(result))
+""".format(expect=EXPECT, out=CHECK_OUT)
+BINDING = {"version": 1, "checks": [{"id": "V1", "plan_row": "4", "required": True, "defined_by": "researcher-approved",
+                                     "test_paths": [EXPECT], "invocation": ["python3", CHECK],
+                                     "evidence_path": CHECK_OUT}]}
 
 
 class FixtureProject(harness.Project):
@@ -63,7 +79,15 @@ class FixtureProject(harness.Project):
             os.makedirs(pybin)
             os.symlink(sys.executable, os.path.join(pybin, "python3"))
         env["PATH"] = os.pathsep.join([pybin, env["PATH"]])
+        env["CONDA_PREFIX"] = os.path.join(self.tmp, "envs", "vaccine-env")  # the session's conda env (fake_env)
         return env
+
+    def stub(self, name):
+        """A program on PATH that exits 0 and does nothing (snakemake: nothing here runs a workflow)."""
+        path = os.path.join(self.tmp, "pybin", name)
+        with open(path, "w") as handle:
+            handle.write("#!/bin/sh\nexit 0\n")
+        os.chmod(path, 0o755)
 
     def say(self, text):
         """A prompt the user types."""
@@ -77,6 +101,37 @@ def load(path, name):
     return module
 
 
+def write(path, text):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w") as handle:
+        handle.write(text)
+
+
+def fake_env(prefix, packages, pip):
+    """A conda env as conda leaves it: one conda-meta record per package and pip's *.dist-info folders."""
+    for name, version in packages:
+        site = "lib/python3.12/site-packages/{}-{}.dist-info".format(name, version)
+        record = {"name": name, "version": version, "url": "https://conda.example/pkgs/{}-{}.conda".format(name, version),
+                  "md5": hashlib.md5(name.encode()).hexdigest(), "files": [site + "/METADATA"]}
+        write(os.path.join(prefix, "conda-meta", "{}-{}.json".format(name, version)), json.dumps(record))
+    for name, version in pip:
+        dist = os.path.join(prefix, "lib", "python3.12", "site-packages", "{}-{}.dist-info".format(name, version))
+        write(os.path.join(dist, "METADATA"), "Metadata-Version: 2.1\nName: {}\nVersion: {}\n".format(name, version))
+        write(os.path.join(dist, "INSTALLER"), "pip\n")
+
+
+def plan_with_checks():
+    """The baseline plan plus a fourth step (a check bound to a validation record) and a fifth (snakemake)."""
+    text = harness.plan_text()
+    text = text.replace("analysis/vaccine-response/outputs/summary.tsv\n",
+                        "analysis/vaccine-response/outputs/summary.tsv " + CHECK_OUT + "\n", 1)
+    rows = ("| 4 | run `{}` | exact counts file as pinned | default: matches step 2 | check passes |\n"
+            "| 5 | run `{}` | per-rule conda env | default: matches step 2 | exits 0 |\n").format(CHECK, SNAKE_CMD)
+    text = text.replace("\nPlan status: READY", rows + "\n<!-- validation-bindings {} -->\n\nPlan status: READY".format(
+        json.dumps(BINDING)), 1)
+    return text
+
+
 def run(p, *argv, **kw):
     proc = subprocess.run(list(argv), cwd=p.root, env=p.env(), stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                           universal_newlines=True, input=kw.get("stdin"))
@@ -87,13 +142,24 @@ def run(p, *argv, **kw):
 
 def build(p):
     """One session that leaves a record of every kind in the state folder and the provenance folder."""
-    # a second plan is shown and never approved, so a pending/<session>.json entry stays
+    # the session's conda env, the check script and its expectation, a rule env for the Snakefile
+    fake_env(os.path.join(p.tmp, "envs", "vaccine-env"), [("numpy", "1.26.4"), ("pip", "24.0")], [("fixture-pkg", "0.1")])
+    write(p.path(CHECK), CHECK_TEXT)
+    write(p.path(EXPECT), '{"rows": 1}\n')
+    write(p.path(RULE_ENV), "name: step02\ndependencies:\n  - scipy=1.11\n")
+    p.edit(SNAKEFILE, lambda text: text.replace('    log:\n        "logs/02_paired_test.log",',
+                                                '    conda:\n        "envs/step02.yaml"\n    log:\n        "logs/02_paired_test.log",'))
+    built = p.path(".snakemake", "conda", "0123456789abcdef")  # as `snakemake --use-conda` leaves it
+    os.makedirs(os.path.dirname(built))
+    shutil.copy(p.path(RULE_ENV), built + ".yaml")
+    fake_env(built, [("scipy", "1.11.4")], [("rule-pkg", "2.0")])
+    p.stub("snakemake")
     # step 3's script does not exist when the plan is shown, so the gate pins it at its first run (script-pins/)
     late = p.path(SCRIPTS[2])
     with open(late, "rb") as handle:
         late_bytes = handle.read()
     os.remove(late)
-    digest = p.approve(harness.plan_text())[0]
+    digest = p.approve(plan_with_checks())[0]
     with open(late, "wb") as handle:
         handle.write(late_bytes)
     results = [p.run_step(s) for s in SCRIPTS[:2]]
@@ -103,12 +169,22 @@ def build(p):
     again = p.run_step(SCRIPTS[0])
     assert again.receipts, "the re-run of the edited script left no receipt"
     results[0] = again
+    snake = p.agent_bash(SNAKE_CMD)
+    assert snake.receipts, "the snakemake run left no receipt"
+    checked = p.agent_bash("python3 " + CHECK)
+    assert checked.receipts, "the check run left no receipt"
     pairs = [(harness.out_of(s), r.receipts[0]) for s, r in zip(SCRIPTS, results) if r.receipts]
+    pairs.append((CHECK_OUT, checked.receipts[0]))
     p.space_outputs(pairs)
     p.lineage()
     p.fill_ledger(digest)
     code, out, err = p.verify("write", digest, "--analysis-dir", ANALYSIS)
     assert code == 0, out + err
+    # a labelled run folder (the results convention), so `verify runs` has a row to read
+    run_dir = p.path(ANALYSIS, RUN_FOLDER)
+    shutil.copy(p.path(harness.out_of(SCRIPTS[1])), os.path.join(os.makedirs(run_dir, exist_ok=True) or run_dir, "de_results.tsv"))
+    write(os.path.join(run_dir, "RUN.txt"), "run: {}\nstatus: current\nversion: 1\nreads: -\nsuperseded_by: -\n"
+          "note: paired test of plan {}\n".format(RUN_FOLDER, digest))
     # a plan shown but not approved: one more plan entry in pending/<session>.json
     p.hook("stop", {"last_assistant_message": harness.plan_text("baseline").replace("vaccine-response", "vaccine-followup"),
                     "stop_hook_active": False, "hook_event_name": "Stop"})

@@ -1,4 +1,4 @@
-$ /FIXTURE_ROOT/bin/scilintr <3 files>
+$ /FIXTURE_ROOT/bin/scilintr <4 files>
 
 
 $ /FIXTURE_ROOT/bin/Rscript-lint -e 'scilintr::lint_project()' <2 files>

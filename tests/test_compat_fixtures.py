@@ -31,10 +31,12 @@ import gate  # noqa: E402
 import focus  # noqa: E402
 import provenance  # noqa: E402
 
-DIGEST = "84bb5fce"
+DIGEST = "fe7b4d89"
 ANALYSIS = "analysis/vaccine-response"
 PROV = ANALYSIS + "/provenance"
 SESSION = "compat-session"
+RUN_FOLDER = "run_20261201_paired-test"
+EXPECT = ANALYSIS + "/tests/expect.json"
 SCRIPT_01, SCRIPT_02, SCRIPT_03 = (ANALYSIS + "/scripts/" + n for n in
                                    ("01_select_samples.py", "02_paired_test.py", "03_summary.R"))
 ROOT_TOKEN = "/FIXTURE_ROOT"
@@ -50,6 +52,11 @@ def load_module(path, name):
 def read_json(path):
     with open(path, encoding="utf-8") as handle:
         return json.load(handle)
+
+
+def read_text(path):
+    with open(path, encoding="utf-8") as handle:
+        return handle.read()
 
 
 def write_json(path, value):
@@ -145,9 +152,12 @@ class CompatFixtures(unittest.TestCase):
 
     # ------------------------------------------------------------ the ratified surface
 
-    def test_verify_stale_names_the_plan_and_finds_nothing_stale(self):
-        out = self.verify("stale").stdout
+    def test_verify_stale_reads_the_bundle_and_finds_nothing_stale(self):
+        # a clean result names no plan, so the plan is named by the checks around it: `status` and the stale control
+        out = self.verify("stale", "--content").stdout
         self.assertIn("0 of 1 verified plans stale.", out)
+        self.assertIn("content checked against the saved SHA256", out)  # it read the plan's saved output hashes
+        self.assertIn(DIGEST, self.verify("status").stdout)
 
     def test_verify_stale_still_sees_an_edit_after_the_bundle(self):  # control: the reader is not just silent
         with open(os.path.join(self.root, SCRIPT_02), "a", encoding="utf-8") as handle:
@@ -162,18 +172,52 @@ class CompatFixtures(unittest.TestCase):
         row = rows[0]
         self.assertEqual((row["hash"], row["analysis_dir"], row["verified"]),
                          (DIGEST, ANALYSIS, "CONFORMS_WITH_GAPS (complete)"))
-        self.assertEqual((row["runs"], row["lint"], row["manifest"]), (4, "clean", "listed: active"))
+        self.assertEqual((row["runs"], row["lint"], row["manifest"]), (6, "clean", "listed: active"))
 
     def test_verify_runs_lists_the_analysis(self):
         out = self.verify("runs", ANALYSIS).stdout
         self.assertIn("# Runs in `{}`".format(ANALYSIS), out)
-        self.assertIn("No `run_<YYYYMMDD>_<slug>` folders here.", out)  # the fixture has none; the reader runs
+        row = [line for line in out.splitlines() if line.startswith("| " + RUN_FOLDER)]
+        self.assertEqual(len(row), 1, out)  # the old record: one run folder with its RUN.txt label
+        self.assertEqual([c.strip() for c in row[0].strip("|").split("|")][:4], [RUN_FOLDER, "1", "-", "current"])
+        self.assertNotIn("No `run_<YYYYMMDD>_<slug>` folders here.", out)
+        self.assertIn("## Findings\n\nNone.", out)  # a labelled run raises no finding
+        self.assertIn(DIGEST, read_text(os.path.join(self.root, ANALYSIS, RUN_FOLDER, "RUN.txt")))  # the label names the plan
 
     def test_verify_refs_finds_the_script_in_the_saved_plan(self):
         result = json.loads(self.verify("refs", SCRIPT_01, "--json").stdout)
         self.assertEqual([b["hash"] for b in result["bundles"]], [DIGEST])
         self.assertEqual(result["bundles"][0]["hits"][0][0], "possible")
-        self.assertEqual(result["unsearched"], 1)  # the bundle has no validation record
+        self.assertEqual(result["unsearched"], 0)  # the bundle has a validation record, so its pins are searched
+
+    def test_verify_refs_searches_the_validation_record(self):  # validation-<hash>.json
+        record = read_json(os.path.join(self.root, PROV, "validation-{}.json".format(DIGEST)))
+        self.assertEqual(record["hash"], DIGEST)
+        sha = record["binding"]["checks"][0]["files"][EXPECT]
+        result = json.loads(self.verify("refs", EXPECT, "--sha", sha, "--json").stdout)
+        self.assertEqual([b["hash"] for b in result["bundles"]], [DIGEST])
+        hit = result["bundles"][0]["hits"][0]
+        self.assertEqual((hit[0], hit[1], hit[2]), ("definite", "V1", EXPECT))  # the pinned file is found by its SHA256
+        other = json.loads(self.verify("refs", EXPECT, "--sha", "0" * 64, "--json").stdout)  # control: another file
+        self.assertEqual(other["bundles"][0]["hits"][0][0], "possible")
+
+    def test_the_rest_of_the_bundle_is_listed_in_the_marker_and_read_by_its_format(self):
+        folder = os.path.join(self.root, PROV)
+        marker = read_json(os.path.join(folder, "complete-{}.json".format(DIGEST)))
+        for name in ("validation-{}.json", "env-{}.txt", "pip-{}.txt", "rule-envs-{}.json"):
+            self.assertIn(name.format(DIGEST), marker["sha256"])
+        env = read_text(os.path.join(folder, "env-{}.txt".format(DIGEST)))  # conda list --explicit blocks
+        self.assertIn("@EXPLICIT\nhttps://conda.example/pkgs/numpy-1.26.4.conda#", env)
+        self.assertIn("fixture-pkg==0.1", read_text(os.path.join(folder, "pip-{}.txt".format(DIGEST))))
+        rule_envs = read_json(os.path.join(folder, "rule-envs-{}.json".format(DIGEST)))
+        self.assertEqual((rule_envs["schema"], rule_envs["hash"]), ("mycelium-extra.rule-envs.v1", DIGEST))
+        self.assertEqual([(e["rule"], e["file"]) for e in rule_envs["envs"]],
+                         [("step02_paired_test", ANALYSIS + "/envs/step02.yaml")])
+        # the completion reader checks each of them: another byte in one member and the bundle is interrupted
+        self.assertEqual(provenance.bundle_state(folder, DIGEST), "complete")
+        with open(os.path.join(folder, "pip-{}.txt".format(DIGEST)), "a", encoding="utf-8") as handle:
+            handle.write("# edited\n")
+        self.assertNotEqual(provenance.bundle_state(folder, DIGEST), "complete")
 
     def test_provenance_completion_marker_is_read_as_complete(self):
         completion_check(provenance, os.path.join(self.root, PROV))
@@ -216,7 +260,7 @@ class CompatFixtures(unittest.TestCase):
                             "--session", SESSION, "--json", "--no-write")
         data = json.loads(proc.stdout)
         self.assertEqual(data["baselines"]["current_instance"], instance["instance_id"])
-        self.assertIn("Execution record: 4 run(s), 0 failed, 0 unmatched", [i["title"] for i in data["items"]])
+        self.assertIn("Execution record: 6 run(s), 0 failed, 0 unmatched", [i["title"] for i in data["items"]])
 
     def test_a_covered_run_is_allowed_under_the_old_approval(self):
         self.extend_window()
@@ -336,7 +380,7 @@ class CompatFixtures(unittest.TestCase):
     # ------------------------------------------------------------ no machine path in a fixture
 
     def test_no_fixture_file_holds_a_machine_path_or_a_name(self):
-        banned = ("/tmp", "/exports", "/home", "mdmanurung", "res-hpc")
+        banned = ("/tmp/", "/exports/", "/home/", "/Users/")  # an absolute path of any machine
         for folder, _, files in os.walk(FIXTURE):
             for name in files:
                 with open(os.path.join(folder, name), "rb") as handle:

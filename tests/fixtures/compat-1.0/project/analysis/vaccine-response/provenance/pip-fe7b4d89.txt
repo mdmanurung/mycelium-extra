@@ -1,0 +1,7 @@
+# Pip packages of plan fe7b4d89's runs, read 2026-12-01 10:16 +0000 from each conda env's site-packages: the Python packages conda did not install.
+# Usable as: pip install -r pip-fe7b4d89.txt. A commented-out package came from a local path or archive: install it from there.
+
+# env: vaccine-env
+# prefix: /FIXTURE_ROOT/envs/vaccine-env
+# from: session `CONDA_PREFIX`
+fixture-pkg==0.1

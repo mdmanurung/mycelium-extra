@@ -17,7 +17,7 @@ status: active
 ### Evidence Ledger
 | Date | Run/Session | Dataset | Project | Result | Direction |
 |------|-------------|---------|---------|--------|-----------|
-| 2026-09-02 | compat-session; plan 84bb5fce | vaccine-cohort | vaccine-response | 8 of 60 genes at padj < 0.05, all up in vaccine | supports |
+| 2026-09-02 | compat-session; plan fe7b4d89 | vaccine-cohort | vaccine-response | 8 of 60 genes at padj < 0.05, all up in vaccine | supports |
 
 ### Open Questions
 - Does the signature persist beyond day 28?

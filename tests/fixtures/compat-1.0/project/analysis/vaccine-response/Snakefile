@@ -37,6 +37,8 @@ rule step02_paired_test:
         samples="outputs/samples_used.tsv",
     output:
         "outputs/de_results.tsv",
+    conda:
+        "envs/step02.yaml"
     log:
         "logs/02_paired_test.log",
     benchmark:

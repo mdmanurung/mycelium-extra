@@ -1,1 +1,1 @@
-{"host": null, "session_id": "compat-session", "call_id": null, "ts": 1796110944, "event": "tool", "error": "fixture: an error the gate logged", "decision": "allow"}
+{"host": null, "session_id": "compat-session", "call_id": null, "ts": 1796120167, "event": "tool", "error": "fixture: an error the gate logged", "decision": "allow"}

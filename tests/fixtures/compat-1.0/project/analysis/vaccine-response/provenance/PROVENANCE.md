@@ -4,4 +4,4 @@ One row per approved plan checked for this analysis by mycelium-extra verify. Ea
 
 | Plan | Approved | Verified | Status | Files |
 |---|---|---|---|---|
-| 84bb5fce | 2026-12-01 07:42 +0000 | 2026-12-01 07:42 +0000 | CONFORMS_WITH_GAPS | [plan](plan-84bb5fce.md) - [receipts](receipts-84bb5fce.jsonl) - [outputs](outputs-84bb5fce.tsv) - [lint](lint-84bb5fce.txt) - [report](verify-84bb5fce.md) |
+| fe7b4d89 | 2026-12-01 10:16 +0000 | 2026-12-01 10:16 +0000 | CONFORMS_WITH_GAPS | [plan](plan-fe7b4d89.md) - [receipts](receipts-fe7b4d89.jsonl) - [outputs](outputs-fe7b4d89.tsv) - [lint](lint-fe7b4d89.txt) - [report](verify-fe7b4d89.md) - [validation](validation-fe7b4d89.json) - [conda env](env-fe7b4d89.txt) - [pip](pip-fe7b4d89.txt) - [rule envs (layout checked against one real run: Snakemake 9.27.0, conda 24.9.2)](rule-envs-fe7b4d89.json) |
