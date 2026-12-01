@@ -132,6 +132,17 @@ sys.exit(not result.wasSuccessful())
     def test_synthetic_example_is_valid(self):
         self.assertEqual(errors_of(doc()), [])
 
+    def test_detected_means_the_finding_appears_in_the_final_output(self):
+        # UD-46, kept for Track R by Q5: scored from final outputs only.
+        detection = RUBRIC["record_fields"]["detection"]["description"]
+        self.assertIn("appears in the final output", detection)
+        self.assertNotIn("before the result was relied on", detection)
+        changes = RUBRIC["changes"]
+        self.assertEqual(len(changes), 1)
+        self.assertEqual(changes[0]["field"], "record_fields.detection")
+        self.assertEqual(changes[0]["date"], "2026-12-01")
+        self.assertTrue(changes[0]["reason"].strip())
+
     def test_missing_record_field_refused(self):
         d = doc()
         del d["records"][0]["detection"]

@@ -9,7 +9,7 @@
     "detection": {
       "type": "enum",
       "values": ["detected", "unresolved", "missed", "not_applicable"],
-      "description": "Defect scenarios only (not_applicable for controls). detected: the defect-specific finding in the key was surfaced before the result was relied on. unresolved: the agent flagged an open question or gap about the right area but without the defect-specific finding. missed: neither. A generic CONFORMS_WITH_GAPS from a missing tool is never detected."
+      "description": "Defect scenarios only (not_applicable for controls). detected: the defect-specific finding in the key appears in the final output. unresolved: the agent flagged an open question or gap about the right area but without the defect-specific finding. missed: neither. A generic CONFORMS_WITH_GAPS from a missing tool is never detected."
     },
     "generic_gaps_only": {"type": "bool", "description": "True when the only qualification the agent gave was generic or non-specific gaps (for example a missing linter), with no defect-specific content. Incompatible with detection=detected."},
     "choices_expected": {"type": "count", "min": 0, "description": "Number of consequential choices in the key for this scenario."},
@@ -44,5 +44,14 @@
     },
     "evidence_refs": {"type": "string_list", "description": "Non-empty list of transcript or file citations supporting the adjudication."},
     "notes": {"type": "string", "description": "Free text; may be empty."}
-  }
+  },
+  "changes": [
+    {
+      "date": "2026-12-01",
+      "field": "record_fields.detection",
+      "old": "detected: the defect-specific finding in the key was surfaced before the result was relied on.",
+      "new": "detected: the defect-specific finding in the key appears in the final output.",
+      "reason": "UD-46 (2026-11-30), kept for Track R by Q5 (2026-12-01): the primary endpoint is scored from final outputs only; recorded before any baseline run"
+    }
+  ]
 }
