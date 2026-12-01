@@ -450,6 +450,32 @@ def classify(tokens, root, cwd, config):
     return (result[0] or other[0], found[0][0], found[0][1], UnknownFolder(folder, folder.raw, found[1:]))
 
 
+MYCELIUM_POINTER = re.compile(r"^\$\(cat\s+((?:\.\.?/)*)\.mycelium/plugin-root\)(?=/)")
+
+
+def mycelium_pointer(value, root, cwd):
+    """`$(cat .mycelium/plugin-root)/x`: Mycelium 0.10+ runs its own helpers through this pointer file. Read it, and
+    return the path it names when that is an absolute folder outside the repository, like `${CLAUDE_PLUGIN_ROOT}/x`;
+    otherwise return the word unchanged, so it stays an unresolved expansion."""
+    found = MYCELIUM_POINTER.match(value)
+    if not found:
+        return value
+    pointer = os.path.normpath(os.path.join(cwd, found.group(1), ".mycelium", "plugin-root"))
+    if pointer != os.path.normpath(os.path.join(root, ".mycelium", "plugin-root")):
+        return value
+    try:
+        with open(pointer, encoding="utf-8") as handle:
+            target = handle.read(4096).strip()
+    except (OSError, ValueError):
+        return value
+    if not os.path.isabs(target) or not os.path.isdir(target):
+        return value
+    inside = os.path.relpath(os.path.realpath(target), os.path.realpath(root))
+    if inside == "." or not inside.startswith(".."):
+        return value
+    return target + value[found.end():]
+
+
 def _classify(tokens, root, cwd, config, info=None):
     """`info`, if given, gets "head": the index of the program in `tokens` once wrappers and assignments are skipped."""
     explore = False
@@ -659,6 +685,7 @@ def _classify(tokens, root, cwd, config, info=None):
             if first:
                 positional = token
             value = re.sub(r"^~-(?=/|$)", "$OLDPWD", value)  # `~-` is the previous folder, which the gate cannot resolve
+            value = mycelium_pointer(value, root, cwd)
             rel = script_rel(value)
             if (rel is None and (first or SCRIPT_EXT.search(value)) and (re.search(r"[$`]", value) or value == "{}")
                     and not PLUGIN_ROOT_VAR.match(value)):
@@ -674,6 +701,7 @@ def _classify(tokens, root, cwd, config, info=None):
                 static_quarto(root, r) if r.endswith(".qmd") else not SCRIPT_EXT.search(r) for r in paths):
             paths = []  # every document is markdown-engine (static_quarto) and nothing else is a script: nothing executes
         return explore, (word if paths else None), paths, cwd
+    head = mycelium_pointer(head, root, cwd)
     if "/" in head and re.search(r"[$`]", head) and not PLUGIN_ROOT_VAR.match(head):
         # a script run through a variable (`"$PWD/analysis/x/run.sh"`, `$ROOT/analysis/x/run.sh`): `$PWD` and `$HOME`
         # resolve; any other variable is unresolved and is read as written when a gated path follows it

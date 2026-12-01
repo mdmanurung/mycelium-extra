@@ -5311,6 +5311,23 @@ class ClassifierStressTest(unittest.TestCase):
                           "${ROOT:=.}/analysis/x/run.sh", "${ROOT}/analysis/x/run.sh")
         self.assertAllowed("${ROOT:-.}/tools/run.sh", "${CLAUDE_PLUGIN_ROOT}/hooks/mxpy -c 1")
 
+    def test_mycelium_plugin_root_pointer_is_read_like_a_plugin_variable(self):
+        # Mycelium 0.10+ runs its helpers once per session as python3 "$(cat .mycelium/plugin-root)/skills/...".
+        plugin = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, plugin)
+        helper = 'python3 "$(cat .mycelium/plugin-root)/skills/core/scripts/setup_workflow.py" status'
+        self.write(".mycelium/plugin-root", plugin + "\n")
+        self.assertAllowed(helper, '"$(cat .mycelium/plugin-root)/skills/core/scripts/x.sh"',
+                           'cd analysis && python3 "$(cat ../.mycelium/plugin-root)/skills/core/scripts/x.py"')
+        # a pointer into the repository, a relative one, another substitution, or none at all: read as written
+        self.write(".mycelium/plugin-root", os.path.join(self.root, "analysis") + "\n")
+        self.assertDenied('python3 "$(cat .mycelium/plugin-root)/x.py"')
+        self.write(".mycelium/plugin-root", "analysis\n")
+        self.assertDenied('python3 "$(cat .mycelium/plugin-root)/x.py"')
+        self.assertDenied('python3 "$(cat .mycelium/other)/analysis/x.py"')
+        os.remove(os.path.join(self.root, ".mycelium", "plugin-root"))
+        self.assertDenied(helper)
+
     def test_a_long_run_of_parentheses_does_not_stop_the_gate(self):
         for command in ("(" * 6000 + "echo" + ")" * 6000, "(" * 8000, "((" * 3000 + "python analysis/x.py"):
             self.assertNotIn("gate error", str(self.bash(command)), command[:20])
