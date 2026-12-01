@@ -24,7 +24,7 @@ THIS SCRIPT NEVER WRITES ONE: a consent an agent could write by assertion would 
 This is a cooperative mechanism, not a sandbox. It does not send anything, and it cannot stop an agent with
 unrestricted shell access from sending other bytes or writing a consent record itself. It shows that the files
 named by `verify` are the ones the user approved. Exit 0: ok. 1: could not run. 3: refused, do not send.
-Run it by path (it loads `presend_check.py` from its own folder), not from stdin. Standard library only; Python 3.9+.
+Run it by path (it loads `presend_check.py` from its own folder), not from stdin. Standard library only; Python 3.12+.
 """
 
 import argparse

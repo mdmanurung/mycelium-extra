@@ -11,7 +11,7 @@ adds to its own config, not a user key.
 Two rules keys are read another way, so the scan cannot see them. They are listed in
 READ_ELSEWHERE with the file and line of the read.
 
-Standard library only; runs on Python 3.9.
+Standard library only; runs on Python 3.12.
 """
 
 import importlib.util

@@ -22,9 +22,9 @@ const PATHS = { py: join(ROOT, "hooks", "py.sh"), gate: join(ROOT, "hooks", "gat
 
 function pythonAtLeast39() {
   const names = [process.env.MYCELIUM_EXTRA_PYTHON, "python3", "python3.14", "python3.13",
-    "python3.12", "python3.11", "python3.10", "python3.9"].filter(Boolean)
+    "python3.12"].filter(Boolean)
   for (const name of names) {
-    const probe = spawnSync(name, ["-c", "import sys; sys.exit(0 if sys.version_info >= (3, 9) else 1)"])
+    const probe = spawnSync(name, ["-c", "import sys; sys.exit(0 if sys.version_info >= (3, 12) else 1)"])
     if (probe.status === 0) return name
   }
   return null
@@ -172,7 +172,7 @@ test("server events resolve session id and text from data or the flat shape", ()
 })
 
 test("the server-wide event stream is filtered to this location", async (t) => {
-  if (!PYTHON) return t.skip("needs python3.9+")
+  if (!PYTHON) return t.skip("needs python3.12+")
   const repo = gatedRepo()
   const stream = streamCtx()
   const { ctx, calls } = fakeCtx(repo, stream)
@@ -195,7 +195,7 @@ test("the server-wide event stream is filtered to this location", async (t) => {
 })
 
 test("a stop notice reaches the model as a synthetic message, with the gate's own text", async (t) => {
-  if (!PYTHON) return t.skip("needs python3.9+")
+  if (!PYTHON) return t.skip("needs python3.12+")
   // Two fresh repos with the same state: one is driven through the plugin, the other is asked
   // directly for the reply the plugin had to deliver. The gate consumes the notice it reports,
   // so the two cannot share a repo.
@@ -217,7 +217,7 @@ test("a stop notice reaches the model as a synthetic message, with the gate's ow
 })
 
 test("a blocked stop steers the model instead of notifying it", async (t) => {
-  if (!PYTHON) return t.skip("needs python3.9+")
+  if (!PYTHON) return t.skip("needs python3.12+")
   const repo = openLintRepo()
   const stream = streamCtx()
   const { ctx, calls } = fakeCtx(repo, stream)
@@ -243,7 +243,7 @@ test("gateCwd prefers a cwd under a gate and falls back to the location", () => 
 })
 
 test("a session outside the gated repo still reaches the gate (RB-05)", async (t) => {
-  if (!PYTHON) return t.skip("needs python3.9+")
+  if (!PYTHON) return t.skip("needs python3.12+")
   const repo = gatedRepo()
   mkdirSync(join(repo, "analysis"), { recursive: true })
   const plain = mkdtempSync(join(tmpdir(), "mx-plain-"))
@@ -265,7 +265,7 @@ test("a session outside the gated repo still reaches the gate (RB-05)", async (t
 })
 
 test("a relative shell workdir is read against the session folder (RS-02)", async (t) => {
-  if (!PYTHON) return t.skip("needs python3.9+")
+  if (!PYTHON) return t.skip("needs python3.12+")
   const repo = gatedRepo()
   mkdirSync(join(repo, "analysis"), { recursive: true })
   assert.equal(__test__.requestedDir({ tool: "shell" }, { workdir: "analysis" }, repo), join(repo, "analysis"))
@@ -319,7 +319,7 @@ test("command entry points submit the skill with the user's request", async () =
 })
 
 test("handlers block covered runs and leave other tools alone", async (t) => {
-  if (!PYTHON) return t.skip("needs python3.9+")
+  if (!PYTHON) return t.skip("needs python3.12+")
   const { ctx, handlers } = fakeCtx(gatedRepo())
   await plugin.setup(ctx)
   assert.equal(handlers.before.length, 1)
@@ -341,7 +341,7 @@ test("an ungated repository stays inert", async () => {
 })
 
 test("gate context is appended and a blocked prompt is rewritten", async (t) => {
-  if (!PYTHON) return t.skip("needs python3.9+")
+  if (!PYTHON) return t.skip("needs python3.12+")
   const { ctx, handlers } = fakeCtx(gatedRepo())
   await plugin.setup(ctx)
   const appended = { text: "approve plan abcd1234" }
@@ -354,7 +354,7 @@ test("gate context is appended and a blocked prompt is rewritten", async (t) => 
 })
 
 test("the spawn contract drives deny, approve, receipts, and inertness", async (t) => {
-  if (!PYTHON) return t.skip("needs python3.9+")
+  if (!PYTHON) return t.skip("needs python3.12+")
   const repo = gatedRepo()
   const bash = { tool_name: "shell", tool_input: { command: "python analysis/x.py" }, cwd: repo,
     session_id: "s", tool_use_id: "c1" }
@@ -518,7 +518,7 @@ function loopRepo(mode) {
 }
 
 test("the loop guard refuses a commit on a frozen branch and the fixed command with an env var", async (t) => {
-  if (!PYTHON) return t.skip("needs python3.9+")
+  if (!PYTHON) return t.skip("needs python3.12+")
   const { ctx, handlers } = fakeCtx(loopRepo("block"))
   await plugin.setup(ctx)
   await assert.rejects(
@@ -530,7 +530,7 @@ test("the loop guard refuses a commit on a frozen branch and the fixed command w
 })
 
 test("the loop guard blocks one Stop per turn, then lets the repeat pass", async (t) => {
-  if (!PYTHON) return t.skip("needs python3.9+")
+  if (!PYTHON) return t.skip("needs python3.12+")
   const repo = loopRepo("block")
   const stream = streamCtx()
   const { ctx, calls } = fakeCtx(repo, stream)
@@ -548,7 +548,7 @@ test("the loop guard blocks one Stop per turn, then lets the repeat pass", async
 })
 
 test("the loop guard refuses an edit, write or patch of a hashed evaluator file", async (t) => {
-  if (!PYTHON) return t.skip("needs python3.9+")
+  if (!PYTHON) return t.skip("needs python3.12+")
   const repo = loopRepo("block")
   const analysis = join(repo, "analysis", "demo")
   mkdirSync(join(analysis, "bench"), { recursive: true })
@@ -572,7 +572,7 @@ test("the loop guard refuses an edit, write or patch of a hashed evaluator file"
 })
 
 test("two turns that end with the same text each run the stop gate", async (t) => {
-  if (!PYTHON) return t.skip("needs python3.9+")
+  if (!PYTHON) return t.skip("needs python3.12+")
   const repo = noticeRepo()
   const stream = streamCtx()
   const { ctx, calls } = fakeCtx(repo, stream)

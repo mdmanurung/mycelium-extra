@@ -2,7 +2,7 @@
 
     python3 tests/test_docs_limits.py
 
-Stdlib only; runs on Python 3.9.
+Stdlib only; runs on Python 3.12.
 """
 
 import json

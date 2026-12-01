@@ -11,7 +11,7 @@ hooks/analysis_paths.py (a steps layout: outputs/<stem>/ per script, figures and
 reports/<name>.qmd from new-analysis's report.qmd template: a mermaid chain per Snakefile (rules in
 file order; a folder with no Snakefile chains the steps by number), one Methods tab per step and one
 Results tab per step that has figures or a report. Prints the inventory for the agent to fill from.
-Refuses to overwrite an existing report unless --overwrite. Stdlib-only; Python 3.9+.
+Refuses to overwrite an existing report unless --overwrite. Stdlib-only; Python 3.12+.
 """
 
 import argparse

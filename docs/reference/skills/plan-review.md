@@ -27,7 +27,7 @@ Read-only challenge of a grill plan by independent reviewers before you approve 
 | | `verify` | With `--digest`: recomputes hashes; refuses if any byte differs, an unlisted file is present, an attachment changed, or the consent record does not name this digest or is not newer than the packet. Prints the one list of files to send. |
 | | `--root` | Project root (default: nearest folder with `.mycelium-extra/gate.json`). |
 
-`presend_check.py` exits: 0 no flags (not a clearance: it is pattern-based), 2 flags with `redactions:` filled in (show them to you), 3 flags with missing or malformed `redactions:`, no single `redactions:` line, or missing input coverage (do not send), 1 did not run. Exit 1 with `needs Python 3.9 or later` is `mxpy` finding no Python.
+`presend_check.py` exits: 0 no flags (not a clearance: it is pattern-based), 2 flags with `redactions:` filled in (show them to you), 3 flags with missing or malformed `redactions:`, no single `redactions:` line, or missing input coverage (do not send), 1 did not run. Exit 1 with `needs Python 3.12 or later` is `mxpy` finding no Python.
 
 ## The consent step
 

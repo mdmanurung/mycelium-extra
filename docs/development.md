@@ -9,7 +9,7 @@ it. The shared gate should keep the same meaning in Claude Code, Codex, and Open
 
 ## Testing a change
 
-Use `python3.12` for everything below (CI runs 3.9, 3.12 and 3.14; on RHEL 8 the bare `python3` is 3.6, which the hooks reject). Run the affected skill's tests and the gate tests first:
+Use `python3.12` for everything below (CI runs 3.12 and 3.14; on RHEL 8 the bare `python3` is 3.6, which the hooks reject). Run the affected skill's tests and the gate tests first:
 
 ```bash
 python3 skills/<skill>/tests/test_<name>.py
@@ -18,7 +18,7 @@ python3 hooks/tests/test_gate.py
 
 For the OpenCode adapter (`opencode/index.js`), run `python3 hooks/tests/test_opencode_gate.py` and
 `node --test opencode/tests/gate.test.js` (CI uses Node 22; `package.json` has no `test` script). The
-adapter spawns `hooks/py.sh`, so the Node tests need Python 3.9 or later on `PATH` or in
+adapter spawns `hooks/py.sh`, so the Node tests need Python 3.12 or later on `PATH` or in
 `MYCELIUM_EXTRA_PYTHON`, and their spawn cases skip without it.
 
 Then run `python3 tests/test_end_to_end.py` on the fixture project (about two
@@ -40,18 +40,17 @@ changed difference.
 
 `docs/example.md` is generated: with a real `scilintr` and an `Rscript` whose R has it, run
 `MX_E2E_SCILINTR=<path> MX_E2E_RSCRIPT=<path> python3 tests/e2e/make_example.py` when an output format
-changes (the gate it runs needs Python 3.9 or later: on RHEL 8, use `python3.11`). `python3 tests/test_example.py` checks that what it quotes still exists in the code.
+changes (the gate it runs needs Python 3.12 or later: on RHEL 8, use `python3.12`). `python3 tests/test_example.py` checks that what it quotes still exists in the code.
 
 `python3 tests/test_versions.py` checks that the four manifests (the Claude Code and Codex plugin manifests, the marketplace entry, and `opencode/package.json`) and the newest `CHANGELOG.md` heading name the same version, and `python3 tests/check_links.py $(git ls-files '*.md')` that every relative link and anchor resolves.
 
 CI (`.github/workflows/ci.yml`) runs on every push to `main`, every pull request, and manual dispatch. It has three jobs.
 
-**`tests`** runs in three official, non-slim Python images (the slim images have no `git`, so the git tests would skip instead of fail), with `fail-fast` off:
+**`tests`** runs in two official, non-slim Python images (the slim images have no `git`, so the git tests would skip instead of fail), with `fail-fast` off:
 
 | Image | `LC_ALL` |
 |---|---|
-| `python:3.9-bookworm` | `C` (as on a bare HPC shell; PEP 538 switches Python to UTF-8 there, as it does for users) |
-| `python:3.12-bookworm` | `C.UTF-8` |
+| `python:3.12-bookworm` | `C` (the oldest supported; as on a bare HPC shell; PEP 538 switches Python to UTF-8 there, as it does for users) |
 | `python:3.14-bookworm` | `C.UTF-8` |
 
 Each leg first installs `h5py` and sets `MX_REQUIRE_H5PY=1`, so the 21 `.h5ad` tests in `skills/data-contract-check/tests/test_data_contract_check.py` run and a missing h5py fails the file instead of skipping them. Then it runs, in order: every `hooks/tests/test_*.py`, `skills/*/tests/test_*.py`, and `tests/test_*.py` file with `python3` (a failure is reported and the loop goes on, then the step fails); the `.h5ad` test classes again with `-v`, so the log lists each test and an h5py skip fails the step (the one anndata round-trip test still skips there, as expected); `python3 tests/e2e/ablate.py`; `python3 tests/adversarial_audit.py` (every locked contract; the run prints the count); and `tests/check_links.py` over the tracked Markdown files. Files outside those patterns, such as `tests/integration_workflows.py`, are not run by CI. The tests that need the gitignored convention pack under `plans/` or a Mycelium checkout (`MYCELIUM_UPSTREAM`) cannot run on CI or in a fresh clone; their skip reason starts with `local-only:`, and `tests/test_ci_pins.py` keeps it so. The Sphinx build is a separate workflow, `docs.yml`.
@@ -75,7 +74,7 @@ Before changing `hooks/gate.py`, also run `python3 hooks/tests/gate_diff.py`: wi
 
 ### Real end-to-end smoke test
 
-`python3.11 tests/e2e_real.py` scaffolds an analysis in a temporary git repository, runs it with real Snakemake, Rscript, Python and Quarto, and reads the results back. The fake-tool tests cannot catch a scaffold whose stubs or rules do not run, which is how two 0.25 bugs got through. It takes about 3 to 10 minutes on a quiet machine and longer on a busy one.
+`python3.12 tests/e2e_real.py` scaffolds an analysis in a temporary git repository, runs it with real Snakemake, Rscript, Python and Quarto, and reads the results back. The fake-tool tests cannot catch a scaffold whose stubs or rules do not run, which is how two 0.25 bugs got through. It takes about 3 to 10 minutes on a quiet machine and longer on a busy one.
 
 It is opt-in. The name does not start with `test_`, so no CI loop picks it up, and CI images have no R, Snakemake or Quarto. A missing tool fails the run with a message and is never skipped. Tools come from `MX_RSCRIPT`, `MX_SNAKEMAKE`, `MX_QUARTO` and `MX_PYTHON`; each falls back to `Rscript`, `snakemake`, `quarto` or `python3` on `PATH`, and no machine path is built in. Pass an absolute `quarto`, because the shim in the R4_51 env is broken. Set `MX_E2E_KEEP=1` to keep the temporary folder. The tiny working scripts are in `tests/fixtures/smoke/`.
 
@@ -108,7 +107,7 @@ The mined anchors must stay at 0 and 0. The held-out set lies outside the tree a
 - `hooks/tests/test_gate.py` and `skills/verify/tests/test_verify.py` split into one shard per `TestCase` class.
 - Stages: `unit` (the test files), `ablate`, `audit`, `links`, `gate-diff` and `all`. `--only PATTERN` keeps shards whose name contains or globs the pattern; `--list` prints the shards.
 - Failed shards print the tail of their output. The exit code is 0 when all shards pass and 1 otherwise.
-- It restarts itself under a newer Python when run with one older than 3.9.
+- It restarts itself under a newer Python when run with one older than 3.12.
 
 CI still runs its own loop. Switch it to the runner only after one full green comparison.
 
@@ -196,7 +195,7 @@ A skill only a human types is user-invoked in both hosts, and the two flags stay
 
 ## Python compatibility and versions
 
-The plugin needs Python 3.9 or later. Hooks go through `hooks/py.sh`, which delegates to `mxpy`. Skill commands run through `hooks/mxpy`, which uses `MYCELIUM_EXTRA_PYTHON` if set, else `python3` when it is 3.9 or later (hooks skip this probe), else the newest `python3.N` on `PATH`; on RHEL 8, bare `python3` is 3.6. `hooks/gate_run.py` up to its version check stays parseable by Python 3.6, so an old interpreter is not a SyntaxError: a hook registration from before 0.9.76 (`python3 gate_run.py`, which a directory marketplace keeps until the plugin is updated) first hands the event to `py.sh --hook` once (guarded by `MYCELIUM_EXTRA_REEXEC`), and only if that also lands on an old Python is it reported through `on_error`; `hooks/tests/test_py_launcher.py` runs it under `/usr/bin/python3.6` when that exists.
+The plugin needs Python 3.12 or later. Hooks go through `hooks/py.sh`, which delegates to `mxpy`. Skill commands run through `hooks/mxpy`, which uses `MYCELIUM_EXTRA_PYTHON` if set, else `python3` when it is 3.12 or later (hooks skip this probe), else the newest `python3.N` on `PATH`; on RHEL 8, bare `python3` is 3.6. `hooks/gate_run.py` up to its version check stays parseable by Python 3.6, so an old interpreter is not a SyntaxError: a hook registration from before 0.9.76 (`python3 gate_run.py`, which a directory marketplace keeps until the plugin is updated) first hands the event to `py.sh --hook` once (guarded by `MYCELIUM_EXTRA_REEXEC`), and only if that also lands on an old Python is it reported through `on_error`; `hooks/tests/test_py_launcher.py` runs it under `/usr/bin/python3.6` when that exists.
 
 Bump `version` in `.claude-plugin/plugin.json`, `.codex-plugin/plugin.json`, `.claude-plugin/marketplace.json`, and `opencode/package.json` together, so `claude plugin update` picks up the change and every host reports the same version. The same commit adds a [CHANGELOG.md](../CHANGELOG.md) entry for the new version.
 
@@ -369,7 +368,7 @@ in `approvals/` are the real approval count, which is why the folder is counted
 separately. `scale` has no `approvals.jsonl` at all, so its summary line reports
 `n: 0` and a null median rather than failing — worth knowing before reading a
 zero as "no approvals". The 21 gate errors are 20 hosts where the hook ran a
-Python older than 3.9 and 1 `No module named 'gate'` — the reason strings are
+Python older than 3.12 and 1 `No module named 'gate'` — the reason strings are
 specific enough to triage, which is the point of keeping them.
 
 ## Documentation website
