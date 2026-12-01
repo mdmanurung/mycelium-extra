@@ -273,7 +273,7 @@ def checklist():
 
 
 TOOLS = ("data-contract-check", "verify", "approval gate")
-ROADMAP = os.path.join(harness.REPO, "docs", "roadmap")
+ROADMAP = os.path.join(harness.REPO, "docs", "archive", "roadmap")
 
 
 def claimed_tool(check):
