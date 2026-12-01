@@ -1,6 +1,6 @@
 ---
 name: plot-first
-description: Make saved, inspected plots the evidence for analysis conclusions; every conclusion links a figure, and an interpretive table needs a stated reason. Use when writing or checking a conclusion from analysis outputs, or when the user asks for plot-first outputs; grill and new-analysis load it themselves.
+description: Make saved, inspected plots the evidence for analysis conclusions; every conclusion links a figure, and an interpretive table needs a stated reason. Use when writing or checking a conclusion from analysis outputs, or when the user asks for plot-first outputs; grill and new-analysis load it themselves. Agent guidance only; it grants no execution permission and never adds an approval step.
 ---
 
 # Mycelium Extra: Plot first

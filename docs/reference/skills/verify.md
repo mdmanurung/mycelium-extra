@@ -33,6 +33,8 @@ Run from inside the repository, from stdin. Invoke with `/mycelium-extra:verify`
 | `knobs` | `SCRIPT [SCRIPT ...]` | read-only: the top-level `UPPER_SNAKE` values of R or Python scripts, with line and reason; grill lists them as `inherited:` rows | no | no |
 | `exercise` | `[reveal]` | a labelled synthetic claim-mismatch rehearsal; prints only ([exercise](../../exercise.md)) | no | no |
 
+Verify counts attempts (plan revisions and runs); it does not count the tests, contrasts, models or thresholds a run tried, because receipts and approvals do not record them.
+
 `stale`, `status`, `runs` and `refs` read committed provenance, so they work on a clone with no gate; `exercise` needs neither. With no hash, list the plans and ask which one.
 
 ## Options
@@ -69,7 +71,7 @@ It opens with `# Verify plan <hash>: <status>` and five rows: `Ran as planned`, 
 
 A planned script's `UPPER_SNAKE` knob that no plan Choice names, by whole-word name or by a number in a row naming that script, is an info line (not enforced). Repeated gate errors of one kind and session are one gap with a count. The decision log judges only rows written since the approval and adds a block when such a run decision has no plan row (plan rows are matched by ID, or by position in the step table when it has no ID column); one info line lists `user`/`inherited:` rows with no decision row; a missing `explain` figure is a gap, a missing log is a gap when the plan has a `user` or `inherited:` row, and a non-reproducing finding is dropped, never passed. A gap is not a failure and a pass is not a scientific judgement. Qualification is separate from status and is not a score. See [Gaps and passes](../../concepts/gaps-and-passes.md).
 
-Exit codes: `report` and `write` exit 0 whatever the status. `--require-reportable` exits 3 when not qualified. A `verify:` error, or `mxpy` finding no Python 3.9 or later, exits 1.
+Exit codes: `report` and `write` exit 0 whatever the status. `--require-reportable` exits 3 when not qualified. A `verify:` error, or `mxpy` finding no Python 3.12 or later, exits 1.
 
 ## Reads
 
