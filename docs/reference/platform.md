@@ -38,7 +38,7 @@ The differences between hosts are in the table `Host compatibility` in `docs/ins
 | Source | Value |
 |---|---|
 | `skills/init/scripts/gate_init.py:29` | `TESTED_MYCELIUM = ("0.6.0", "0.7.2")` |
-| `docs/installation.md:114` | "Extra is tested against Mycelium 0.9.x" |
+| `docs/installation.md:116` | "Extra is tested against Mycelium 0.9.x" |
 | Pinned version | TODO-MYCELIUM-PIN: the user names the pinned version |
 
 The two sources do not agree and this page changes neither. The pin is open until the user names the version.

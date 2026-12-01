@@ -86,6 +86,8 @@ class H5adCoverageTest(unittest.TestCase):
         for rel in ("tests/test_sc_conventions_eval.py", "tests/test_mycelium_integration.py"):
             for reason in re.findall(r"skipUnless\(.*?,\s*'([^']+)'\)", read(rel)):
                 self.assertTrue(reason.startswith("local-only:"), "{}: {}".format(rel, reason))
+
+
 class PlatformPageTest(unittest.TestCase):
     """RC-16: docs/reference/platform.md states the Python floor, the CI images, the Node version and the tested
     Mycelium versions. Each value is quoted from a file; the page is red when one of them moves and the page does not."""
@@ -120,6 +122,11 @@ class PlatformPageTest(unittest.TestCase):
 
     def test_the_page_matches_the_files_it_quotes(self):
         self.assertEqual(self.problems(*self.texts()), [])
+
+    def test_cited_installation_line_holds_the_quoted_text(self):
+        for n in re.findall(r"`docs/installation\.md:(\d+)`", read(self.PAGE)):
+            line = read("docs/installation.md").splitlines()[int(n) - 1]
+            self.assertIn("tested against Mycelium 0.9.x", line, "docs/installation.md:" + n)
 
     def test_a_page_that_says_3_11_fails_and_the_real_one_is_the_control(self):
         texts = self.texts()

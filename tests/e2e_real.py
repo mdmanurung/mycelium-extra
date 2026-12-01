@@ -1,6 +1,6 @@
 """Real end-to-end smoke test: scaffold, run with real Snakemake, R, Python and Quarto, then read the results.
 
-Run:  python3.11 tests/e2e_real.py        (exit 0 on pass; about 3 to 10 minutes, longer on a busy machine)
+Run:  python3.12 tests/e2e_real.py        (exit 0 on pass; about 3 to 10 minutes, longer on a busy machine)
 
 It is opt-in: the name does not start with test_, so no CI loop picks it up. A missing tool is a failure
 with a message, never a skip. Tools come from environment variables; each falls back to the command on PATH
