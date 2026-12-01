@@ -72,7 +72,7 @@ Makes saved plots the primary artifacts for interpreting analysis results. Each 
 
 ## plan-review
 
-Challenges a plan before you approve it. Nothing leaves the machine without your consent. See [plan-review](https://github.com/mdmanurung/mycelium-extra/blob/main/docs/reference/skills/plan-review.md).
+Challenges a plan before you approve it. `review_packet.py` sends nothing without your typed `send packet <digest>`. This is a cooperative control, not a sandbox (see [advanced](https://github.com/mdmanurung/mycelium-extra/blob/main/docs/advanced.md)). See [plan-review](https://github.com/mdmanurung/mycelium-extra/blob/main/docs/reference/skills/plan-review.md).
 
 ## decision-status
 
@@ -100,7 +100,7 @@ Shows what changed against the approved plan. It is read-only. See [track-change
 
 ## handoff
 
-Writes a short `HANDOFF.md` for a fresh session: the goal, the next action, the newest `logs/CHANGES.md` entry (or, for a legacy run, its `RUN.txt` status), what was assumed but not run, and each open item with a lean marked as not a decision. `handoff test` has a fresh reader try the file, or a filled report, from a staged copy of it and the files it points to, and lists what it could not follow. It is an instruction to the reader, not a sandbox. The handoff has a Suggested skills section, redacts secrets and personal identifiers before writing, and `handoff bg` prints a `claude --bg` command seeded from `HANDOFF.md` for you to run. See [handoff](https://github.com/mdmanurung/mycelium-extra/blob/main/docs/reference/skills/handoff.md).
+Writes a short `HANDOFF.md` for a fresh session: the goal, the next action, the newest `logs/CHANGES.md` entry (or, for a legacy run, its `RUN.txt` status), what was assumed but not run, and each open item with a lean marked as not a decision. `handoff test` has a fresh reader try the file, or a filled report, from a staged copy of it and the files it points to, and lists what it could not follow. It is an instruction to the reader, not a sandbox. The handoff has a Suggested skills section, tells the agent to redact secrets and personal identifiers before writing (a pending plan pasted verbatim is not redacted; check the file before sharing, see [handoff](https://github.com/mdmanurung/mycelium-extra/blob/main/skills/handoff/SKILL.md)), and `handoff bg` prints a `claude --bg` command seeded from `HANDOFF.md` for you to run. See [handoff](https://github.com/mdmanurung/mycelium-extra/blob/main/docs/reference/skills/handoff.md).
 
 ## questionnaire
 

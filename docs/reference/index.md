@@ -14,7 +14,7 @@ Every skill is a slash command in Claude Code (`/mycelium-extra:<name>`), a `$` 
 | [manuscript-audit](skills/manuscript-audit.md) | Read-only audit of manuscript figure/table lineage and source data | nothing by default |
 | [decision-status](skills/decision-status.md) | Work out which past decision still binds | one `.living/decisions.md` entry, after you confirm |
 | [verify](skills/verify.md) | Check what ran against the approved plan; record provenance | `provenance/` on `write` |
-| [track-changes](skills/track-changes.md) | Show what changed in one analysis since its approved plan | `.mycelium-extra/track-changes/` |
+| [track-changes](skills/track-changes.md) | Show what changed in one analysis since its approved plan | `.mycelium-extra/track-changes/`, `<analysis>/journal/checkpoints/` |
 | [focus](skills/focus.md) | Say which analysis this session is working on | `.mycelium-extra/focus/` (your typed command only) |
 | [plan-review](skills/plan-review.md) | Independent review of a plan before you approve it | `.mycelium-extra/review-packets/` |
 | [repo-setup](skills/repo-setup.md) | Set up a new analysis repository or Python package, then lucid-coder's style and environment pointer | nothing itself; the generators it runs, after you say yes |

@@ -37,7 +37,7 @@ Claude Code and OpenCode: `/mycelium-extra:<skill>`. Codex: `$mycelium-extra:<sk
 | `grill` | Turns a task into a sourced, numbered plan and waits for approval. |
 | `init` (you) | Turns on the approval gate in this repository. |
 | `verify` | Checks what ran against the approved plan; writes provenance after you confirm, and `verify crate <hash>` exports a Process Run RO-Crate. Prints a plan's optional secondary-data block when present. Reads runs as the [analysis layout](https://github.com/mdmanurung/mycelium-extra/blob/main/docs/concepts/analysis-layout.md) defines them. |
-| `plan-review` | Challenges a plan before approval. Nothing leaves the machine without consent. |
+| `plan-review` | Challenges a plan before approval. `review_packet.py` sends nothing without your typed `send packet <digest>`. This is a cooperative control, not a sandbox (see [advanced](https://github.com/mdmanurung/mycelium-extra/blob/main/docs/advanced.md)). |
 | `plot-first` | Makes saved, inspected plots the evidence for each conclusion. |
 | `new-analysis` (you) | Scaffolds an analysis folder with stubs (`01_prepare.R`, `02_fit.R`, `03_show.R`), a plot theme, plan, Snakefile and `run.sh`, which writes one overwritten folder per script and a change log in the [analysis layout](https://github.com/mdmanurung/mycelium-extra/blob/main/docs/concepts/analysis-layout.md). |
 | `analysis-report` (you) | Fills the Quarto report after a run. `analysis-report artifact <folder>` builds a checked, private evaluation page (written to `.mycelium-extra-artifacts/`) for Claude Code; publishing asks first. Reads the run named in the [analysis layout](https://github.com/mdmanurung/mycelium-extra/blob/main/docs/concepts/analysis-layout.md). |
@@ -48,7 +48,7 @@ Claude Code and OpenCode: `/mycelium-extra:<skill>`. Codex: `$mycelium-extra:<sk
 | `track-changes` | Shows what changed against the approved plan, read-only. |
 | `focus` (you) | Explains the typed `focus` command. |
 | `where` (you) | Shows the "what is going on" card for one analysis; the same words can be typed. |
-| `handoff` (you) | Writes a short `HANDOFF.md` with Suggested skills, redacted of secrets and personal identifiers, so a fresh session can resume; `handoff bg` prints a `claude --bg` command; it names `outputs/current` as the [analysis layout](https://github.com/mdmanurung/mycelium-extra/blob/main/docs/concepts/analysis-layout.md) defines it. |
+| `handoff` (you) | Writes a short `HANDOFF.md` with Suggested skills, with the agent told to redact secrets and personal identifiers (a pending plan pasted verbatim is not redacted; check the file before sharing, see [handoff](https://github.com/mdmanurung/mycelium-extra/blob/main/skills/handoff/SKILL.md)), so a fresh session can resume; `handoff bg` prints a `claude --bg` command; it names `outputs/current` as the [analysis layout](https://github.com/mdmanurung/mycelium-extra/blob/main/docs/concepts/analysis-layout.md) defines it. |
 | `handoff test` (you) | Has a fresh reader try `HANDOFF.md` or a filled report from a staged copy and lists the gaps. An instruction, not a sandbox. |
 | `harden` (you) | Ships one learning's mitigation as a real test. |
 | `check-first` (you) | Writes the check for a deciding step before its code. The expected value comes from outside the code. |

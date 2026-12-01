@@ -20,5 +20,6 @@ The next session's first prompt gets the instruction to read `HANDOFF.md`, run i
 - `resume_run.py status` shows the marker; `resume_run.py cancel` removes it.
 - The marker fires once, only in a different session, and only within 48 hours.
 - Same person, same session, short break: use `where` instead.
+- The resume hook is Claude Code only. On Codex and OpenCode, paste the resume prompt by hand.
 
 Hooks: `Stop` blocks the requesting session until the handoff is fresh and armed (for at most an hour). `UserPromptSubmit` gives another session the resume instruction once; the marker goes when that session ends its first turn. Two sessions that open at once in the same repo can still race for it. `PostToolUse` records which session ran `request`, so only that session is held and only another one resumes. All three stay silent when no marker exists. A session id missing from the event means no action.
