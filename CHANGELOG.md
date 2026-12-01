@@ -27,6 +27,24 @@ First wave of the 1.0 plan: the rows that need no open user decision.
 - `new-analysis --panels` prints each panel's source-data table for the plan's `Outputs:` line; analysis-report labels a flat layout `run: not labelled (flat layout)`.
 - `resume.json` is in the state-files reference; check-first examples use `SEED`.
 
+Second wave of the 1.0 plan: the rows the 2026-12-01 decisions unblocked.
+
+### Changed
+
+- **Python 3.12 is the floor.** The launcher, the hook's version check and the OpenCode probe refuse an older Python; CI runs 3.12 and 3.14.
+- Gate: a `-n` dry run of `snakemake` or of an analysis `run.sh` passes without a plan (UD-10) and still leaves a receipt with `plans: []`. Long forms (`--dry-run`, `--dryrun`), env prefixes, `env`, a script named `snakemake`, `bash -s/-c/-o`, `-- -n` and unresolved expansions or globs stay denied.
+- Frozen records carry an integer `schema_version: 1`: approvals, pending plans, repin and launch records, `gate-errors.jsonl` lines, the completion marker, `tools.json` and bench summaries (RC-23, UD-63). Readers accept records with or without it.
+- Eval: `detected` means the defect-specific finding appears in the final output (UD-46); the README states H1, H2 and the exploratory secondaries.
+- Docs lead with the design statement; manifests describe the plugin by the researcher's decisions; model-invoked skill descriptions state a boundary.
+
+### Added
+
+- Track R record kinds: eight declared kinds in `docs/reference/schemas.md` with a validator (`records.py`) that refuses missing seeds, model ids, unknown fields and wrong types.
+- `CITATION.cff` with open placeholders, checked against the manifests; a release stage that writes a verdict file.
+- Reference pages: platform (floor, CI images, Node, hosts, Mycelium versions), compatibility (state files frozen for 1.x) and a jobs page that maps every skill.
+- Backward-read fixtures under `tests/fixtures/compat-1.0/`: records as 0.39.1 wrote them, read by each current reader.
+- A draft human-study protocol and participant materials for claim C (unhashed, placeholders open).
+
 ## [0.39.1] - 2026-11-30
 
 Two `xargs` gate fixes and a re-sealed round-2 benchmark freeze.

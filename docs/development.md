@@ -171,6 +171,12 @@ The oracle was rewritten with `--write-expect` and reviewed with a script that p
 
 One entry changed: `fuzz #5` (`cd analysis ls --wrap=python analysis/x.py | papermill`). The old gate named `papermill analysis/analysis/x.py` in its deny, because it carried the `cd` of the first pipe stage into the second. A `cd` in one stage of a pipe now stays in that stage, so the deny names `papermill analysis/x.py`. Exit status, decision and state are unchanged; only the path in the deny text moved. Cause: `d578d31` (a `cd` in a pipe stage or subshell stays local). Run against `7b75871` the case is identical to 0.36.1; at `d578d31` it differs. The run's before and after are the gate at 0.36.1 and the gate with the round-3 fixes. The other 77 entries are byte-identical to the oracle.
 
+#### Oracle regeneration for the schema_version marker (RC-23), 2026-12-01
+
+RC-23 changed 24 of the 78 listed differences, all in one way. The gate's frozen records in new state gain one key, `"schema_version": 1`: pending plan entries, launch records and repin lines. No exit status, output or decision changed, and no case is new or missing. Against the pinned base, 95 of 173 cases stay identical and the 78 listed differences match the oracle exactly; `--self-check` passes. Cause: `9ab979e` (integer schema_version 1 on the gate's frozen records). The oracle commit is `5e1925c`.
+
+The UD-10 dry-run allow (`2978df8`, narrowed in `91e7f29`) changed no case, because no fixed or fuzz case holds a `snakemake -n` or `run.sh -n` token. Its regression tests are in `hooks/tests/test_gate_dry_run.py`; the marker's are in `hooks/tests/test_gate_schema_version.py`.
+
 ## Gate module map
 
 `hooks/gate.py` is the entry point and holds the decisions. Two stdlib-only modules beside it hold code that has no decision in it. `gate.py` imports every public name from both, so `gate.tokenize` and the rest still work for tests and other modules.
