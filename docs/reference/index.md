@@ -50,7 +50,9 @@ Every skill is a slash command in Claude Code (`/mycelium-extra:<name>`), a `$` 
 |---|---|
 | [Gate](gate.md) | hook events on each host, typed commands, every allow, deny and notice, what the gate does not trace |
 | [gate.json](gate-json.md) | all 23 settings with default, type and validation |
-| [State files](state-files.md) | every file under `.mycelium-extra/` and `provenance/`, who writes and reads it, and the proposed 1.x compatibility surface |
+| [State files](state-files.md) | every file under `.mycelium-extra/` and `provenance/`, who writes and reads it, and the 1.x compatibility surface |
+| [Schema registry](schemas.md) | every `mycelium-extra.<name>.v<N>` schema name, who writes and reads it, and the two marker conventions |
+| [Compatibility](compatibility.md) | the policy for 1.x and a declared table per surface, each pinned to its code |
 
 ## Reading the "confirmation" lines
 
