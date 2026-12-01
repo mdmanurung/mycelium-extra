@@ -1,4 +1,4 @@
-"""Regenerate docs/example.md: one real session on the fixture project (docs/design/c1-fixture-project.md).
+"""Regenerate docs/example.md: one real session on the fixture project (docs/archive/design/c1-fixture-project.md).
 
     MX_E2E_SCILINTR=/path/to/scilintr MX_E2E_RSCRIPT=/path/to/Rscript python3 tests/e2e/make_example.py [OUT]
 

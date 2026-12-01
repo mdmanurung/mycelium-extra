@@ -4,7 +4,7 @@
 
 Stdlib only, Python 3.6 grammar. Read-only: each bundle is unpacked into a temporary folder. The
 expectations (EXPECTED) and the rules below were committed with
-docs/design/2026-10-26-manuscript-native-verify.md before any native run.
+docs/archive/design/2026-10-26-manuscript-native-verify.md before any native run.
 
 A bundle is `native-verified` only if every check passes:
   scenario   SCENARIO.json names a native scenario (S1-S3) and matches the bundle folder.

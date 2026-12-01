@@ -13,7 +13,7 @@ What mycelium-extra needs to run, and where each value is written. Each row quot
 | CI image | `python:3.12-bookworm` | `.github/workflows/ci.yml`: `{image: "python:3.12-bookworm", locale: C}`, the oldest supported, run under C as bare HPC shells do |
 | CI image | `python:3.14-bookworm` | `.github/workflows/ci.yml`: `{image: "python:3.14-bookworm", locale: C.UTF-8}` |
 | Older interpreters | reported, not run | `hooks/gate_run.py` stays parseable by Python 3.6 and reports through `on_error`: "mycelium-extra needs Python 3.12 or later, but the hook ran" |
-| Dependencies | standard library only | `docs/roadmap/README.md`: "Stdlib only; Python 3.12 or later for hooks and skill scripts" |
+| Dependencies | standard library only | `docs/archive/roadmap/README.md`: "Stdlib only; Python 3.12 or later for hooks and skill scripts" |
 
 ## Node
 

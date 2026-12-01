@@ -1,6 +1,6 @@
-# Commands
+# Reference
 
-Look-up page. For a guided run, start with the [walkthrough](walkthrough.md).
+Every command you type and every skill, on one page. To learn the loop first, start with [Plan](plan.md). The [jobs page](https://github.com/mdmanurung/mycelium-extra/blob/main/docs/concepts/jobs.md) groups the skills by what they are for.
 
 ## Typed commands
 

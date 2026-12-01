@@ -1,6 +1,6 @@
 #!/bin/sh
 # Native Claude Code run of one manuscript-audit verify scenario (S1, S2 or S3), on YOUR machine.
-# docs/design/2026-10-26-manuscript-native-verify.md is the protocol; its Expected column was
+# docs/archive/design/2026-10-26-manuscript-native-verify.md is the protocol; its Expected column was
 # committed before any native run.
 #
 #   sh tests/e2e/run_manuscript_native.sh S1 /tmp/mx-native     # then S2, S3

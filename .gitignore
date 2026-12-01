@@ -7,7 +7,7 @@ docs/_build/
 HANDOFF.md
 
 # local evidence logs and planning scratch (not part of the plugin)
-docs/plans/evidence/
+docs/archive/plans/evidence/
 /plans/
 
 # test runner timings (written by tests/run_suite.py)

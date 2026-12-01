@@ -1,4 +1,4 @@
-"""End-to-end chain on the fixture project (docs/design/c1-fixture-project.md, section 7).
+"""End-to-end chain on the fixture project (docs/archive/design/c1-fixture-project.md, section 7).
 
 Run: python3 tests/test_end_to_end.py
 """
@@ -381,7 +381,7 @@ exit $found
 # Rscript-lint as verify's call `Rscript -e <R_LINT> <folder> <files>` behaves with scilintr 0.1.1
 # (E6): `lint_project()` reads only the folder and the `*.R` files under it (not `.r`); the expression
 # prints each finding in LINT_LINE's format and exits 1 on findings. Its `main()` linted nothing
-# given files and always exited 0 (docs/design/e4-real-use.md section 6).
+# given files and always exited 0 (docs/archive/design/e4-real-use.md section 6).
 SCILINTR_0_1_1 = """#!/bin/sh
 shift 2
 found=0
@@ -394,7 +394,7 @@ exit $found
 
 @unittest.skipUnless(harness.git_available(), "git is not installed")
 class RealUse(unittest.TestCase):
-    """E4: features with no record of real use, on the fixture (docs/design/e4-real-use.md)."""
+    """E4: features with no record of real use, on the fixture (docs/archive/design/e4-real-use.md)."""
     maxDiff = None
 
     def project(self):

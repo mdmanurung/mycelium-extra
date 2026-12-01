@@ -11,6 +11,11 @@ source_suffix = {".md": "markdown", ".rst": "restructuredtext"}
 root_doc = "index"
 include_patterns = [
     "index.md",
+    "docs/why.md",
+    "docs/plan.md",
+    "docs/approve.md",
+    "docs/verify.md",
+    "docs/handoff.md",
     "docs/walkthrough.md",
     "docs/commands.md",
 ]

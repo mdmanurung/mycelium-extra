@@ -681,7 +681,7 @@ Found by a stress test of 0.22.1 (40 findings across five areas).
 
 ## [0.16.0] - 2026-10-25
 
-Live-host validation and the single-cell convention study have not been performed; see [the live-validation packet](docs/plans/2026-10-16-live-validation/README.md).
+Live-host validation and the single-cell convention study have not been performed; see [the live-validation packet](docs/archive/plans/2026-10-16-live-validation/README.md).
 
 ### Added
 
@@ -943,7 +943,7 @@ Python 3.9 is now the minimum; 3.6 is no longer supported.
 
 ## [0.9.75] - 2026-10-17
 
-Execution fidelity: the source-verified roadmap of 2026-10-16 (change sets C01–C13, findings F01–F11). Tracker and evidence: [docs/roadmap/07-execution-fidelity.md](docs/roadmap/07-execution-fidelity.md).
+Execution fidelity: the source-verified roadmap of 2026-10-16 (change sets C01–C13, findings F01–F11). Tracker and evidence: [docs/roadmap/07-execution-fidelity.md](docs/archive/roadmap/07-execution-fidelity.md).
 
 ### Added
 

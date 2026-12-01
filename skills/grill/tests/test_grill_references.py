@@ -10,7 +10,7 @@ import unittest
 
 SKILL = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 REPO = os.path.dirname(os.path.dirname(SKILL))
-ROADMAP = os.path.join(REPO, "docs", "roadmap")
+ROADMAP = os.path.join(REPO, "docs", "archive", "roadmap")
 
 # scenarios.md: developer behaviour checks, not read by the agent at run time.
 # cold-reader.md: shared reference read by handoff and analysis-report, not by grill.
@@ -108,7 +108,7 @@ class GrillReferenceContractTest(unittest.TestCase):
 
     def test_planned_checks_name_roadmap_tasks(self):
         if not os.path.isdir(ROADMAP):
-            self.skipTest("docs/roadmap/ not present")
+            self.skipTest("docs/archive/roadmap/ not present")
         roadmap = "\n".join(read(os.path.join(ROADMAP, name))
                             for name in os.listdir(ROADMAP)
                             if name.endswith(".md"))

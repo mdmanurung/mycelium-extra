@@ -1,6 +1,6 @@
 """Run: python3 skills/track-changes/tests/test_report_fixes.py
 
-Regression tests for the track-changes findings in docs/roadmap/13-function-audit.md: two analyses must
+Regression tests for the track-changes findings in docs/archive/roadmap/13-function-audit.md: two analyses must
 not overwrite one report folder, the item cap must keep the attention items, and redaction must cover the
 secret shapes a diff really carries.
 """

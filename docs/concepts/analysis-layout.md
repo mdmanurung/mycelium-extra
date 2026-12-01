@@ -2,7 +2,7 @@
 
 One layout for every analysis folder, shared by all the skills. Each skill reads and writes the places named here and nothing else, through `hooks/analysis_paths.py`, so a reader opens the analysis `README.md` and reaches every artifact from there, and `verify` can check every run.
 
-This page is the contract. A skill that needs a path cites this page rather than inventing one. Decided 2026-11-04, changed to overwrite-in-place on 2026-11-12 (`docs/roadmap/18-analysis-layout.md`).
+This page is the contract. A skill that needs a path cites this page rather than inventing one. Decided 2026-11-04, changed to overwrite-in-place on 2026-11-12 (`docs/archive/roadmap/18-analysis-layout.md`).
 
 ## The tree
 

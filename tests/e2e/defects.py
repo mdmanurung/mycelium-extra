@@ -1,4 +1,4 @@
-"""The planted-defect catalog (docs/design/c1-fixture-project.md, section 8).
+"""The planted-defect catalog (docs/archive/design/c1-fixture-project.md, section 8).
 
 Each defect applies one mutation to a fresh baseline project and drives the chain to the check
 that should catch it. `run(project)` returns an outcome dict, and the test compares it with

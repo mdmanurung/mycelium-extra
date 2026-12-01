@@ -1,6 +1,6 @@
 """Run: python3 hooks/tests/test_runtime_fixes.py
 
-Regression tests for the host/runtime findings in docs/roadmap/13-function-audit.md: a project root
+Regression tests for the host/runtime findings in docs/archive/roadmap/13-function-audit.md: a project root
 that is reached through a symlink must not stop the gate writing its own state, and a focus target
 must resolve inside a gated folder, not to the project root, a non-gated folder, or the state folder.
 """

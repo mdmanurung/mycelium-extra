@@ -1,7 +1,7 @@
 """Run: python3 hooks/tests/test_focus.py
 
 `focus` (hooks/focus.py through gate.py on_prompt): per-session, typed-command-only, advisory. Cases are
-named for the spec's acceptance IDs (docs/roadmap/10-focus-track-changes.md)."""
+named for the spec's acceptance IDs (docs/archive/roadmap/10-focus-track-changes.md)."""
 
 import json
 import os

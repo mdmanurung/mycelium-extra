@@ -24,7 +24,7 @@ adapter spawns `hooks/py.sh`, so the Node tests need Python 3.12 or later on `PA
 Then run `python3 tests/test_end_to_end.py` on the fixture project (about two
 minutes) and `python3 tests/test_fixture_data.py`. The 17 ablations in
 `python3 tests/e2e/ablate.py` remove individual guards (verify, gate and launcher, including the consent guards) to check that the defect
-cases actually depend on them; each ablation must turn its named test red, and a new guard gets one. See the [fixture design](design/c1-fixture-project.md).
+cases actually depend on them; each ablation must turn its named test red, and a new guard gets one. See the [fixture design](archive/design/c1-fixture-project.md).
 
 Two more files under `tests/` cover the edges of the checks. `tests/test_contract_compatibility.py`
 runs a fixed corpus of small tables through Extra's data-contract checker and, when a Mycelium
@@ -97,7 +97,7 @@ The `new-analysis --migrate` tests (`skills/new-analysis/tests/test_migrate.py`)
 python3.12 tests/bench/score_gate.py tests/bench/gate_corpus/seeds.jsonl tests/bench/gate_corpus/mined.jsonl
 ```
 
-The mined anchors must stay at 0 and 0. The held-out set lies outside the tree and is scored only with `--sealed`, at the end of a round; every sealed look is logged in `tests/bench/results/heldout_looks.log`. A classifier change adds a seed case first and records its dev and held-out counts in [roadmap 19](roadmap/19-benchmark-refinement.md). `tests/bench/plot_gate_baseline.R <dir>` draws the per-family figure for a results folder. Hook faults that are not classification (time limits, lock races, pin precision) are tested by fault injection in `hooks/tests/test_gate_faults.py`.
+The mined anchors must stay at 0 and 0. The held-out set lies outside the tree and is scored only with `--sealed`, at the end of a round; every sealed look is logged in `tests/bench/results/heldout_looks.log`. A classifier change adds a seed case first and records its dev and held-out counts in [roadmap 19](archive/roadmap/19-benchmark-refinement.md). `tests/bench/plot_gate_baseline.R <dir>` draws the per-family figure for a results folder. Hook faults that are not classification (time limits, lock races, pin precision) are tested by fault injection in `hooks/tests/test_gate_faults.py`.
 
 ### Parallel test runner
 
@@ -398,7 +398,7 @@ internal document links. Developer instructions, decisions, roadmap, changelog, 
 repository README are excluded from the website and its search index; the site links to the first three on GitHub.
 Generated HTML is ignored by Git.
 
-Diagram style: on a new machine, copy `docs/design/diagram-profile.md` to `~/.diagram-design/profiles/mycelium-extra.md`; the repo's `.diagram-design` marker then selects it for the diagram-design skill.
+Diagram style: on a new machine, copy `docs/archive/design/diagram-profile.md` to `~/.diagram-design/profiles/mycelium-extra.md`; the repo's `.diagram-design` marker then selects it for the diagram-design skill.
 
 The Documentation workflow builds every pull request and publishes pushes to
 `main`. In GitHub repository **Settings → Pages**, choose **GitHub Actions**

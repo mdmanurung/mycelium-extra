@@ -1,6 +1,6 @@
 """Run: python3 skills/plan-review/tests/test_presend_fixes.py
 
-Regression tests for the plan-review findings in docs/roadmap/13-function-audit.md: an `Inputs:` line
+Regression tests for the plan-review findings in docs/archive/roadmap/13-function-audit.md: an `Inputs:` line
 the packet really contains must be read whatever its Markdown shape, a table whose delimiter or ID
 column is unfamiliar must be reported unchecked rather than clean, and the input-coverage gap the
 skill documents as consentable must be consentable.

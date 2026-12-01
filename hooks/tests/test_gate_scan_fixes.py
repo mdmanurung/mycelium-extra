@@ -1,6 +1,6 @@
 """Run: python3 hooks/tests/test_gate_scan_fixes.py
 
-Regression tests for the gate findings in docs/roadmap/13-function-audit.md: the spellings an
+Regression tests for the gate findings in docs/archive/roadmap/13-function-audit.md: the spellings an
 honest agent types (command substitution, a wrapper's unknown options, `cd` options, stdin code)
 must be read like their plain form, and the look-alikes must stay allowed.
 """

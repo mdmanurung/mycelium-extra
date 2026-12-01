@@ -1,6 +1,6 @@
 """End-to-end harness: drive the plugin's hooks and skills against a copy of the fixture project.
 
-Stdlib only, Python 3.6 grammar. See docs/design/c1-fixture-project.md, section 6.
+Stdlib only, Python 3.6 grammar. See docs/archive/design/c1-fixture-project.md, section 6.
 
 The hooks are run as hooks/hooks.json registers them (`python3 hooks/gate_run.py <entry>`), with
 the event shapes Claude Code sends: a successful Bash call fires PostToolUse, whose tool_response
