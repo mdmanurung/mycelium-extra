@@ -1,0 +1,11 @@
+$ /FIXTURE_ROOT/bin/scilintr <3 files>
+
+
+$ /FIXTURE_ROOT/bin/Rscript-lint -e 'scilintr::lint_project()' <2 files>
+
+
+# ANALYSIS_OK waivers (0)
+
+# Waived findings (0)
+
+# Approved thresholds (0)

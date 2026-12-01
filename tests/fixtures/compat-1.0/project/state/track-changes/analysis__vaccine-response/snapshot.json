@@ -1,0 +1,264 @@
+{
+ "schema": "mycelium-extra.track-changes.v1",
+ "generated_at": "2026-12-01T07:42:35Z",
+ "root": "project",
+ "analysis_path": "analysis/vaccine-response",
+ "objective": {
+  "text": null,
+  "source": "analysis/vaccine-response/VACCINE_RESPONSE.md"
+ },
+ "focus": {
+  "active_at_snapshot": true,
+  "focus_id": "7207e8b8a858",
+  "started_at": 1796110944.7076077
+ },
+ "baselines": {
+  "original_plan": "84bb5fce",
+  "current_plan": "84bb5fce",
+  "current_instance": "aaabe0f0e05edb7a",
+  "relation": "single_candidate",
+  "current_selection": "newest_naming_folder",
+  "original_approved": 1796110939.4556458,
+  "current_approved": 1796110939.4556458
+ },
+ "coverage": {
+  "focus_events": "available",
+  "approvals": "available",
+  "snapshots": "available",
+  "receipts": "available",
+  "claude_transcript": "not_requested",
+  "transcript_note": "",
+  "mycelium": "present",
+  "limitations": [
+   "3 declared output(s) are not older than the latest code change; that does not show the code produced them",
+   "cross-analysis edits not observed: no transcript was read"
+  ],
+  "not_observed": [
+   "shell-made edits",
+   "file reads",
+   "scripts no approval pinned and no run touched",
+   "pinned inputs (use verify report)",
+   "edits to other analyses (no transcript read)"
+  ]
+ },
+ "counts": {
+  "attention": 1,
+  "authorized": 0,
+  "routine": 1
+ },
+ "items": [
+  {
+   "id": "C-4efe51f2",
+   "kind": "code",
+   "title": "analysis/vaccine-response/scripts/01_select_samples.py edited since approval 84bb5fce",
+   "bucket": "attention",
+   "file": "analysis/vaccine-response/scripts/01_select_samples.py",
+   "difference": "observed",
+   "focus_relation": "within_path",
+   "semantic_relation": "unassessed",
+   "authorization_relation": "not_established",
+   "historical": "different_original",
+   "consequence": "not_assessed",
+   "attribution": "unattributed",
+   "currency": "not_checked",
+   "summary": "Observed code change; reportable use needs a freeze.",
+   "observed": "The bytes differ from the original approval pin. Numbers dropped: none; new: none; other changed lines: 1.",
+   "potential": "",
+   "unknown": "Who edited it and why is not recorded here; re-pinned 1x since approval, last 12-01 07:42.",
+   "baseline": "Original code baseline: available (the original approval's pin).",
+   "current": "Current approval 84bb5fce pinned this script.",
+   "authorization": "Edits after an approval re-pin as working code; freeze approves the reviewed bytes.",
+   "context": "",
+   "next": [
+    "review the diff, then type `freeze 84bb5fce`"
+   ],
+   "evidence": [
+    "E-d0b984d5",
+    "E-87f54216"
+   ],
+   "diff": [
+    [
+     "ctx",
+     "@@ -30,0 +31,2 @@"
+    ],
+    [
+     "add",
+     "+"
+    ],
+    [
+     "add",
+     "+# edited after approval, as a researcher tightens a filter"
+    ]
+   ],
+   "limitations": []
+  },
+  {
+   "id": "E-b74a5c2a",
+   "kind": "execution",
+   "title": "Execution record: 4 run(s), 0 failed, 0 unmatched",
+   "bucket": "routine",
+   "file": "receipts.jsonl",
+   "difference": "observed",
+   "focus_relation": "within_path",
+   "semantic_relation": "unassessed",
+   "authorization_relation": "covered_current",
+   "historical": "not_applicable",
+   "consequence": "unknown",
+   "attribution": "not_applicable",
+   "currency": "not_checked",
+   "summary": "4 run record(s) for 84bb5fce.",
+   "observed": "No failed run recorded.",
+   "potential": "",
+   "unknown": "Nothing recorded says whether the runs' outputs are the ones the plan declares.",
+   "baseline": "",
+   "current": "",
+   "authorization": "Runs of the current plan carry the current instance or none is recorded.",
+   "context": "",
+   "next": [
+    "`/mycelium-extra:verify report 84bb5fce` grades what these runs establish"
+   ],
+   "evidence": [
+    "E-dedfd23b",
+    "E-1a692772",
+    "E-b33ab891",
+    "E-8254f75a"
+   ],
+   "diff": [],
+   "limitations": []
+  }
+ ],
+ "evidence": [
+  {
+   "id": "E-1a692772",
+   "source": "receipt",
+   "ref": "1796110940.7493963:",
+   "detail": "receipt",
+   "ts": 1796110940.7493963
+  },
+  {
+   "id": "E-59b82988",
+   "source": "repin",
+   "ref": "analysis/vaccine-response/scripts/01_select_samples.py1796110941.5621834",
+   "detail": "re-pin journal entry",
+   "ts": 1796110941.5621834
+  },
+  {
+   "id": "E-8254f75a",
+   "source": "receipt",
+   "ref": "1796110941.9572923:",
+   "detail": "receipt",
+   "ts": 1796110941.9572923
+  },
+  {
+   "id": "E-87f54216",
+   "source": "pin",
+   "ref": "analysis/vaccine-response/scripts/01_select_samples.py102be7022f98f85765fd7707848729993b7c09f77fb4b27bd4b966771f9bd57c",
+   "detail": "original approval pin",
+   "ts": null
+  },
+  {
+   "id": "E-b33ab891",
+   "source": "receipt",
+   "ref": "1796110941.2729967:",
+   "detail": "receipt",
+   "ts": 1796110941.2729967
+  },
+  {
+   "id": "E-d0b984d5",
+   "source": "script",
+   "ref": "analysis/vaccine-response/scripts/01_select_samples.py",
+   "detail": "fingerprint now 861fe1e2bc69",
+   "ts": null
+  },
+  {
+   "id": "E-dedfd23b",
+   "source": "receipt",
+   "ref": "1796110940.0967705:",
+   "detail": "receipt",
+   "ts": 1796110940.0967705
+  }
+ ],
+ "timeline": [
+  {
+   "ts": 1796110939.4556458,
+   "when": "12-01 07:42",
+   "kind": "approval",
+   "text": "plan 84bb5fce approved (original)",
+   "ref": null
+  },
+  {
+   "ts": 1796110940.0967705,
+   "when": "12-01 07:42",
+   "kind": "run",
+   "text": "python3 analysis/vaccine-response/scripts/01_select_samples.py \u00b7 exit 0 \u00b7 launch matched",
+   "ref": "E-dedfd23b"
+  },
+  {
+   "ts": 1796110940.7493963,
+   "when": "12-01 07:42",
+   "kind": "run",
+   "text": "python3 analysis/vaccine-response/scripts/02_paired_test.py \u00b7 exit 0 \u00b7 launch matched",
+   "ref": "E-1a692772"
+  },
+  {
+   "ts": 1796110941.2729967,
+   "when": "12-01 07:42",
+   "kind": "run",
+   "text": "Rscript analysis/vaccine-response/scripts/03_summary.R \u00b7 exit 0 \u00b7 launch matched",
+   "ref": "E-b33ab891"
+  },
+  {
+   "ts": 1796110941.5621834,
+   "when": "12-01 07:42",
+   "kind": "repin",
+   "text": "analysis/vaccine-response/scripts/01_select_samples.py re-pinned (+2 -0)",
+   "ref": "E-59b82988"
+  },
+  {
+   "ts": 1796110941.9572923,
+   "when": "12-01 07:42",
+   "kind": "run",
+   "text": "python3 analysis/vaccine-response/scripts/01_select_samples.py \u00b7 exit 0 \u00b7 launch matched",
+   "ref": "E-8254f75a"
+  },
+  {
+   "ts": 1796110944.7076077,
+   "when": "12-01 07:42",
+   "kind": "focus",
+   "text": "focus started on analysis/vaccine-response",
+   "ref": null
+  }
+ ],
+ "walkthrough": {
+  "plan": "current approved plan 84bb5fce",
+  "note": "",
+  "rows": [
+   {
+    "row": "1",
+    "step": "run `analysis/vaccine-response/scripts/01_select_samples.py`",
+    "choice": "keep preferred_acquisition == TRUE",
+    "depends_on": [],
+    "evidence": []
+   },
+   {
+    "row": "2",
+    "step": "run `analysis/vaccine-response/scripts/02_paired_test.py`",
+    "choice": "median-of-ratios; exact permutation; BH, \u03b1 = 0.05",
+    "depends_on": [],
+    "evidence": []
+   },
+   {
+    "row": "3",
+    "step": "run `analysis/vaccine-response/scripts/03_summary.R`",
+    "choice": "hits at padj < 0.05",
+    "depends_on": [],
+    "evidence": []
+   }
+  ]
+ },
+ "reports": {},
+ "runs": {
+  "status": {},
+  "current": null
+ }
+}

@@ -1,0 +1,17 @@
+{
+ "schema": "mycelium-extra.focus.v1",
+ "host": "claude-code",
+ "session_id": "compat-session",
+ "episodes": [
+  {
+   "focus_id": "7207e8b8a858",
+   "analysis_path": "analysis/vaccine-response",
+   "started_at": 1796110944.7076077,
+   "ended_at": null,
+   "original_plan_hash": null,
+   "plan_selection": null,
+   "objective_source": "analysis/vaccine-response/VACCINE_RESPONSE.md",
+   "transcript_path": null
+  }
+ ]
+}
