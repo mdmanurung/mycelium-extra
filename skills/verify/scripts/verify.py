@@ -4693,15 +4693,32 @@ def render_disclosure(root, result):
     repins = os.path.join(".mycelium-extra", "repins", digest + ".jsonl")
     checked = "verify report for plan {} run on {}".format(digest, time.strftime("%Y-%m-%d %H:%M %z"))
 
-    def bundled(name, fallback):
-        """The committed bundle file `<analysis>/provenance/<name>-<hash>.<ext>` when `verify write` saved it, so
-        a clone without `.mycelium-extra/` can open the cited file; else the local path `fallback`."""
+    def bundled(name, fallback, holds=None):
+        """The committed bundle file `<analysis>/provenance/<name>-<hash>.<ext>` when `verify write` saved it and
+        `holds(path)` finds the cited fact in it (a rerun since `write` makes the bundle stale); else the local
+        path `fallback`."""
         rel = os.path.normpath(os.path.join(result.get("analysis_dir") or ".", "provenance", name.format(digest)))
-        return rel if result.get("analysis_dir") and os.path.isfile(os.path.join(root, rel)) else fallback
+        path = os.path.join(root, rel)
+        if not (result.get("analysis_dir") and os.path.isfile(path)):
+            return fallback
+        return rel if holds is None or holds(path) else fallback
+
+    scope = result.get("scope") or {}
+    launch = scope.get("launch") or {}
+
+    def evidence_holds(path):
+        cov = (gate.read_json(path, {}) or {}).get("coverage") or {}
+        keys = ("matched", "unmatched", "ambiguous", "legacy")
+        return cov.get("runs") == result["runs"] and all(
+            (cov.get("launch") or {}).get(k, 0) == launch.get(k, 0) for k in keys)
+
+    def env_holds(path):
+        blocks = re.findall(r"^# env: (.*)$", read_text(path), re.MULTILINE)
+        return sorted(blocks) == sorted(str(e["env"]) for e in result.get("envs") or [])
 
     plan_file = bundled("plan-{}.md", approval)
-    evidence_file = bundled("evidence-{}.json", receipts)
-    env_file = bundled("env-{}.txt", receipts)
+    evidence_file = bundled("evidence-{}.json", receipts, evidence_holds)
+    env_file = bundled("env-{}.txt", receipts, env_holds)
     lines = ["# AI-use disclosure draft for plan " + digest, "",
              "## Each line below is one sentence and ends with the record it came from; fill in every "
              "`[BLANK: ...]` from what you know, and delete whatever you do not want to send", ""]
@@ -4739,8 +4756,6 @@ def render_disclosure(root, result):
         lines.append("[BLANK: no approval-instance record at {0}, so earlier freezes of this plan text cannot be "
                      "ruled out]".format(instances))
 
-    scope = result.get("scope") or {}
-    launch = scope.get("launch") or {}
     if result["runs"]:
         lines.append("The gate recorded {0} run(s) of the plan's steps under this approval: {1} with a matched "
                      "launch, {2} unmatched, {3} ambiguous, {4} from before launch matching was recorded. {5}"
