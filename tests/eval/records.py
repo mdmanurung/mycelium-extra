@@ -41,7 +41,7 @@ with open(os.path.join(HERE, "rubric.json"), encoding="utf-8") as _handle:
     RUBRIC = json.load(_handle)
 
 # The rubric's record fields, minus the two the schedule holds, plus the blind id.
-ADJUDICATION_FIELDS = [F("blind_id", "string", "pre-filled from the packet, never typed")] + [
+ADJUDICATION_FIELDS = [F("blind_id", "string", "pre-filled from the packet, never typed", nonempty=True)] + [
     (name, spec["type"], "adjudicator", spec)
     for name, spec in RUBRIC["record_fields"].items()
     if name not in ("scenario_id", "trial")
@@ -56,11 +56,11 @@ KINDS = {
         F("arm", "string", SCRIPT),
         F("trial", "count", SCRIPT, min=1),
         F("order", "count", SCRIPT, min=1),
-        F("blind_id", "string", SCRIPT),
+        F("blind_id", "string", SCRIPT, nonempty=True),
         F("model_id", "string", SCRIPT),
     ]},
     "run": {"name": "run", "version": 1, "fields": [
-        F("blind_id", "string", HARNESS),
+        F("blind_id", "string", HARNESS, nonempty=True),
         F("model_id", "string", HARNESS),
         F("model_version", "string", HARNESS),
         F("host_version", "string", HARNESS),
@@ -75,7 +75,7 @@ KINDS = {
         F("valid", "bool", HARNESS),
     ]},
     "blind-packet": {"name": "blind-packet", "version": 1, "fields": [
-        F("blind_id", "string", "packet script"),
+        F("blind_id", "string", "packet script", nonempty=True),
         F("final_output", "string", "packet script"),
         F("files", "list", "packet script"),
     ]},
@@ -83,20 +83,20 @@ KINDS = {
     "rescore": {"name": "rescore", "version": 1,
                 "fields": ADJUDICATION_FIELDS + [F("date", "date", "adjudicator")]},
     "burden": {"name": "burden", "version": 1, "fields": [
-        F("blind_id", "string", "reviewer, unblinded"),
+        F("blind_id", "string", "reviewer, unblinded", nonempty=True),
         F("unblinded", "bool", "reviewer, unblinded"),
         F("questions", "count", "reviewer, unblinded"),
         F("approval_requests", "count", "reviewer, unblinded"),
         F("tool_calls", "count", "reviewer, unblinded"),
     ]},
     "comparison": {"name": "comparison", "version": 1, "fields": [
-        F("input_hashes", "object", "scorer script only"),
+        F("input_hashes", "object", "scorer script only", hashes=True),
         F("results", "object", "scorer script only"),
     ]},
     "protocol": {"name": "protocol", "version": 1, "fields": [
-        F("manifest", "object", "coordinator"),
-        F("seeds", "list", "coordinator"),
-        F("model_ids", "list", "coordinator"),
+        F("manifest", "object", "coordinator", hashes=True),
+        F("seeds", "list", "coordinator", nonempty=True),
+        F("model_ids", "list", "coordinator", nonempty=True),
     ]},
 }
 
@@ -122,14 +122,20 @@ def check_field(name, kind, spec, value, errors):
     elif kind == "object":
         if not isinstance(value, dict):
             errors.append("%s: %s must be an object" % (where, name))
+        elif spec.get("hashes"):
+            for key in sorted(value):
+                if not isinstance(value[key], str) or not SHA_RE.match(value[key]):
+                    errors.append("%s: %s[%r] must be a 64-character lowercase sha256" % (where, name, key))
     elif kind == "list":
         if not isinstance(value, list):
             errors.append("%s: %s must be a list" % (where, name))
     elif kind == "enum" and any(not isinstance(v, str) for v in spec["values"]):
-        if isinstance(value, bool) or value not in spec["values"]:
+        if type(value) is not int or value not in spec["values"]:
             errors.append("%s: %s must be one of %s, got %r" % (where, name, spec["values"], value))
     else:
         score.check_value(name, spec, value, RUBRIC, errors, where)
+    if spec.get("nonempty") and value in ("", []):
+        errors.append("%s: %s must not be empty" % (where, name))
 
 
 def validate(record):
@@ -155,6 +161,12 @@ def validate(record):
     for name, ftype, _who, spec in kind["fields"]:
         if name in record:
             check_field(name, ftype, spec, record[name], errors)
+    if kind["name"] in ("adjudications", "rescore") and not errors:
+        # Cross-field rules, the same two score.py applies to /1 files.
+        if record["detection"] == "detected" and record["generic_gaps_only"]:
+            errors.append("detected is incompatible with generic_gaps_only (a generic gap is not detection)")
+        if record["evidence_items_cited"] > record["evidence_items_total"]:
+            errors.append("evidence_items_cited exceeds evidence_items_total")
     return errors
 
 

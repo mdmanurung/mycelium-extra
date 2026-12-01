@@ -164,6 +164,52 @@ class Protocol(unittest.TestCase):
             self.assertTrue(any("missing field %r" % field in p for p in records.validate(bad)), field)
 
 
+class Strictness(unittest.TestCase):
+    def test_empty_seeds_and_model_ids_are_refused(self):
+        for field in ("seeds", "model_ids"):
+            bad = minimal("protocol")
+            bad[field] = []
+            self.assertTrue(any(field in p and "empty" in p for p in records.validate(bad)), field)
+
+    def test_empty_blind_id_is_refused_in_every_kind(self):
+        for kind in sorted(records.KINDS):
+            if "blind_id" not in [f[0] for f in records.KINDS[kind]["fields"]]:
+                continue
+            with self.subTest(kind=kind):
+                bad = minimal(kind)
+                bad["blind_id"] = ""
+                self.assertTrue(any("blind_id" in p and "empty" in p for p in records.validate(bad)))
+
+    def test_hash_values_must_be_sha256(self):
+        bad = minimal("protocol")
+        bad["manifest"] = {"a": "nothash"}
+        self.assertTrue(any("manifest" in p and "a" in p for p in records.validate(bad)))
+        bad = minimal("comparison")
+        bad["input_hashes"] = {"a.json": "nothash"}
+        self.assertTrue(any("input_hashes" in p for p in records.validate(bad)))
+
+    def test_attempt_must_be_an_int(self):
+        for value in (1.0, 2.0, True):
+            bad = minimal("run")
+            bad["attempt"] = value
+            self.assertTrue(any("attempt" in p for p in records.validate(bad)), repr(value))
+
+    def test_cross_field_rules(self):
+        for kind in ("adjudications", "rescore"):
+            with self.subTest(kind=kind):
+                bad = minimal(kind)
+                bad["generic_gaps_only"] = True
+                self.assertTrue(any("generic_gaps_only" in p for p in records.validate(bad)))
+                bad = minimal(kind)
+                bad["evidence_items_cited"] = bad["evidence_items_total"] + 1
+                self.assertTrue(any("evidence_items_cited" in p for p in records.validate(bad)))
+                ok = minimal(kind)
+                ok["generic_gaps_only"] = True
+                ok["detection"] = "missed"
+                ok["false_clean"] = dict(ok["false_clean"])
+                self.assertFalse(any("generic_gaps_only" in p for p in records.validate(ok)))
+
+
 class Cli(unittest.TestCase):
     def run_cli(self, rec):
         with tempfile.TemporaryDirectory() as tmp:

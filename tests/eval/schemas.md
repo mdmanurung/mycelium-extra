@@ -10,16 +10,16 @@ It prints every problem and exits 2 when there is one. The field tables below an
 
 ## The kind marker
 
-Each record carries `schema: "mx-eval-<kind>/<n>"`. This is the form the existing eval files use (`mx-eval-rubric/1`, `mx-eval-adjudications/1`, `mx-eval-scenarios/1`). UD-63 asks for an integer `schema_version` on records that had no marker. This family already has one, so the marker stays. The marker key and the kind names live in one table in `records.py` (`MARKER_KEY`, `KINDS`), so a change to `schema_version` is one edit there and here. Reading flagged for the user's one-line confirm.
+Each record carries `schema: "mx-eval-<kind>/<n>"`. This is the form the existing eval files use (`mx-eval-rubric/1`, `mx-eval-adjudications/1`, `mx-eval-scenarios/1`). UD-63 asks for an integer `schema_version` on records that had no marker. This family already has one, so the marker stays. The marker key and the kind names live in one table in `records.py` (`MARKER_KEY`, `KINDS`), so a change to `schema_version` is one edit there and here. Decided (user, 2026-12-01).
 
 A record is refused for a missing `schema`, an unknown `schema`, an unknown version, a missing field, an unknown field or a wrong type.
 
-Types: `string`, `int`, `count` (integer, 0 or more), `number` (0 or more), `bool`, `date` (YYYY-MM-DD), `sha256`, `list`, `object`, `string_list` (non-empty), `enum`, `enum_map`, `number_or_null`. The rubric's value rules apply to the adjudication fields.
+Types: `string`, `int`, `count` (integer, 0 or more), `number` (0 or more), `bool`, `date` (YYYY-MM-DD), `sha256`, `list`, `object`, `string_list` (non-empty), `enum`, `enum_map`, `number_or_null`. The rubric's value rules apply to the adjudication fields. For `adjudications/2` and `rescore`, two cross-field rules are also checked, as `score.py` checks them for `/1` files: `generic_gaps_only: true` with `detection: detected` is refused, and `evidence_items_cited` may not exceed `evidence_items_total`. An empty `blind_id` is refused in every kind; `seeds` and `model_ids` may not be empty; every `manifest` and `input_hashes` value must be a sha256; `attempt` must be the integer 1 or 2.
 
 
 ## `mx-eval-schedule/1`
 
-One schedule per model (UD-58). It holds the arm and the blind id, so no other record repeats them. The seed and the model id are required and have no default; examples write `TODO-UD-57` and `TODO-UD-58`.
+One schedule per model (UD-58). It holds the arm and the blind id, so no other record repeats them. The model id is required and has no default; examples write `TODO-UD-58`.
 
 | Field | Type | Who writes it |
 | --- | --- | --- |
@@ -113,7 +113,7 @@ The same fields as the adjudication, plus the date. Taken 4 weeks after the last
 
 ## `mx-eval-burden/1`
 
-Counts taken from the transcript. Labelled unblinded: the reviewer knows the arm. The count fields are a proposal and need a one-line confirm.
+Counts taken from the transcript. Labelled unblinded: the reviewer knows the arm. The count fields are decided (user, 2026-12-01): H2 counts `questions`, `approval_requests` and `tool_calls`.
 
 | Field | Type | Who writes it |
 | --- | --- | --- |
