@@ -26,6 +26,7 @@ import hashlib
 import math
 import os
 import re
+import subprocess
 import sys
 import tempfile
 from collections import Counter, defaultdict
@@ -1426,20 +1427,133 @@ def profile_main(argv):
     return 3 if result["inspection"] == "unavailable" else 0
 
 
+MYCELIUM_MIN = (0, 11, 0)
+EXTRA_ONLY_KINDS = ("unique_key", "sample_alignment", "identifiers", "h5ad_layer")
+
+
+def mycelium_checker(project):
+    """(path of Mycelium's checker, version, None), or (None, None, why not). Reads only.
+
+    Follows `.mycelium/plugin-root` as init's `mycelium_version` does."""
+    pointer = os.path.join(project, ".mycelium", "plugin-root")
+    try:
+        with open(pointer, encoding="utf-8") as handle:
+            plugin = handle.read().strip()
+    except OSError:
+        return None, None, "no Mycelium here (no .mycelium/plugin-root)"
+    if not plugin or not os.path.isdir(plugin):
+        return None, None, "plugin-root names a folder that no longer exists"
+    version = None
+    for manifest in (".claude-plugin", ".codex-plugin"):
+        try:
+            with open(os.path.join(plugin, manifest, "plugin.json"), encoding="utf-8") as handle:
+                version = json.load(handle).get("version")
+        except (OSError, ValueError, AttributeError):
+            continue
+        if isinstance(version, str) and version:
+            break
+    found = re.match(r"(\d+)\.(\d+)\.(\d+)", version) if isinstance(version, str) else None
+    if not found:
+        return None, None, "the Mycelium version cannot be read"
+    if tuple(int(part) for part in found.groups()) < MYCELIUM_MIN:
+        return None, None, "Mycelium {} is older than 0.11.0".format(version)
+    script = os.path.join(plugin, "skills", "core", "scripts", "data_contract_check.py")
+    if not os.path.isfile(script):
+        return None, None, "Mycelium {} has no data_contract_check.py".format(version)
+    return script, version, None
+
+
+def dispatch(args, extra):
+    """Run Mycelium's checker when Mycelium 0.11+ is here and can take this run.
+
+    Returns (exit code, None) when Mycelium ran, or (None, note) to run the bundled one; the note says why, and
+    main prints it after the run as one stderr line (so a bad contract's message stays first). Options and kinds only the bundled checker has
+    (--result-json, check kinds in EXTRA_ONLY_KINDS) keep it, so existing callers work as before."""
+    if os.environ.get("MYCELIUM_EXTRA_CHECKER") == "bundled":
+        return None, "bundled checker (MYCELIUM_EXTRA_CHECKER=bundled)"
+    script, version, why = mycelium_checker(os.getcwd())
+    mycelium_only = bool(extra.ledger or extra.emit_contract or extra.overwrite)
+    if script is None:
+        if mycelium_only:
+            print("usage error: --ledger, --emit-contract and --overwrite need Mycelium 0.11 or later ({})".format(why),
+                  file=sys.stderr)
+            return 1, None
+        return None, "bundled checker ({})".format(why)
+    contract_path, kinds = None, []
+    if args.contract:
+        try:
+            with open(args.contract, "rb") as handle:
+                raw = handle.read()
+            args.raw = raw  # a process substitution reads once; the bundled checker reuses these bytes
+            parsed = json.loads(raw.decode("utf-8"))
+            kinds = [c.get("kind") for c in parsed.get("checks", []) if isinstance(c, dict)]
+        except (OSError, ValueError, AttributeError):
+            return None, "bundled checker (the contract could not be read; it reports why)"  # let the bundled checker report the bad contract in its own words
+        reason = None
+        if args.result_json:
+            reason = "--result-json is only in the bundled checker"
+        elif [k for k in kinds if k in EXTRA_ONLY_KINDS]:
+            reason = "the contract uses {}, which only the bundled checker has".format(
+                ", ".join(sorted({k for k in kinds if k in EXTRA_ONLY_KINDS})))
+        if reason and not mycelium_only:
+            return None, "bundled checker ({})".format(reason)
+        # a process substitution can be read once, so Mycelium gets a copy that is removed afterwards
+        handle = tempfile.NamedTemporaryFile("wb", suffix=".json", delete=False)
+        handle.write(raw)
+        handle.close()
+        contract_path = handle.name
+    command = [sys.executable, script, "--root", args.root]
+    if contract_path:
+        command += ["--contract", contract_path]
+    if extra.ledger:
+        command += ["--ledger", extra.ledger]
+    if extra.emit_contract:
+        command += ["--emit-contract", extra.emit_contract]
+    if extra.overwrite:
+        command.append("--overwrite")
+    if args.json:
+        command.append("--json")
+    print("data-contract-check: Mycelium {} checker ({})".format(version, script), file=sys.stderr)
+    sys.stdout.flush()
+    sys.stderr.flush()
+    try:
+        return subprocess.call(command), None
+    finally:
+        if contract_path:
+            os.unlink(contract_path)
+
+
 def main(argv=None):
     if "--profile-only" in (sys.argv[1:] if argv is None else argv):
         return profile_main(sys.argv[1:] if argv is None else argv)  # a separate parser: ordinary usage text is untouched
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--contract", required=True, help="path to the contract JSON")
+    wanted = sys.argv[1:] if argv is None else argv
+    parser.add_argument("--contract", required="--ledger" not in wanted, help="path to the contract JSON")
     parser.add_argument("--root", default=".", help="directory relative table paths resolve from")
     parser.add_argument("--json", action="store_true")
     parser.add_argument("--result-json", metavar="PATH",
                         help="also write a machine-readable result (identities, per-check status, exit code) here")
+    # Mycelium 0.11+ options: passed on to its checker, and kept out of the usage text
+    parser.add_argument("--ledger", help=argparse.SUPPRESS)
+    parser.add_argument("--emit-contract", help=argparse.SUPPRESS)
+    parser.add_argument("--overwrite", action="store_true", help=argparse.SUPPRESS)
     args = parser.parse_args(argv)
+    handed, note = dispatch(args, args)
+    if handed is not None:
+        return handed
+    try:
+        return run_bundled(args)
+    finally:
+        print("data-contract-check: " + note, file=sys.stderr)
+
+
+def run_bundled(args):
     contract, contract_bytes, summaries, alerts, inputs, error = None, None, [], [], [], None
     try:
-        with open(args.contract, "rb") as handle:
-            contract_bytes = handle.read()
+        contract_bytes = getattr(args, "raw", None)
+        if contract_bytes is None:
+            with open(args.contract, "rb") as handle:
+                contract_bytes = handle.read()
         contract = json.loads(contract_bytes.decode("utf-8"), object_pairs_hook=reject_duplicate_json_keys)
         summaries, alerts = run_contract(contract, args.root, inputs)
     except (ContractError, ValueError, OSError, RecursionError) as caught:

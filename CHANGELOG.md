@@ -4,6 +4,10 @@ All notable changes to mycelium-extra are listed here, newest first. The format 
 
 ## [Unreleased]
 
+### Changed
+
+- `data-contract-check` runs Mycelium's checker when `.mycelium/plugin-root` names Mycelium 0.11 or later, and the bundled one otherwise or for Extra-only kinds and `--result-json`; one stderr line says which ran and why.
+
 ### Fixed
 
 - Gate: Mycelium 0.10+ runs its helpers as `python3 "$(cat .mycelium/plugin-root)/skills/..."`. The gate reads that pointer and treats a plugin folder outside the repository like `${CLAUDE_PLUGIN_ROOT}`, so Mycelium's once-per-session `setup_workflow.py status` is no longer denied. A missing, relative or in-repository pointer is still read as an unresolved expansion.
