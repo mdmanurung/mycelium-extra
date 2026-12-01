@@ -186,9 +186,9 @@ class MyceliumInterfaces(unittest.TestCase):
             handle.write('\n### Synthetic coexistence check\nSample selection completed; no scientific finding.\n')
         private = root / '.mycelium/run' / host / session
         (private / 'last-session.md').write_text(
-            '# Synthetic handoff\n\n## What worked on\nRan sample selection.\n\n'
-            '## Key decisions\nUsed fixture plan.\n### Locked decisions\nSynthetic test only.\n\n'
-            '## Blockers\nNone.\n### Dead ends — do not redo\nNone.\n\n'
+            '# Synthetic handoff\n\n## What was worked on\nRan sample selection.\n\n'
+            '## Key decisions made\nUsed fixture plan.\n### Locked decisions\nSynthetic test only.\n\n'
+            '## Blockers & surprises\nNone.\n### Dead ends — do not redo\nNone.\n\n'
             '## Current state\nOutput written; no scientific finding.\n\n## Next steps\nFinish lifecycle.\n')
         accepted = hook('mycelium', 'mycelium-stop-check.sh', hook_event_name='Stop')
         self.assertNotEqual((accepted or {}).get('decision'), 'block')
