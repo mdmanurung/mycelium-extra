@@ -110,6 +110,23 @@ class ProvenanceTest(unittest.TestCase):
         p.atomic(os.path.join(self.folder, "complete-aaaaaaaa.json"), "[]")
         self.assertEqual(p.bundle_state(self.folder, "aaaaaaaa"), "interrupted")
 
+    def test_the_completion_marker_carries_schema_version_1(self):  # UD-63
+        publish(self.folder, "aaaaaaaa", "text")
+        value = p.load(os.path.join(self.folder, "complete-aaaaaaaa.json"))
+        self.assertEqual(value["schema_version"], 1)
+        self.assertEqual(sorted(value), ["hash", "index_row", "schema_version", "sha256"])
+        self.assertEqual(p.bundle_state(self.folder, "aaaaaaaa"), "complete")
+
+    def test_a_marker_written_before_the_key_is_still_complete(self):  # the 0.39.1 marker has no schema_version
+        publish(self.folder, "aaaaaaaa", "text")
+        path = os.path.join(self.folder, "complete-aaaaaaaa.json")
+        value = p.load(path)
+        del value["schema_version"]
+        p.record(path, value)
+        self.assertEqual(p.bundle_state(self.folder, "aaaaaaaa"), "complete")
+        publish(self.folder, "aaaaaaaa", "text")  # a second save over it publishes and gains the key
+        self.assertEqual(p.load(path)["schema_version"], 1)
+
     def test_a_crlf_index_survives_backup_and_recovery(self):
         # RS-03 (R2b-S3): a text-mode copy turned CRLF into LF, so the backup no longer matched its recorded hash
         publish(self.folder, "aaaaaaaa", "one")

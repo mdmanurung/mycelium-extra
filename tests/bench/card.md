@@ -56,3 +56,5 @@ Every sealed look is logged in `tests/bench/results/heldout_looks.log`. Five loo
 On 2026-11-30 the round-2 manifest was re-sealed for `mined.jsonl` (m0458 relabelled for the 0.39.0 tokenizer), `seeds.jsonl` (13 R2a cases) and `card.md`.
 
 On 2026-12-01 the round-2 manifest was re-sealed for `score_gate.py` (sealed output is totals only, UD-28) and `card.md` (look count, held-out hash moved out of the manifest, R5-04, R5-13).
+
+On 2026-12-01 the round-2 manifest was re-sealed for `score_gate.py` and `card.md` again (UD-63): the scorer's JSON gained `"schema_version": 1` inside each corpus summary. The counts on `seeds.jsonl` and `mined.jsonl` did not change, and the text output is the same.

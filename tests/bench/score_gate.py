@@ -128,6 +128,7 @@ def summarise(rows):
         entry["false_pass"] += bool(row["false_pass"])
         entry["false_deny"] += bool(row["false_deny"])
     return {
+        "schema_version": 1,  # UD-63: in each corpus summary, never at the top level, whose names are the corpora
         "n": len(rows),
         "n_run": sum(r["runs"] for r in rows),
         "false_pass": sum(bool(r["false_pass"]) for r in rows),
