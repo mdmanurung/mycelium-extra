@@ -22,6 +22,9 @@ from xml.sax.saxutils import escape
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(HERE))
+if sys.version_info < (3, 9):
+    sys.exit("{}: running Python {}.{}.{}; use Python 3.9 or later (for example python3.12).".format(
+        os.path.basename(__file__), *sys.version_info[:3]))
 sys.path.insert(0, os.path.join(REPO, "tests", "e2e"))
 import harness  # noqa: E402
 

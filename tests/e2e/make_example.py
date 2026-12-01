@@ -14,6 +14,9 @@ import os
 import re
 import sys
 
+if sys.version_info < (3, 9):
+    sys.exit("{}: running Python {}.{}.{}; use Python 3.9 or later (for example python3.12).".format(
+        os.path.basename(__file__), *sys.version_info[:3]))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import harness
 
