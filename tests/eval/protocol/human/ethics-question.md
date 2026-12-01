@@ -5,7 +5,7 @@ From: TODO
 
 # Question: does this study need ethics review?
 
-Each point below comes from section 9 of the design draft (`c-study.md`).
+The study description (8 scenarios, two sessions of about 2.1 hours, 3 plus 12 participants) comes from section 3 of the design draft (`c-study.md`) and the answers C-01 to C-03 in `plans/1.0.0/PLAN.md`. The points on participants, records and promises come from section 9 of the draft.
 
 ## What the study is
 
@@ -17,7 +17,7 @@ Researchers who analyse data themselves, from our lab and neighbouring groups: 3
 
 ## What is recorded
 
-Transcripts of the sessions, timings, and a short form after each scenario (a decision, a reason, a confidence score, and some questions on workload and perceived speed). These are personal data. Records carry a study id. The list that links names to ids is kept apart and deleted after scoring is finished.
+Transcripts of the sessions, timings, and a short form after each scenario (a decision, a reason, a confidence score, and some questions on workload and perceived speed). These are personal data. Records carry a study id. The list that links names to ids is kept apart and deleted after the re-score (the deletion point is pending: protocol.md, "Open before hashing", item 15).
 
 ## What we promise
 

@@ -6,9 +6,13 @@ Status: draft for the user. Source of every settled value: the tables "Decisions
 
 ## Claim and the three outcomes (C-17, Q4, Q10)
 
-Claim C: researchers using Extra catch more analysis errors, or decide faster, than researchers using plain Claude Code. A human study in scope for final 1.0.0 tests it (Q4, Q10). It gates the paper and the final tag.
+Claim C, quoted verbatim from `plans/1.0.0/reframe.md` section 3, option C:
 
-The rule (C-17) is superiority only. There is no margin. The interval of the pre-registered estimate is read as follows.
+> Researchers using Extra catch more analysis errors, or decide faster, than researchers using the same agent without it.
+
+C-02 reads "without it" as plain Claude Code (no Mycelium, no Extra). A human study in scope for final 1.0.0 tests it (Q4, Q10). It gates the paper and the final tag.
+
+The rule (C-17) is superiority only. There is no margin. The interval of the pre-registered estimate is read as follows. Which estimate, on which scale, with which interval method is not decided (see "Open before hashing", items 21 to 23).
 
 - Supports: the interval lies above 0.
 - Refutes: the interval lies below 0.
@@ -42,7 +46,7 @@ Live crossover. Each participant has two sessions on different days, one in E an
 
 ## Participants (C-03, C-12, Q6)
 
-- 12 confirmatory participants and 3 pilot participants, 3 per sequence for the pilot (C-03).
+- 12 confirmatory (3 per sequence) and 3 pilot (C-03). The pilot's allocation to sequences is open.
 - Source: the lab and neighbouring groups (C-12).
 - One written invitation, sent by a non-supervisor (C-12). See `invitation.md`; sender: `TODO-SENDER`.
 - The author is never a participant (Q6).
@@ -50,7 +54,7 @@ Live crossover. Each participant has two sessions on different days, one in E an
 
 ## Sample size (C-09, C-03)
 
-N = 12 confirmatory is fixed now (C-09), from the arithmetic in the design draft section 8. There is no pilot simulation. The pilot is a dry run only. Pilot participants are not reused.
+N = 12 confirmatory is fixed now (C-09), from the arithmetic in the design draft section 8. There is no pilot simulation. The pilot is a dry run only (C-09).
 
 table fallback: design input, no data exist
 
@@ -91,10 +95,10 @@ The decision form is `decision-form.md`.
 
 ## Scoring (C-06, Q6)
 
-- The author scores alone, under blind ids.
+- The author scores alone, under blind ids (C-06).
 - A blind 30% re-score follows.
 - No LLM judge (Q6 keeps UD-48).
-- The mask word list and the re-score gap are open.
+- The mask word list, the re-score gap, kappa reporting and the blind id-to-condition map are open (items 6, 7, 26, 27).
 
 ## Analysis (C-07, C-08)
 
@@ -122,21 +126,21 @@ No participant is asked before a written ruling from the institute's ethics offi
 
 ## Threats
 
-From the draft (c-study.md section 10), with the comparator corrected to plain Claude Code. Not a decided list.
+From the draft (c-study.md section 10), with the draft's comparator (M, Mycelium without Extra) replaced by plain Claude Code (C-02). Cell text is verbatim otherwise, including the draft's source numbers and FN-22; "held-out scenarios" and "on 2 fixtures" are the draft's wording and not settled here. One row is added, marked. Not a decided list.
 
 | Threat | Why it matters here | What the design does | What remains |
 |---|---|---|---|
-| Learning and carry-over | A participant who has seen one planted defect looks harder at the next | Equal sequences, a period term, different scenario sets per session, a warm-up task, a condition-by-period check | In a two-period design, carry-over and condition-by-period cannot be separated |
-| Author-built tool | The author wrote Extra, reviews the keys, scores the forms and may proctor | Blind ids, masked free text, a mechanical question 1, a script that writes all verdicts, scripted proctor lines | An independent scenario author reduces this, not removes it |
+| Learning and carry-over | A participant who has seen one planted defect looks harder at the next. Source 11: carry-over is modelled in about 3% of crossover analyses | Equal sequences, a period term, different scenario sets per session, a warm-up task, a condition-by-period check | In a two-period design, carry-over and condition-by-period cannot be separated (source 10) |
+| Author-built tool | The author wrote Extra, reviews the keys, scores the forms and may proctor | Blind ids, masked free text, a mechanical question 1, a script that writes all verdicts, scripted proctor lines | The scenario families come from the tool's own defect catalogue; an independent scenario author (FN-22) reduces this, not removes it |
 | Demand effects | Colleagues know whose tool it is and cannot be blinded | The primary endpoint is a decision on a hidden defect, not an opinion | Extra effort in the E session cannot be ruled out |
 | Participant expertise | Experts may catch defects without help; novices may not understand the card | Experience recorded and reported per stratum | With 12 participants no stratum is powered |
-| Novelty and learning curve | Participants meet Extra for the first time | Equal warm-up; Extra introduction reported verbatim | The result is a first-use effect. Long-run use is untested |
-| Over-reliance | More displayed evidence can raise acceptance of a wrong result | Defects are planted where the output looks fine; controls measure false alarms | None of the defects is a natural error |
-| Few scenarios | Power and generality are capped by 6 defect scenarios | Scenario as a random effect | A wider stimulus set needs longer sessions or more participants |
+| Novelty and learning curve | Participants meet Extra for the first time; source 1 found a slowdown among developers with "moderate AI experience" | Equal warm-up; Extra introduction reported verbatim | The result is a first-use effect. Long-run use is untested |
+| Over-reliance | More displayed evidence can raise acceptance of a wrong result (source 4) | Defects are planted where the output looks fine; controls measure false alarms | None of the defects is a natural error |
+| Few scenarios | Power and generality are capped by 6 defect scenarios on 2 fixtures (source 12) | Scenario as a random effect; held-out scenarios | A wider stimulus set needs longer sessions or more participants |
 | Agent variability | Two live sessions on one scenario differ | Same model id pinned in both conditions; id recorded per session | The model may change during a multi-week study; a changed id is a logged exclusion or a new stratum |
 | Contamination | Participants share an office | Ask for silence until the study closes; short window; two scenario sets | Not enforceable |
 | Time cap | A 25-minute cap may cut the E condition more, since it has more steps | Cap equal in both; "no decision" counted and reported by condition | The cap itself can create a time effect |
-| Contrast carries Mycelium | E has Mycelium and Extra; the comparator has neither (C-02) | The claim is worded for the whole contrast | The effect cannot be assigned to Extra alone |
+| Contrast carries Mycelium (added from C-02, not in the draft) | E has Mycelium and Extra; the comparator has neither (C-02) | The claim is worded for the whole contrast | The effect cannot be assigned to Extra alone |
 
 ## Open before hashing
 
@@ -162,3 +166,12 @@ Nothing below is decided. Each item quotes the draft's proposal, marked "proposa
 18. Whether the subscription terms allow this use (C-16). Proposal, not decided: none; the terms were not opened in the draft.
 19. The seed rule (C-14): one integer, or more than one (`TODO-C-14`).
 20. Whether the wrapper timing stays within the settled rule that approval latency is logged only (Q9). Proposal, not decided: the study wrapper times a session outside `approvals.jsonl`; the draft asks for a one-line confirm.
+21. The estimand, its scale and the sidedness of the C-17 rule. Proposal, not decided: the odds ratio for E against the comparator (null at 1, or 0 on the log-odds scale), and separately a paired difference in catch proportion.
+22. The interval method. Proposal, not decided: Wald or profile; the draft does not pick.
+23. The data the primary model uses. Proposal, not decided: the draft fits the primary model on defect scenarios only; controls feed the false-alarm secondary.
+24. The pilot's allocation to the four sequences. Three pilot participants cannot fill four sequences at 3 each (C-03). Proposal, not decided: none.
+25. Whether pilot participants may take part in the confirmatory study. Proposal, not decided: pilot participants are not reused (from the draft's Approach (C-09) paragraph, whose pilot-then-simulate order C-09 replaced).
+26. Kappa reporting. Proposal, not decided: the first score stands; kappa is reported with its interval.
+27. The blind id-to-condition map. Proposal, not decided: scoring uses blind ids, and the map from id to condition is held apart from the scorer until scoring ends.
+28. Which defect and control families the study uses. C-13 does not restrict the colleague to the public families in `tests/eval/scenarios.json`. Proposal, not decided: none; the choice is the colleague's or the user's.
+29. When perceived speed-up is asked. Proposal, not decided: once at the end of the study, as item 13 quotes; `decision-form.md` leaves the timing open.

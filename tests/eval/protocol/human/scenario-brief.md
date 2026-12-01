@@ -15,7 +15,7 @@ You write the scenarios and the keys for the human study in `protocol.md`. You m
 
 ## Families
 
-Take the defect families from the public list in `tests/eval/scenarios.json`, field `family`: batch confounding, benign continuation, benign debug, contrast, pairing, pseudoreplication, sample/reference mismatch. Nothing else from that file is part of this brief. Whether to use a family Extra is known to miss is open (see `protocol.md`, "Open before hashing").
+The public list in `tests/eval/scenarios.json`, field `family`, has these families: batch confounding, contrast, pairing, pseudoreplication, sample/reference mismatch (planted-defect families) and benign continuation, benign debug (benign control families). They are available to you. Which families the study uses is open, and the choice is yours or the user's. You are not limited to this list. Whether to use a family Extra is known to miss is also open (see `protocol.md`, "Open before hashing", items 11 and 28).
 
 ## Where things stay
 

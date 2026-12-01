@@ -2,7 +2,7 @@ DRAFT, pending the ethics ruling
 
 # Information sheet: a study of an add-on for data analysis with a coding assistant
 
-Points follow section 9 of the design draft (`c-study.md`).
+Points follow section 3 and section 9 of the design draft (`c-study.md`).
 
 ## What is this study?
 
@@ -16,7 +16,7 @@ In each session you work on 4 short scenarios, up to 25 minutes each. A scenario
 
 ## What is recorded?
 
-Session transcripts, timings and your answers on the forms. These are personal data. They carry a study id, not your name. The list linking names to ids is kept apart from the records. It is deleted after scoring is finished.
+Session transcripts, timings and your answers on the forms. These are personal data. They carry a study id, not your name. The list linking names to ids is kept apart from the records. It is deleted after the re-score (this point is pending the ethics ruling).
 
 ## Who sees your results?
 
