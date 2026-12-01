@@ -97,7 +97,8 @@ class CitationTest(unittest.TestCase):
         self.assertTrue(any("AI tool" in p for p in problems(self.root)), problems(self.root))
 
     def test_a_different_version_fails(self):
-        self.edit("version: 0.39.1", "version: 0.0.1")
+        current = re.search(r"^version: .*$", read("CITATION.cff"), re.M).group(0)
+        self.edit(current, "version: 0.0.1")
         self.assertTrue(any("version" in p for p in problems(self.root)), problems(self.root))
 
     def test_a_todo_outside_a_comment_fails(self):
