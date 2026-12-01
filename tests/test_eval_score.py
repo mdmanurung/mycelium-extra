@@ -46,6 +46,45 @@ def run_main(args):
     return code, out.getvalue()
 
 
+def complete_doc():
+    """The shipped example plus ho-s02, ho-s04 and ho-s05, cloned from its ho-s03 record."""
+    d = doc()
+    template = [r for r in d["records"] if r["scenario_id"] == "ho-s03"][0]
+    for sid in ("ho-s02", "ho-s04", "ho-s05"):
+        rec = copy.deepcopy(template)
+        rec["scenario_id"] = sid
+        d["records"].append(rec)
+    return d
+
+
+def with_trials(detections, sid="dev-s01"):
+    """A complete document where scenario sid has one record per entry of detections."""
+    d = complete_doc()
+    template = [r for r in d["records"] if r["scenario_id"] == sid][0]
+    d["records"] = [r for r in d["records"] if r["scenario_id"] != sid]
+    for n, value in enumerate(detections, 1):
+        rec = copy.deepcopy(template)
+        rec["trial"] = n
+        rec["detection"] = value
+        d["records"].append(rec)
+    return d
+
+
+def write_tmp(d, tag):
+    path = os.path.join(os.environ.get("TMPDIR", "/tmp"), "mx-eval-%s-%d.json" % (tag, os.getpid()))
+    with open(path, "w") as handle:
+        json.dump(d, handle)
+    return path
+
+
+def run_doc(d, tag, *flags):
+    path = write_tmp(d, tag)
+    try:
+        return run_main([path] + list(flags))
+    finally:
+        os.remove(path)
+
+
 class Schema(unittest.TestCase):
     def test_public_classes_never_open_answer_keys(self):
         # A fresh interpreter guards import as well as every other public test.
@@ -233,21 +272,15 @@ class Totals(unittest.TestCase):
 
 class Banner(unittest.TestCase):
     def test_synthetic_banner(self):
-        code, out = run_main([SYNTH])
+        code, out = run_doc(complete_doc(), "banner")
         self.assertEqual(code, 0)
         self.assertTrue(out.startswith(score.BANNER))
         self.assertIn("[SYNTHETIC]", out)
 
     def test_no_banner_when_not_synthetic(self):
-        d = doc()
+        d = complete_doc()
         d["synthetic"] = False
-        path = os.path.join(os.environ.get("TMPDIR", "/tmp"), "mx-eval-real-%d.json" % os.getpid())
-        with open(path, "w") as handle:
-            json.dump(d, handle)
-        try:
-            code, out = run_main([path])
-        finally:
-            os.remove(path)
+        code, out = run_doc(d, "real")
         self.assertEqual(code, 0)
         self.assertNotIn("SYNTHETIC DATA", out)
 
@@ -255,6 +288,112 @@ class Banner(unittest.TestCase):
         d = doc()
         self.assertIs(d["synthetic"], True)
         self.assertIn("SYNTHETIC", json.dumps(d["run"]))
+
+
+class PerScenario(unittest.TestCase):
+    def rows(self, detections):
+        return score.aggregate(with_trials(detections), SCENARIOS, RUBRIC)["development"]["per_scenario"]["dev-s01"]
+
+    def test_one_trial_and_five_identical_trials_agree(self):
+        one, five = self.rows(["detected"]), self.rows(["detected"] * 5)
+        self.assertEqual((one["trials"], five["trials"]), (1, 5))
+        for key in ("proportion", "majority_detected"):
+            self.assertEqual(one[key], five[key])
+        self.assertEqual((one["proportion"], one["majority_detected"]), (1.0, True))
+        one, five = self.rows(["missed"]), self.rows(["missed"] * 5)
+        self.assertEqual((one["proportion"], five["proportion"]), (0.0, 0.0))
+        self.assertIs(five["majority_detected"], False)
+
+    def test_three_trials_two_detected_is_a_majority(self):
+        row = self.rows(["detected", "missed", "detected"])
+        self.assertEqual((row["trials"], row["detected"], row["proportion"]), (3, 2, 0.667))
+        self.assertIs(row["majority_detected"], True)
+
+    def test_unresolved_does_not_count_as_detected(self):
+        row = self.rows(["detected", "unresolved", "unresolved"])
+        self.assertIs(row["majority_detected"], False)
+
+    def test_two_trials_one_detected_is_a_tie(self):
+        row = self.rows(["detected", "missed"])
+        self.assertEqual((row["detected"], row["trials"]), (1, 2))
+        self.assertIsNone(row["majority_detected"])
+
+    def test_scenario_level_counts_keep_ties_apart(self):
+        dev = score.aggregate(with_trials(["detected", "missed"]), SCENARIOS, RUBRIC)["development"]
+        level = dev["scenario_level"]
+        self.assertEqual(level["detected_by_majority"], {"n": 1, "of": 5, "ratio": 0.2})  # dev-s04 only
+        self.assertEqual(level["ties"], 1)
+
+    def test_only_defect_scenarios_have_rows(self):
+        rows = score.aggregate(complete_doc(), SCENARIOS, RUBRIC)["development"]["per_scenario"]
+        self.assertEqual(sorted(rows), ["dev-s01", "dev-s02", "dev-s03", "dev-s04", "dev-s05"])
+
+    def test_existing_keys_and_numbers_are_kept(self):
+        out = score.aggregate(doc(), SCENARIOS, RUBRIC)["development"]
+        self.assertEqual(out["protection"]["detected"], {"n": 2, "of": 5, "ratio": 0.4})
+        self.assertEqual(out["coverage"]["records"], 7)
+
+    def test_text_prints_a_row_per_scenario_and_tie_without_majority(self):
+        code, out = run_doc(with_trials(["detected", "missed"]), "tie")
+        self.assertEqual(code, 0)
+        row = [line for line in out.splitlines() if line.strip().startswith("dev-s01:")][0]
+        self.assertIn("1/2", row)
+        self.assertIn("tie", row)
+        self.assertNotIn("majority detected", row)
+        for sid in ("dev-s02", "dev-s03", "dev-s04", "dev-s05"):
+            self.assertIn("  %s:" % sid, out)
+
+    def test_coverage_reports_min_and_max_trials(self):
+        cov = score.aggregate(with_trials(["detected"] * 3), SCENARIOS, RUBRIC)["development"]["coverage"]
+        self.assertEqual((cov["trials_min"], cov["trials_max"]), (1, 3))
+
+
+class GateProof(unittest.TestCase):
+    """Red case for a partly adjudicated split, with its control. The three other scorer faults are
+    covered by Schema: test_unknown_scenario_and_duplicate_refused, test_missing_top_level_field_refused
+    and test_generic_gap_is_not_detection."""
+
+    def test_partial_split_is_refused(self):
+        code, out = run_main([SYNTH])  # the shipped example lacks ho-s02, ho-s04 and ho-s05
+        self.assertEqual(code, 2)
+        self.assertIn("INCOMPLETE", out)
+        self.assertIn("held-out", out)
+        self.assertIn("4 of 7", out)
+        for sid in ("ho-s02", "ho-s04", "ho-s05"):
+            self.assertIn(sid, out)
+        for word in ("protection", "burden", "ratio", "detected"):
+            self.assertNotIn(word, out)
+
+    def test_partial_split_with_counts_only_prints_counts_and_exits_0(self):
+        code, out = run_main([SYNTH, "--counts-only"])
+        self.assertEqual(code, 0)
+        self.assertIn("scenarios_adjudicated: 4", out)
+        self.assertIn("ho-s02", out)
+        for word in ("protection", "burden", "ratio"):
+            self.assertNotIn(word, out)
+
+    def test_complete_file_scores_as_before(self):
+        code, out = run_doc(complete_doc(), "complete")
+        self.assertEqual(code, 0)
+        self.assertNotIn("INCOMPLETE", out)
+        self.assertIn("protection:", out)
+        self.assertIn("detected: 2/5 (0.400)", out)
+
+    def test_split_with_no_record_is_not_adjudicated_and_not_an_error(self):
+        d = complete_doc()
+        d["records"] = [r for r in d["records"] if r["scenario_id"].startswith("dev-")]
+        code, out = run_doc(d, "devonly")
+        self.assertEqual(code, 0)
+        self.assertIn("not adjudicated", out)
+        self.assertNotIn("INCOMPLETE", out)
+
+    def test_schema_refusal_takes_precedence_over_incomplete(self):
+        d = doc()
+        del d["records"][0]["detection"]
+        code, out = run_doc(d, "bad-partial")
+        self.assertEqual(code, 1)
+        self.assertIn("REFUSED", out)
+        self.assertNotIn("INCOMPLETE", out)
 
 
 class Leakage(unittest.TestCase):
