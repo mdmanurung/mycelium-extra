@@ -1,6 +1,11 @@
 # Schema registry
 
-This page lists the `mycelium-extra.<name>.v<N>` schema names that the code in `hooks/`, `skills/` and `opencode/` uses today, and who writes and reads each one. It records what the code does now. It does not choose a marker form (that decision is open as UD-63). It does not say what 1.x keeps readable (open as UD-62). It adds no marker and no freeze.
+This page records two marker conventions for the records the tool writes, and lists the `mycelium-extra.<name>.v<N>` schema names that the code in `hooks/`, `skills/` and `opencode/` uses today, with who writes and reads each one.
+
+1. **A string `schema`**: `schema: "mycelium-extra.<name>.v<N>"`. This is the form in the first table. The eval files use `mx-eval-<kind>/<n>` in the same field.
+2. **An integer `schema_version`** (UD-63, 2026-12-01). From 1.0.0-rc.1, frozen JSON records that had no marker carry `schema_version: 1`. The list is below. A reader accepts a record that lacks it.
+
+Which files stay readable in 1.x is set by the 1.x column of [State files](state-files.md) (UD-62), not by this page. The name table below has no 1.x column: whether the contract results, data contracts, profiles and the journal are 1.x promises is not decided. See [Compatibility](compatibility.md).
 
 The list is checked by `tests/test_schema_registry.py`. The test scans every file under `hooks/`, `skills/` and `opencode/` except folders named `tests`, finds each name that matches `mycelium-extra.<name>.v<N>`, and fails when a name has no row here or a row has no name in the code. It also fails when a path in the "Written by" column does not exist.
 
@@ -38,7 +43,7 @@ Each cell comes from the code. `none found` means a search of the repository fou
 | `mycelium-extra.write-consent.v1` | `hooks/gate.py` `write_consent` | `hooks/gate.py` `pending_writes` (checks that the file exists; does not read the marker) | `.mycelium-extra/write-consent/<id>.json` | yes |
 | `mycelium-extra.write-pending.v1` | `hooks/confirm_write.py` `prepare` | `hooks/gate.py` `pending_writes`, `write_consent` | `.mycelium-extra/write-pending/<id>.json` | yes |
 
-## Other marker forms and records with no marker
+## Other marker forms
 
 These facts sit outside the table above. Each line gives the file and line where the form shows up.
 
@@ -48,7 +53,37 @@ These facts sit outside the table above. Each line gives the file and line where
 | `mx-eval-rubric/1` | `tests/eval/rubric.json:2` | a `schema` value in the rubric |
 | `mx-eval-scenarios/1` | `tests/eval/scenarios.json:2` | a `schema` value in the scenarios file |
 | `"version": 1` | `hooks/validation.py:52` | `read_block` reads `version` from the plan's comment blocks and refuses any value other than the module's `VERSION` |
-| no marker: `approvals/<hash>.json` | `hooks/gate.py:4680` | the gate writes the approval record under `.mycelium-extra/approvals/` with `write_json`; the record has no `schema` key |
-| no marker: `plans/tree.jsonl` | `skills/iterate/scripts/tree.py:46` | `TREE` names the `plans/tree.jsonl` log; each line is an event with no schema marker |
-| no marker: `resume.json` | `hooks/resume_run.py:21` | `STATE` names `.mycelium-extra/resume.json`; `save` writes it |
-| no marker: bench `dev.json` | `tests/bench/plot_gate_baseline.R:5` | the comment names `<dir>/dev.json`, the output of `score_gate.py --json` on the dev corpus |
+
+## Convention 2: records that carry `schema_version: 1`
+
+From 1.0.0-rc.1 these records carry the integer field `schema_version` with the value 1. A reader accepts a record without it, so a record written before the field existed stays valid.
+
+- `approvals/<hash>.json`
+- each plan entry in `pending/<session>.json`
+- each `repins/<hash>.jsonl` line
+- each `launches/` record
+- each `gate-errors.jsonl` line
+- `tools.json`
+- `provenance/complete-<hash>.json`
+- each per-corpus summary of `tests/bench/score_gate.py --json`
+
+## Frozen with no marker yet
+
+- `script-pins/<hash>.json` and `loop_guard_hashes.json`: path-keyed maps. The marker form is open (TODO-UD-63-maps).
+- The non-JSON files: `plan-<hash>.md`, `outputs-<hash>.tsv`, `lint-<hash>.txt`, `env-<hash>.txt`, `pip-<hash>.txt`, `PROVENANCE.md` and `verify-<hash>.md`.
+
+## Unmarked
+
+| File | Fact |
+|---|---|
+| `plans/tree.jsonl` | `skills/iterate/scripts/tree.py:46` names the log; each line is an event with no marker. Not frozen: its 1.x column in [State files](state-files.md) is No. |
+| `resume.json` | `hooks/resume_run.py:21` names `.mycelium-extra/resume.json`; `save` writes it. Its 1.x status is Not decided (TODO-UD-62). |
+
+## Generated, do not edit
+
+A script writes each of these and nobody edits it by hand.
+
+- `PROVENANCE.md`
+- `verify-<hash>.md`
+- the track-changes `brief.md` and `report.html`
+- `docs/scenario/facts.json`
