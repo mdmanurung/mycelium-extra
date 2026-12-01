@@ -168,7 +168,7 @@ def check_required_keys(schema_text, deck_text):
     for line in schema_text.splitlines():
         cells = split_row(line) if line.startswith("|") else []
         if len(cells) >= 2 and cells[0].startswith("`") and cells[1] == "yes":
-            required.append(spans(cells[0])[0])
+            required.extend(spans(cells[0]))
     if not required:
         return ["the questions-schema page marks no key as required"]
     for key in sorted(set(required)):
@@ -184,10 +184,15 @@ def check_opencode(page, index_text):
     tools = set(re.findall(r'"([^"]+)"', match.group(1)))
     listed = rows(page, "i")
     problems = diff("OpenCode tools", {spans(c[0])[0] for c in listed if c[1] == "tool"}, tools)
+    code_events = set(re.findall(r'event\.type !== "(session\.[\w.]+)"', index_text))
+    for alts in re.findall(r"\^session\\\.execution\\\.\(([^)]*)\)", index_text):
+        code_events |= {"session.execution." + alt for alt in alts.split("|")}
     for cells in listed:
         name = spans(cells[0])[0]
-        if cells[1] != "tool" and name not in index_text:
+        if cells[1] not in ("tool", "event") and name not in index_text:
             problems.append("OpenCode {} `{}` is not in index.js".format(cells[1], name))
+    page_events = {spans(c[0])[0] for c in listed if c[1] == "event"}
+    problems += diff("OpenCode events", page_events, code_events)
     return problems
 
 
@@ -319,6 +324,12 @@ class FrozenSurfaceTest(unittest.TestCase):
     def test_required_keys_control(self):
         self.assertEqual(check_required_keys(self.schema, self.deck), [])
 
+    def test_required_keys_checks_every_span_of_a_cell(self):
+        schema = "| `name`, `gist`, `full` | yes | x |\n"
+        self.assertEqual(check_required_keys(schema, '"name" "gist" "full"'), [])
+        self.assertTrue(check_required_keys(schema, '"name" "full"'))
+        self.assertTrue(check_required_keys(schema, '"name" "gist"'))
+
     def test_required_keys_red(self):
         self.assertTrue(check_required_keys(self.schema, self.deck.replace('"unknowns"', '"unknown"').replace("'unknowns'", "'unknown'")))
 
@@ -332,6 +343,13 @@ class FrozenSurfaceTest(unittest.TestCase):
     def test_opencode_red(self):
         self.assertTrue(check_opencode(self.page, planted(self.index, '"shell", "edit"', '"shell", "bash", "edit"')))
         self.assertTrue(check_opencode(planted(self.page, "| `patch` | tool |", "| `diff` | tool |"), self.index))
+
+    def test_opencode_events_red(self):
+        row = "| `session.execution.failed` | event |\n"
+        self.assertIn(row, self.page)
+        self.assertTrue(check_opencode(planted(self.page, row, ""), self.index))
+        self.assertTrue(check_opencode(planted(self.page, "| `session.idle` | event |\n", ""), self.index))
+        self.assertTrue(check_opencode(self.page, planted(self.index, "(succeeded|failed|interrupted)", "(succeeded|failed)")))
 
     # entry arguments
     def test_entry_args_control(self):

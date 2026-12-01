@@ -9,7 +9,7 @@ The agent cannot write into `.mycelium-extra/` through the file tools, and the g
 
 The `analysis-report artifact` page and the `grill-visual` deck are not state. They go to `.mycelium-extra-artifacts/` at the project root, next to the state folder (`<name>.html`, and `grill-<slug>.html` with its `grill-<slug>.json`), and `init` gitignores that folder. The agent can write there; the state-folder guard does not cover it.
 
-**The last column was ratified.** The 1.x column was ratified on 2026-12-01 (UD-62): a file marked Yes stays readable by every 1.x release. "No" means the format may change in any release. Two rows read "Not decided (TODO-UD-62)": the ruling did not cover them. See [Compatibility](compatibility.md).
+**The last column was ratified.** The 1.x column was ratified on 2026-12-01 (UD-62): a file marked Yes stays readable by every 1.x release. "No" means the format may change in any release. UD-62 freezes every state file that was unlisted, so no row is undecided. See [Compatibility](compatibility.md).
 
 The `.jsonl` logs and `explore.log` only grow. Nothing trims them.
 
@@ -31,7 +31,7 @@ The `.jsonl` logs and `explore.log` only grow. Nothing trims them.
 | `launches/` | gate (pre hook) | gate (post hook), `verify` | one record per gated launch until its call reports back; `launches/abandoned/` keeps records never taken | Yes |
 | `denies.jsonl` | gate | nothing | one line per denied tool call | No |
 | `gate-errors.jsonl` | gate hook entry point (`gate_run.py`) | `verify` (a gap in the plan's window), `init --diagnose` | internal gate errors | Yes |
-| `gate-errors.seen.json` | gate hook entry point (`gate_run.py`) | the same entry point | which gate errors recent sessions already showed (event, error, outcome, host; a few sessions, oldest stamps evicted), so a broken gate's message is shown once per hour per kind, not on every tool call. `gate-errors.jsonl` still gets a line for every error | Not decided (TODO-UD-62) |
+| `gate-errors.seen.json` | gate hook entry point (`gate_run.py`) | the same entry point | which gate errors recent sessions already showed (event, error, outcome, host; a few sessions, oldest stamps evicted), so a broken gate's message is shown once per hour per kind, not on every tool call. `gate-errors.jsonl` still gets a line for every error | Yes |
 | `loop_guard_seen.json` | `loop_guard.py` (Stop) | the same hook | which research-tree states, evaluator drifts and tusoskill run states the loop guard already reported (state fingerprint per key), so each is reported once and an unchanged tusoskill run is not rechecked | No |
 | `loop_guard_hashes.json` | `loop_guard.py` (Stop) | the same hook | size, mtime and sha256 of each frozen evaluator file the Stop hook hashed, so an unchanged file is not read again; a file too big for the Stop budget is kept with no hash | Yes. A missing file is rebuilt at the next Stop: `evaluator_hasher` in `hooks/loop_guard.py` reads a missing or unreadable file as empty. |
 | `explore-grants/<session>.json` | gate, on `allow explore` | gate | the session's explore permission, with its scope if bounded | No |
@@ -41,7 +41,7 @@ The `.jsonl` logs and `explore.log` only grow. Nothing trims them.
 | `goal/<session>.json` | gate, on `/goal <condition>` | gate | the session's goal pause; removed when the goal ends or on `/goal clear` | No |
 | `tools.json` | `init --tools` | gate, `verify` | where `scilintr` and an `Rscript` with scilintr are | Yes |
 | `focus/<session>.json` | gate, on your `focus` commands | gate, `track-changes` | which analysis a session declared, with its history (`mycelium-extra.focus.v1`) | Yes |
-| `resume.json` | `resume_run.py` (`request`, `arm`, `cancel`; the `handoff-resume` skill and its hooks) | `resume_run.py` (Stop and prompt hooks, `status`) | the marker that makes the next session read `HANDOFF.md` first; set by `arm`, fires once in a different session | Not decided (TODO-UD-62) |
+| `resume.json` | `resume_run.py` (`request`, `arm`, `cancel`; the `handoff-resume` skill and its hooks) | `resume_run.py` (Stop and prompt hooks, `status`) | the marker that makes the next session read `HANDOFF.md` first; set by `arm`, fires once in a different session | Yes |
 | `locks/` | gate, focus | the same writers | write locks | No |
 | `review-packets/<digest>/` | `plan-review`'s `review_packet.py prepare` | `review_packet.py preview` and `verify` | the immutable packet, selected attachments and a manifest of hashes | Yes |
 | `review-consent/<digest>.json` | gate, on your `send packet` | `review_packet.py verify` | your consent to send one prepared packet (`mycelium-extra.review-consent.v1`) | Yes (v1) |

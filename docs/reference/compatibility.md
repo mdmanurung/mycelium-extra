@@ -181,7 +181,7 @@ Each table below is headed "1.x status: not decided (TODO-UD-62-SURFACES)". It l
 
 ### (i) OpenCode events and tools
 
-1.x status: not decided (TODO-UD-62-SURFACES). Source: `opencode/index.js`. The `tool` rows are `TOOLS`; the other rows are the hooks and events its handlers use.
+1.x status: not decided (TODO-UD-62-SURFACES). Source: `opencode/index.js`. The `tool` rows are `TOOLS`; the other rows are the hooks and events its handlers use. The three `session.execution.*` rows are matched by one regex in `executionEnded`.
 
 | Name | Kind |
 |---|---|
@@ -194,6 +194,9 @@ Each table below is headed "1.x status: not decided (TODO-UD-62-SURFACES)". It l
 | `prompt` | hook |
 | `session.text.ended` | event |
 | `session.idle` | event |
+| `session.execution.succeeded` | event |
+| `session.execution.failed` | event |
+| `session.execution.interrupted` | event |
 
 ### (l) Grill-visual questions file
 

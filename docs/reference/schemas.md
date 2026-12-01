@@ -77,7 +77,7 @@ From 1.0.0-rc.1 these records carry the integer field `schema_version` with the 
 | File | Fact |
 |---|---|
 | `plans/tree.jsonl` | `skills/iterate/scripts/tree.py:46` names the log; each line is an event with no marker. Not frozen: its 1.x column in [State files](state-files.md) is No. |
-| `resume.json` | `hooks/resume_run.py:21` names `.mycelium-extra/resume.json`; `save` writes it. Its 1.x status is Not decided (TODO-UD-62). |
+| `resume.json` | `hooks/resume_run.py:21` names `.mycelium-extra/resume.json`; `save` writes it. Its 1.x status is Yes (UD-62). |
 
 ## Generated, do not edit
 
