@@ -67,7 +67,7 @@ The arm and the blind id come from the schedule. The adjudicator never types the
 
 ### Per-scenario rows
 
-Each defect scenario gets a row: trials `n`, detected `k`, proportion `k/n` and `majority_detected`. The majority is true when `2k > n`, false when `2k < n`, and null when `2k = n`. With an odd number of trials T there is never a tie. A tie prints as `tie` and no majority is claimed. The scorer chooses no tie rule. The settled rule (UD-F04) is: rerun a failed run once; a scenario with fewer than 3 valid trials drops out of the primary test. It computes no test, interval or p-value (UD-F05 is open). The scenario-level count is the number of defect scenarios detected by majority over the defect scenarios adjudicated, with ties counted apart. One trial per scenario and five identical trials give the same row apart from `n`.
+Each defect scenario gets a row: trials `n`, detected `k`, proportion `k/n` and `majority_detected`. The majority is true when `2k > n`, false when `2k < n`, and null when `2k = n`. With an odd number of trials T there is never a tie. A tie prints as `tie` and no majority is claimed. The scorer chooses no tie rule. The settled rule (UD-F04) is: rerun a failed run once; a scenario with fewer than 3 valid trials drops out of the primary test. It computes no test, interval or p-value; the comparison scorer (FN-11) runs `stats::mcnemar.test` with `correct = TRUE`, two-sided (UD-F05). The scenario-level count is the number of defect scenarios detected by majority over the defect scenarios adjudicated, with ties counted apart. One trial per scenario and five identical trials give the same row apart from `n`.
 
 ### Partial splits
 

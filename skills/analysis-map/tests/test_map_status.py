@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Tests for map_status.py. Run: python3.11 skills/analysis-map/tests/test_map_status.py"""
+"""Tests for map_status.py. Run: python3.12 skills/analysis-map/tests/test_map_status.py"""
 import subprocess
 import sys
 import tempfile

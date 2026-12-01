@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Tests for skill_audit.py. Run: python3.11 skills/skill-style/tests/test_skill_audit.py"""
+"""Tests for skill_audit.py. Run: python3.12 skills/skill-style/tests/test_skill_audit.py"""
 import json
 import subprocess
 import sys

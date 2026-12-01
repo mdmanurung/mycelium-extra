@@ -10,7 +10,7 @@ The skill has no script. Its example runs on the standard library:
 
 ```bash
 python3 skills/prototype-analysis/examples/prototype_paired_toy.py
-python3.11 skills/prototype-analysis/tests/test_prototype_analysis.py
+python3.12 skills/prototype-analysis/tests/test_prototype_analysis.py
 ```
 
 ## The two branches
