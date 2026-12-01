@@ -15,7 +15,7 @@ Mycelium repository, README.md elsewhere), and data/ code/ plans/ outputs/ logs/
 mermaid chain of the steps and one Methods and Results tab per step, for analysis-report to fill). data/ holds symlinks, and code/ holds the steps plus any
 linked shared code. Refuses a non-empty <dest>, never
 overwrites, and writes nothing outside <dest> except an empty lock file, .<name>.scaffold.lock, that it
-leaves in the parent folder. Stdlib-only; runs on Python 3.9+.
+leaves in the parent folder. Stdlib-only; runs on Python 3.12+.
 
 --wrapper=NN_name:skill-name adds code/NN_name.sh, a stub that runs a pipeline skill's script from inside the
 repository (the gate ignores scripts outside it), with a plan row and a tracker row; it is not in the Snakefile.

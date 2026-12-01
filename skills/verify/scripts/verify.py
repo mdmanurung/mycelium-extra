@@ -1,6 +1,6 @@
 """Check an approved grill plan against what ran, and write its provenance.
 
-Stdlib-only; runs on Python 3.9+. Run it from stdin, inside the repository, so
+Stdlib-only; runs on Python 3.12+. Run it from stdin, inside the repository, so
 Mycelium's hooks do not open the post-action cycle:
 
     <root>/hooks/mxpy - --plugin-root <root> list < verify.py

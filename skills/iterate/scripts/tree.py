@@ -3,7 +3,7 @@
 Run: <skill-dir>/../../hooks/mxpy - [--analysis DIR] <command> [options] < <skill-dir>/scripts/tree.py
 The log is <analysis>/plans/tree.jsonl, one JSON event per line: add, plan, run, answer, repair, stop,
 evaluator, arena.
-Nothing edits or deletes a line; every view is a replay. A node added after a stop ends the stop. Stdlib only, Python 3.9+.
+Nothing edits or deletes a line; every view is a replay. A node added after a stop ends the stop. Stdlib only, Python 3.12+.
 
 Commands
   plan [--run-cmd C] [--readout R] [--repair-cap N] [--stop-after N] [--stop-rule TEXT]

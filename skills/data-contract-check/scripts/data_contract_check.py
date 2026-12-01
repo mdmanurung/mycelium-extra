@@ -1,6 +1,6 @@
 """Check a plan's data assumptions against a sample-level table, read-only.
 
-Stdlib-only; runs on Python 3.9+. Run it from stdin so Mycelium's hooks do
+Stdlib-only; runs on Python 3.12+. Run it from stdin so Mycelium's hooks do
 not open the post-action cycle:
 
     <plugin>/hooks/mxpy - --contract /tmp/contract.json < data_contract_check.py

@@ -11,7 +11,7 @@ Three layouts are read:
 A marker file `outputs/.layout` (`layout: steps`, `version: 1`) says "steps" outright, so a fresh scaffold with no step folder yet reads as steps. Without a valid marker the folder names decide.
 An `outputs/current` link, where it exists and resolves inside the repository, still wins in `current_run()`.
 
-Stdlib-only; Python 3.9+. The gate does not import this module (hooks/gate.py keeps its own root finder).
+Stdlib-only; Python 3.12+. The gate does not import this module (hooks/gate.py keeps its own root finder).
 """
 
 import hashlib

@@ -4,7 +4,7 @@
 
 A practice run on the fixture project (`tests/fixtures/mycelium-project`): read what you are approving, see a run succeed, find one output's evidence, then break an input on purpose and watch the run stop. It teaches reading evidence, not scientific judgement. Finishing it is not an approval credential or a score.
 
-**Time:** a design target of 15 to 20 minutes after installation. It has not been measured with other people. **Needs:** the plugin installed ([Installation](installation.md)), a clone of this repository and Python 3.9 or later. Nothing here runs R or a linter, so it works without `scilintr`.
+**Time:** a design target of 15 to 20 minutes after installation. It has not been measured with other people. **Needs:** the plugin installed ([Installation](installation.md)), a clone of this repository and Python 3.12 or later. Nothing here runs R or a linter, so it works without `scilintr`.
 
 Do all of it in a scratch copy, so the fixture stays as it is:
 

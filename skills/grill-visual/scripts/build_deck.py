@@ -7,7 +7,7 @@ Run:
 Input: a questions JSON file (schema in skills/grill-visual/references/questions-schema.md).
 Output: .mycelium-extra-artifacts/grill-<slug>.html under --root (default: the current folder), or --out.
 Figures are embedded as base64. The page grants and approves nothing; it only copies answer lines.
-Python 3.9+, standard library only. Exit 1 with every problem listed when the file does not validate.
+Python 3.12+, standard library only. Exit 1 with every problem listed when the file does not validate.
 """
 
 import argparse
