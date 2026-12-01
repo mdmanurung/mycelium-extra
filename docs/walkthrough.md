@@ -2,7 +2,7 @@
 
 This page follows one analysis from question to checked result. The data are **simulated with known truth**, so you can see whether the plugin and the analysis got it right. The fixture is `tests/fixtures/mycelium-project/`: 12 donors, vaccine against placebo, day 0 and day 28, 60 genes. One donor also has a rerun library. Eight interferon (IFN) genes are set to rise 4-fold in the vaccine arm, and nothing else changes (`tests/e2e/expected/truth.json`).
 
-The page shows what the plugin shows the researcher at each step. Whether researchers decide better or faster with it was not tested. Real tool output below comes from a replay of this session. Long output is trimmed with "…". New to the plugin? Start at [Start here](../index.md).
+The page shows what the plugin shows the researcher at each step. Whether researchers decide better or faster with it was not tested. Real tool output below comes from a replay of this session. Long output is trimmed with "…". New to the plugin? Read [Plan](plan.md) first.
 
 ## The question
 
@@ -45,7 +45,7 @@ $ python3 analysis/vaccine-response/scripts/01_select_samples.py
 mycelium-extra gate: blocked because no active approved plan covers this run.
 ```
 
-The agent cannot work around the block. Nothing runs until you decide.
+Nothing the plan covers runs until you decide. (The gate catches mistakes; it is not a security boundary.)
 
 The Stop hook shows a card. It lists the goal, each choice and who made it, the checks, and what the plan lets run. Check the science on it. Then type `approve`, which approves the card shown last.
 
@@ -112,6 +112,8 @@ The paired test. 8 of 60 genes pass padj < 0.05, and they are exactly the 8 true
 The truth file lets you check this: the hits should be the 8 IFN genes and nothing else, and they are. That is a test of the analysis. It is not something the plugin decides.
 
 ## 5. Check
+
+This replay hides R, so step 3 copies the expected summary instead of running R. On your machine, step 3 needs `Rscript`.
 
 `verify report` compares what ran with what you approved.
 
