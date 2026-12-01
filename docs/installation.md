@@ -32,6 +32,8 @@ codex plugin add mycelium-extra@mycelium-extra
 Then open `/hooks`, trust every Mycelium Extra hook (seven entries on four events), fully exit Codex and start a new task. Run `$mycelium-extra:grill <task>`. `/hooks` is a CLI command; the desktop app has no such trust step.
 
 Update with `codex plugin marketplace upgrade mycelium-extra` and `codex plugin add mycelium-extra@mycelium-extra`, then trust the hooks again: the plugin path and its trust record can change.
+
+A marketplace added from a local checkout (`codex plugin marketplace add /path/to/mycelium-extra`) has no upgrade step: `marketplace upgrade` stops with "not configured as a Git marketplace". Run only `codex plugin add mycelium-extra@mycelium-extra`; it copies the checkout's current version. The copy takes the whole folder, untracked files included, so remove old agent worktrees under `.claude/worktrees/` first.
 :::
 
 :::{tab-item} OpenCode
