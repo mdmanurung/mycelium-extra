@@ -188,7 +188,7 @@ def error_output(name, error, cwd, event=None, host=None, root=None):
     repeat = already_reported(root, identity(event, host).get("session_id"), name, error,
                                "{}|{}|{}".format(policy, note, host or ""))
     try:  # best-effort record, always written: verify counts the journal, so a repeat must leave a line
-        line = json.dumps(dict(identity(event, host), ts=int(time.time()), event=name, error=str(error),
+        line = json.dumps(dict(identity(event, host), ts=int(time.time()), schema_version=1, event=name, error=str(error),
                                decision="deny" if policy == "deny" and name == "tool" else "allow")) + "\n"
         with open(os.path.join(root, STATE_DIR, "gate-errors.jsonl"), "a", encoding="utf-8") as log:
             log.write(line)

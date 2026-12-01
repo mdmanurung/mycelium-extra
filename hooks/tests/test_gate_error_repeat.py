@@ -62,6 +62,18 @@ class RepeatedGateError(unittest.TestCase):
         self.assertEqual(len(stamps), 2)
         self.assertGreaterEqual(stamps[-1], int(before))
 
+    # W2-B (UD-62): the journal line names its schema. An old line without the key still counts.
+    def test_a_journal_line_carries_schema_version_1_and_an_old_line_without_it_is_still_counted(self):
+        path = os.path.join(self.root, STATE, "gate-errors.jsonl")
+        with open(path, "w") as handle:
+            handle.write(json.dumps({"ts": 1, "event": "tool", "error": "old", "decision": "allow"}) + "\n")
+        self.error()
+        lines = [json.loads(line) for line in open(path)]
+        self.assertEqual(len(lines), 2)
+        self.assertNotIn("schema_version", lines[0])
+        self.assertEqual(lines[1]["schema_version"], 1)
+        self.assertEqual(self.log_lines(), 2)
+
     def test_another_event_kind_a_new_session_or_a_new_error_is_reported_again(self):
         self.error()
         self.assertIn("systemMessage", self.error(name="post"))
