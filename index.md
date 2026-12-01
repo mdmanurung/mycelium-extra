@@ -47,7 +47,7 @@ OpenCode: point both settings at a checkout, in `~/.config/opencode/opencode.jso
 }
 ```
 
-All hosts need Python 3.9 or later. On RHEL 8, `python3` is 3.6, so set `MYCELIUM_EXTRA_PYTHON=python3.11`. Restart the host after installing.
+All hosts need Python 3.9 or later. On RHEL 8, `python3` is 3.6, so set `MYCELIUM_EXTRA_PYTHON=python3.11` in your shell profile, before you start the host. You need it only when no Python 3.9 or later is on `PATH`; otherwise the hooks find the newest `python3.N` themselves. Restart the host after installing.
 
 ## Your first ten minutes
 
@@ -61,7 +61,7 @@ Claude Code and OpenCode use `/mycelium-extra:<skill>`. Codex uses `$mycelium-ex
 
 ## What it does not guarantee
 
-It catches execution mistakes and shows gaps. It is not a security boundary: an agent set on bypassing the gate through Bash can do so. Runs made while the gate is off, or outside its view, leave no record. A run can match its plan and still be scientifically wrong, because the check covers what ran, not whether the method is right.
+It catches execution mistakes and shows gaps. It is not a security boundary: an agent set on bypassing the gate through Bash can do so. Runs made while the gate is off, or outside its view, leave no record. A run can match its plan and still be scientifically wrong, because the check covers what ran, not whether the method is right. The hooks fire only on the agent's tool calls, so a run you start yourself (RStudio, your own terminal) is neither denied nor recorded, and `verify` shows that step as a run with no receipt.
 
 ## Where next
 

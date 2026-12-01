@@ -100,11 +100,11 @@ Other optional keys, the `.mycelium-extra/` file layout, lint-on-write, command 
 ## Limits
 
 - It catches mistakes; an agent set on bypassing it through Bash can do so.
-- It reads the words of a shell command. Runs through `make` or an unlisted `bash script.sh` are not traced; a script path that is a shell expansion it cannot resolve is denied, so write paths literally.
-- Tools other than Bash and the file-edit tools, such as MCP notebook execution, bypass both the gate and the lineage.
+- It reads the words of a shell command. Runs through `make`, a `pixi run`, `just` or `npm run` task, `at`, `batch` or an unlisted `bash script.sh` are not traced; a script path that is a shell expansion it cannot resolve is denied, so write paths literally.
+- Tools other than Bash and the file-edit tools, such as MCP notebook execution, bypass both the gate and the lineage. On Claude Code, `Monitor` is gated like Bash.
 - A script edited after approval is re-pinned with a notice, not blocked: a covered run can execute code newer than the code you approved. `freeze` and `verify` show what changed.
 - Size-and-mtime and folder fingerprints miss an edit that keeps both.
-- An internal gate error fails open and says so, unless `on_error` is `"deny"`.
-- A hook the host kills at its timeout (10 s for a tool call, 30 s at Stop) returns no decision: Claude Code and Codex allow the call and say nothing, whatever `on_error` says; only the OpenCode adapter applies `on_error` to a timeout. A slow network filesystem is the usual cause.
+- An internal gate error fails open and says so, unless `on_error` is `"deny"`. The message is shown once per hour per error kind in a session; every error is still logged.
+- A watchdog answers before the host's timeout and follows `on_error`: after 8 s for a prompt or tool hook, 17 s for a post hook and 27 s at Stop, against host timeouts of 10, 10, 20 and 30 s. A hang the watchdog cannot interrupt, or a hook where Python never starts, returns no decision: Claude Code and Codex allow the call silently whatever `on_error` says; only the OpenCode adapter applies `on_error` to a timeout. A slow network filesystem is the usual cause.
 
 The full list is in [what it does not guarantee](concepts/not-guaranteed.md).
