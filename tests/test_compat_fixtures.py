@@ -103,22 +103,20 @@ class CompatFixtures(unittest.TestCase):
         for rel, ns in times.items():
             os.utime(os.path.join(self.root, rel), ns=(ns, ns))
 
-    def shift_clock(self):
-        """Copy only: put the approval and the open launch inside the approval window, in that order."""
-        now = time.time()
-        paths = [os.path.join(self.state, "approvals", DIGEST + ".json")]
-        folder = os.path.join(self.state, "approval-instances", DIGEST)
-        paths += [os.path.join(folder, name) for name in os.listdir(folder)]
-        for path in paths:
-            record = read_json(path)
-            record["approved_at"] = now - 600
-            write_json(path, record)
+    def extend_window(self):
+        """Copy only: the fixture's approval is older than 24 hours by now, so widen the window in the copy's
+        gate.json instead of moving any time. The order the records name (approval, re-pin, launch) stays as written.
+        The open launch gets a fresh time, since the gate calls a launch record older than a day abandoned."""
+        gate_json = os.path.join(self.state, "gate.json")
+        config = read_json(gate_json)
+        config["approval_hours"] = 24 * 365 * 100
+        write_json(gate_json, config)
         folder = os.path.join(self.state, "launches")
         for name in os.listdir(folder):
             if name.endswith(".json"):
                 path = os.path.join(folder, name)
                 record = read_json(path)
-                record["ts"] = record["started"] = now - 60
+                record["ts"] = record["started"] = time.time() - 60
                 write_json(path, record)
 
     def env(self):
@@ -197,9 +195,8 @@ class CompatFixtures(unittest.TestCase):
         record = gate.read_approval(os.path.join(self.state, "approvals", DIGEST + ".json"))
         self.assertEqual(record["hash"], DIGEST)
         self.assertIn("scripts/01_select_samples.py", record["plan"])
-        self.shift_clock()
-        config = dict(gate.DEFAULTS, _notices=[])
-        active = gate.active_approvals(self.root, config)
+        self.extend_window()
+        active = gate.active_approvals(self.root, gate.load_config(self.root))
         self.assertEqual([r["hash"] for r in active], [DIGEST])
 
     def test_the_pending_plan_entries_are_shown_again_by_the_card_command(self):
@@ -222,7 +219,7 @@ class CompatFixtures(unittest.TestCase):
         self.assertIn("Execution record: 4 run(s), 0 failed, 0 unmatched", [i["title"] for i in data["items"]])
 
     def test_a_covered_run_is_allowed_under_the_old_approval(self):
-        self.shift_clock()
+        self.extend_window()
         event = {"tool_name": "Bash", "tool_input": {"command": "python3 " + SCRIPT_01}, "session_id": SESSION,
                  "hook_event_name": "PreToolUse"}
         self.assertIsNone(self.hook("tool", event))
@@ -232,7 +229,7 @@ class CompatFixtures(unittest.TestCase):
         self.assertEqual(reply["hookSpecificOutput"]["permissionDecision"], "deny")
 
     def test_the_post_hook_takes_the_open_launch(self):
-        self.shift_clock()
+        self.extend_window()
         launches = os.path.join(self.state, "launches")
         self.assertEqual([n for n in os.listdir(launches) if n.endswith(".json")], ["c33b151415adef2c.json"])
         before = len(self.receipts())

@@ -32,7 +32,7 @@ The state folder is saved as `project/state/`, because the repository's `.gitign
 
 ## What the test changes in its copy
 
-The copy gets the file times the receipts record, so size-and-time checks read the files as the session left them. The approval time and the open launch's time move to now, so the approval is inside its 24-hour window. The loop guard cache keys are absolute paths, so the copy rewrites them to its own root. The fixture files stay as written.
+The copy gets the file times the receipts record, so size-and-time checks read the files as the session left them. The copy's `gate.json` gets a very long `approval_hours`, so the approval is inside its window whatever the date, and the open launch gets a fresh time (the gate calls a launch older than a day abandoned). No other time moves, so the order of approval, re-pin and launch stays as written. The loop guard cache keys are absolute paths, so the copy rewrites them to its own root. The fixture files stay as written.
 
 ## Two edits made after the session
 
