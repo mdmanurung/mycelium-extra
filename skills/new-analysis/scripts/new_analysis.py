@@ -519,6 +519,13 @@ def contract_ids(path):
         return set()
 
 
+def source_data_note(panels, dest_rel):
+    """One line naming each panel's source-data table, for the plan's `Outputs:` line (verify then finds a producer)."""
+    tables = ", ".join("`{}/{}/source_data/{}.tsv`".format(dest_rel, PANELS_DIR, panel["id"]) for panel in panels)
+    return ("note: declare each panel's source-data table on the plan's `Outputs:` line, beside its figure, so verify "
+            "can name a producer for it: " + tables + ".")
+
+
 def add_panels(args, dest):
     """Retrofit a non-empty folder: write each missing manuscript file, keep every one that exists."""
     root = manuscript_root(dest)
@@ -545,6 +552,7 @@ def add_panels(args, dest):
             for panel in parse_panels(args.panels):
                 if panel["id"] not in known(os.path.join(dest, path)):
                     print("WARNING: {} not in kept {}".format(panel["id"], path))
+    print(source_data_note(parse_panels(args.panels), dest_rel))
     if args.dry_run:
         return 0
     for path in missing:
@@ -1606,6 +1614,8 @@ def scaffold(args):
     for link in data_links + code_links:
         print("  {} -> {}".format(link["rel"], link["value"]))
     print("note: " + env_note + ".")
+    if args.panels:
+        print(source_data_note(parse_panels(args.panels), dest_rel.replace(os.sep, "/")))
     for note in theme_notes:
         print("note: " + note)
     for wrapper in wrappers:
