@@ -92,8 +92,6 @@ a change before the run is reported.
 
 ## User Guide
 
-Each tier adds to the previous one; use only what your task needs.
-
 Five jobs, and the skills that serve each. The [jobs page](docs/concepts/jobs.md) maps all 35 skills.
 
 | Job | Skills | Guide |
@@ -104,7 +102,7 @@ Five jobs, and the skills that serve each. The [jobs page](docs/concepts/jobs.md
 | Leave a record | `analysis-report`, `new-analysis`, `handoff` | [Hand off](docs/guides/hand-off.md) |
 | Learn | `reflect`, `harden`, `glossary` | [Harden against repeats](docs/guides/harden-against-repeats.md) |
 
-The tiers below are the order to adopt the tools in.
+The tiers below are the order to adopt the tools in. Each tier adds to the previous one; use only what your task needs.
 
 | Tier | Tools | What you get |
 |---|---|---|

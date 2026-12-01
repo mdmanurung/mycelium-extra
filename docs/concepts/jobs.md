@@ -9,7 +9,7 @@ This page maps every skill, typed command and hook to the job it serves. The map
 | Job | The researcher's question | What the plugin shows or does | Guide |
 |---|---|---|---|
 | Decide | Which choices are mine, and what is the source of each? | Each consequential choice appears with its source before anything runs. | [Plan an analysis](../guides/plan-an-analysis.md) |
-| Check | Do the run and the claims match what I approved? | A plain comparison of plan, record and outputs. A gap is never shown as a pass. | [Verify and record provenance](../guides/verify-and-provenance.md) |
+| Check | Do the run and the claims match what I approved? | A plain comparison of plan, record and outputs. An unchecked item is shown as a gap. | [Verify and record provenance](../guides/verify-and-provenance.md) |
 | Stay oriented | Where does this analysis stand, and what changed? | Short cards and change reports built from files. | [Stay oriented](../guides/stay-oriented.md) |
 | Leave a record | Can a second reader follow this without me? | Provenance, reports, handoffs and a fixed layout. | [Hand off](../guides/hand-off.md) |
 | Learn | What went wrong before, and what did the agent assume? | Explanations on request; an accepted learning becomes a test. | [Harden against repeats](../guides/harden-against-repeats.md) |
@@ -24,7 +24,7 @@ Release reviews record each function's job beside its score on the seven promise
 
 ## Skills
 
-All 35 skills, one row each. "Control" means the skill is part of the mechanism and serves no job by itself. "Neither" means setup or maintenance that serves no decision, check or record.
+All 35 skills, one row each. "control-only" means the skill is part of the mechanism and serves no job by itself. "Neither" means setup or maintenance that serves no decision, check or record.
 
 | Skill | Job | What it shows or does |
 |---|---|---|
@@ -59,7 +59,7 @@ All 35 skills, one row each. "Control" means the skill is part of the mechanism 
 | `improve-structure` | Leave a record | Shows up to five candidates for how a folder is organised, and hands your pick to `grill`. |
 | `reflect` | Learn | Proposes learnings from a work stretch and records the ones you accept in `.living/learnings.md`. |
 | `harden` | Learn | Ships one learning's structural mitigation as a real test. |
-| `init` | Control | Turns the approval gate on in this repository. |
+| `init` | control-only | Turns the approval gate on in this repository. |
 | `repo-setup` | Neither | Sets up a new analysis repository or Python package. |
 | `setup-wizard` | Neither | Generates an interactive bash wizard for cluster setup steps only you can do. |
 | `skill-style` | Neither | Writes or audits documents an agent reads. A maintainer tool. |
@@ -75,10 +75,11 @@ Typed commands are the ones in [Commands](https://github.com/mdmanurung/mycelium
 | `freeze`, `approve freeze` | Check | The diff since approval, reviewed once before a reportable run. |
 | `allow explore`, `stop explore` | Decide | Keeps exploration apart from results. |
 | `send packet` | Decide | Consent to send one review packet. |
+| `approve <number>` | Decide | Answers the comprehension question when `checkpoint_steps` is set in `gate.json`; off by default. |
 | `focus`, `where` | Stay oriented | Name the analysis; show its card. |
 | `hints on`, `hints off` | Stay oriented | One-line suggestions of the next command. |
-| `confirm write` | Control | Consent record for one write; opt-in. |
-| `gate off`, `gate on`, `/goal` | Control | Switch the mechanism. |
+| `confirm write` | control-only | Consent record for one write; opt-in. |
+| `gate off`, `gate on`, `/goal` | control-only | Switch the mechanism. |
 
 ## Hooks
 
@@ -86,13 +87,13 @@ Typed commands are the ones in [Commands](https://github.com/mdmanurung/mycelium
 |---|---|---|
 | `gate.py` prompt event | Decide, Stay oriented | Reads typed approvals; answers `card`, `where` and `focus`. |
 | `gate.py` stop event | Decide | Shows the card and pins the `Inputs:` files. |
-| `gate.py` tool event (deny) | Control, serves Decide | Denies a covered run that no approval names, of the command forms it reads. The deny message names the missing approval. |
+| `gate.py` tool event (deny) | control, serves Decide | Denies a covered run that no approval names, of the command forms it reads. The deny message names the missing approval. |
 | `gate.py` post event | Check | Writes receipts for `verify` and a re-pin notice when a reviewed script changed. |
 | `whereami.py`, `focus.py` | Stay oriented | Build the `where` card and the focus line. |
 | `resume_run.py` | Stay oriented | The handoff chain. |
 | `evidence.py`, `provenance.py` | Leave a record | Portable evidence handoff and verify bundles. |
 | `analysis_paths.py` | Leave a record | One reader for the analysis layout. |
 | `validation.py` | Check | Validation bindings; records who defined a check. |
-| `loop_guard.py` | Control | Guards frozen branches and the evaluator under `iterate`; off by default. |
-| `confirm_write.py` | Control | Opt-in write consent. |
-| `shellwords.py`, `plantable.py`, `stateio.py`, `gate_run.py`, `py.sh`, `mxpy` | Control | Parsing, state and loading. |
+| `loop_guard.py` | control-only | Guards frozen branches and the evaluator under `iterate`; off by default. |
+| `confirm_write.py` | control-only | Opt-in write consent. |
+| `shellwords.py`, `plantable.py`, `stateio.py`, `gate_run.py`, `py.sh`, `mxpy` | control-only | Parsing, state and loading. |

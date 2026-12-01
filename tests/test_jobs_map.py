@@ -62,6 +62,13 @@ class JobsMap(unittest.TestCase):
             with self.subTest(page=rel):
                 self.assertIn(SENTENCE_U, " ".join(read(rel).split()))
 
+    def test_jobs_page_wording(self):
+        page = read(JOBS)
+        self.assertIn("| `approve <number>` | Decide |", page)
+        self.assertIn("An unchecked item is shown as a gap.", page)
+        self.assertNotIn("never shown as a pass", page)
+        self.assertNotIn("| Control |", page)
+
 
 if __name__ == "__main__":
     unittest.main()
