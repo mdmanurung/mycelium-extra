@@ -956,20 +956,38 @@ def info_flag_only(head, args):
 
 
 DRY_RUN_TOKEN = re.compile(r"^-[pnrkqFfTa]*n[pnrkqFfTa]*$")  # the `-n` forms skills/new-analysis/templates/run.sh reads
+ENV_ASSIGNMENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
+UNRESOLVED = re.compile(r"[$`*?\[{]")  # `$X`, `${X}`, `$(...)`, backticks, globs, loop variables, find's `{}`
+SHELL_OPTIONS = re.compile(r"^-[euxvEB]+$")  # bash/sh options that leave the script it runs unchanged
+
+
+def dry_run_flag(args):
+    """Whether a dry-run token stands among the arguments; after `--` a `-n` is a target, not the flag."""
+    if "--" in args:
+        args = args[:args.index("--")]
+    return any(DRY_RUN_TOKEN.match(t) for t in args)
 
 
 def dry_run_segment(label, paths, tokens, run_cwd, root, config):
-    """Whether a gated segment is a `-n` dry run the gate lets pass without a plan (UD-10): `snakemake` with a
-    dry-run token after its command word, or one `run.sh` (direct, or the first operand of `bash`/`sh`) with a
-    dry-run token after the script path. A wrapper's own `-n` (`srun -n 4 snakemake`) and bash's own `-n`
+    """Whether a gated segment is a true `-n` dry run the gate lets pass without a plan (UD-10): `snakemake`
+    (the program, not a repo script of that name) with a dry-run token after its command word, or one `run.sh`
+    (direct, or the first operand of a plain `bash`/`sh`) with a dry-run token after the script path. These
+    never pass (the user closed them on 2026-12-01): an environment assignment before the command (run.sh
+    execs `${SNAKEMAKE:-snakemake}`), a bash/sh option other than a plain one, and any token holding an
+    expansion or glob that cannot be resolved. A wrapper's own `-n` (`srun -n 4 snakemake`) and bash's own `-n`
     (`bash -n run.sh`) do not count. `--dry-run` and `--dryrun` are not dry-run tokens here."""
-    if isinstance(run_cwd, UnknownFolder):
+    if isinstance(run_cwd, UnknownFolder) or any(UNRESOLVED.search(t) for t in tokens):
         return False
     if label == "snakemake":
-        return any(DRY_RUN_TOKEN.match(t) for t in after_word(tokens, "snakemake"))
+        words = [j for j, t in enumerate(tokens) if os.path.basename(t) == "snakemake"]
+        if not words or tokens[words[0]] != "snakemake" or any(ENV_ASSIGNMENT.match(t) for t in tokens[:words[0]]):
+            return False
+        return dry_run_flag(tokens[words[0] + 1:])
     if len(paths) != 1 or os.path.basename(paths[0]) != "run.sh":
         return False
     plain = command_words(tokens)
+    if any(ENV_ASSIGNMENT.match(t) for t in tokens[:len(tokens) - len(plain)]):
+        return False
     if os.path.basename(plain[0]) == "run.sh":
         rest = plain[1:]
     elif os.path.basename(plain[0]) in ("bash", "sh") and label in ("bash", "sh"):
@@ -980,12 +998,12 @@ def dry_run_segment(label, paths, tokens, run_cwd, root, config):
             options.append(token)
         else:
             return False
-        if os.path.basename(token) != "run.sh" or not all(re.match(r"^-[a-bd-zA-Z]+$", o) for o in options):
-            return False  # `bash -c`, `bash -o pipefail run.sh`: not read
+        if os.path.basename(token) != "run.sh" or not all(SHELL_OPTIONS.match(o) for o in options):
+            return False  # `bash -s`, `bash -c`, `bash -n`, `bash -o pipefail run.sh`: not read as a plain run
         rest = plain[k + 1:]
     else:
         return False
-    return any(DRY_RUN_TOKEN.match(t) for t in rest)
+    return dry_run_flag(rest)
 
 
 def single_shell_command(command, root, cwd, config):
