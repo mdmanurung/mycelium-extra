@@ -6,7 +6,7 @@ You can use Extra in an ordinary repository. Add
 [Mycelium](https://github.com/arjunrajlaboratory/mycelium) when you want its
 project memory, analysis conventions, code review, and reports.
 
-**Tested with Mycelium 0.9.x (last checked against 0.9.3).** Extra's hook and file checks (for example, that a
+**Tested with Mycelium 0.9.3 and 0.11.0 (checked 2026-12-01).** Extra's hook and file checks (for example, that a
 script piped through stdin is not counted as a post-action run, and that `Status` in
 `decisions.md` is read as body text) were checked against those versions. `/mycelium-extra:init`
 reads the version that `.mycelium/plugin-root` points at and prints one line when it is another
@@ -85,8 +85,8 @@ status through Mycelium's normal memory updates.
 This is everything the shipped code reads, plus what its skills tell the agent to
 read. Upstream paths are in [Mycelium](https://github.com/arjunrajlaboratory/mycelium)
 (checked at commit `8f8b167`, plugin version 0.9.1; the versions in this guide are
-two different checks: the 0.9.x line is the one Extra's hooks are tested against
-(0.9.3 for the run detector), and 0.9.1 is the upstream the lineage format and this
+two different checks: 0.9.3 and 0.11.0 are the versions Extra's hooks are tested against
+(`tests/test_mycelium_integration.py` with `MYCELIUM_UPSTREAM`), and 0.9.1 is the upstream the lineage format and this
 table were read from; the fixture project follows 0.8.1). Extra never imports Mycelium's code, and the one
 place it runs any is `idea`, which calls Mycelium's `upsert_table_row.py` as a
 subprocess; the one test that imports it,

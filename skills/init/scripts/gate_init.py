@@ -26,7 +26,7 @@ import sys
 import tempfile
 
 STATE_DIR = ".mycelium-extra"
-TESTED_MYCELIUM = ("0.6.0", "0.7.2")  # the versions whose hooks and files the docs were checked against
+TESTED_MYCELIUM = ("0.9.3", "0.11.0")  # the versions whose hooks and files the docs were checked against
 IGNORE_LINE = STATE_DIR + "/"
 ARTIFACT_DIR = ".mycelium-extra-artifacts"  # outside STATE_DIR: the gate denies agent writes there
 # Every key gate.json reads, with the default the gate uses. gate_init runs from stdin and cannot import

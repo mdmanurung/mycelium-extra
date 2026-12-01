@@ -115,7 +115,7 @@ Keep the Extra marker in the record. Use the lucid-writer marker only in the del
 
 ## With Mycelium
 
-Mycelium is optional. Extra is tested against Mycelium 0.9.x and complements it: it writes no file under `.living/` and none of Mycelium's own files.
+Mycelium is optional. Extra is tested against Mycelium 0.9.3 and 0.11.0 and complements it: it writes no file under `.living/` and none of Mycelium's own files.
 
 Mycelium 0.9.x adopted four skills that began in Extra: grill planning, decision-status, harden and data-contract-check. Extra's versions are the gated ones, because they tie to the approval gate and its plan hash. Use Extra's when you want the gate to check the result. See [Mycelium integration](mycelium-integration.md).
 

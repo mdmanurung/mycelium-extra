@@ -6,6 +6,9 @@ All notable changes to mycelium-extra are listed here, newest first. The format 
 
 ### Fixed
 
+- Gate: Mycelium 0.10+ runs its helpers as `python3 "$(cat .mycelium/plugin-root)/skills/..."`. The gate reads that pointer and treats a plugin folder outside the repository like `${CLAUDE_PLUGIN_ROOT}`, so Mycelium's once-per-session `setup_workflow.py status` is no longer denied. A missing, relative or in-repository pointer is still read as an unresolved expansion.
+- `where` no longer lists Mycelium 0.11's `numbers.json.lock` and `outputs/access.json` as loose files.
+- Tested Mycelium versions are now 0.9.3 and 0.11.0 (`TESTED_MYCELIUM`, installation and integration docs); the coexistence test uses Mycelium 0.11's `last-session.md` headings.
 - Tests: the test runner triples the hooks' watchdog limits through `MYCELIUM_EXTRA_TEST_HOOK_SCALE`, so `LauncherTest` and ablation A-10 no longer fail on a loaded machine. Real hook limits are unchanged.
 
 ## [1.0.0-rc.1] - 2026-12-01
