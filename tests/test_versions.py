@@ -27,6 +27,7 @@ def find_version_mismatch(root):
         ".claude-plugin/marketplace.json":
             json.loads(read(".claude-plugin/marketplace.json", root))["metadata"]["version"],
         "opencode/package.json": json.loads(read("opencode/package.json", root))["version"],
+        "CITATION.cff": re.search(r"^version:\s*\"?([^\s\"#]+)", read("CITATION.cff", root), re.M).group(1),
         # a `## [Unreleased]` heading has no digit first, so the pattern skips it
         "CHANGELOG.md": re.search(r"^## \[(\d[^\]]*)\]", read("CHANGELOG.md", root), re.M).group(1),
     }
@@ -45,7 +46,7 @@ class VersionsTest(unittest.TestCase):
 
     def test_a_planted_version_mismatch_fails_and_names_the_file(self):
         names = (".claude-plugin/plugin.json", ".codex-plugin/plugin.json", ".claude-plugin/marketplace.json",
-                 "opencode/package.json", "CHANGELOG.md")
+                 "opencode/package.json", "CITATION.cff", "CHANGELOG.md")
         with tempfile.TemporaryDirectory() as root:
             for rel in names:
                 os.makedirs(os.path.dirname(os.path.join(root, rel)), exist_ok=True)
@@ -60,9 +61,32 @@ class VersionsTest(unittest.TestCase):
             self.assertGreater(len(set(versions.values())), 1)
             self.assertEqual(odd, [".codex-plugin/plugin.json"])
 
+    def test_a_pre_release_version_is_accepted(self):
+        names = (".claude-plugin/plugin.json", ".codex-plugin/plugin.json", ".claude-plugin/marketplace.json",
+                 "opencode/package.json", "CITATION.cff", "CHANGELOG.md")
+        current = find_version_mismatch(REPO)[0]["CITATION.cff"]
+        with tempfile.TemporaryDirectory() as root:
+            for rel in names:
+                os.makedirs(os.path.dirname(os.path.join(root, rel)) or root, exist_ok=True)
+                text = read(rel, REPO)
+                if rel == "CHANGELOG.md":
+                    text = "## [1.0.0-rc.1] - 2026-12-01\n\n" + text
+                else:
+                    text = text.replace(current, "1.0.0-rc.1")
+                with open(os.path.join(root, rel), "w", encoding="utf-8") as handle:
+                    handle.write(text)
+            versions, odd = find_version_mismatch(root)
+            self.assertEqual(set(versions.values()), {"1.0.0-rc.1"}, versions)
+            self.assertEqual(odd, [])
+            # red case: one file keeps the old version and is named
+            path = os.path.join(root, "CITATION.cff")
+            with open(path, "w", encoding="utf-8") as handle:
+                handle.write(read("CITATION.cff", REPO))
+            self.assertEqual(find_version_mismatch(root)[1], ["CITATION.cff"])
+
     def test_the_changelog_pattern_skips_an_unreleased_heading(self):
         names = (".claude-plugin/plugin.json", ".codex-plugin/plugin.json", ".claude-plugin/marketplace.json",
-                 "opencode/package.json", "CHANGELOG.md")
+                 "opencode/package.json", "CITATION.cff", "CHANGELOG.md")
         with tempfile.TemporaryDirectory() as root:
             for rel in names:
                 os.makedirs(os.path.dirname(os.path.join(root, rel)), exist_ok=True)

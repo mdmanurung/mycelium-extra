@@ -4,6 +4,7 @@ Runs tests/run_suite.py on a temporary mini-suite of three tiny test files and c
 sharding by class, exit codes, failure tails, --only, --list and the timings file.
 """
 
+import importlib.util
 import json
 import os
 import shutil
@@ -171,6 +172,111 @@ class RunSuiteTest(unittest.TestCase):
             except OSError:
                 pass
         self.assertFalse(alive, "the sleep grandchild survived the timeout")
+
+
+def load_runner():
+    spec = importlib.util.spec_from_file_location("run_suite_under_test", RUNNER)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+class ReleaseTest(unittest.TestCase):
+    """The release stage: version agreement, the tag, and the verdict file."""
+
+    FILES = (".claude-plugin/plugin.json", ".codex-plugin/plugin.json", ".claude-plugin/marketplace.json",
+             "opencode/package.json", "CITATION.cff", "CHANGELOG.md")
+
+    def setUp(self):
+        self.runner = load_runner()
+        self.root = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.root)
+        repo = os.path.dirname(os.path.dirname(RUNNER))
+        for rel in self.FILES:
+            os.makedirs(os.path.dirname(os.path.join(self.root, rel)) or self.root, exist_ok=True)
+            shutil.copy(os.path.join(repo, rel), os.path.join(self.root, rel))
+        self.version = self.runner.release_versions(self.root)["CITATION.cff"]
+
+    def statuses(self, tag):
+        version, tag, checks = self.runner.release_checks(self.root, tag)
+        return {check["name"]: check for check in checks}
+
+    def test_a_consistent_copy_passes_every_check(self):
+        checks = self.statuses("v" + self.version)
+        self.assertEqual({name: c["status"] for name, c in checks.items()},
+                         {"versions-agree": "pass", "changelog-heading": "pass", "tag": "pass"})
+
+    def test_a_planted_version_mismatch_fails_and_names_the_file(self):
+        path = os.path.join(self.root, "opencode/package.json")
+        with open(path, encoding="utf-8") as handle:
+            manifest = json.load(handle)
+        manifest["version"] = "0.0.1-planted"
+        with open(path, "w", encoding="utf-8") as handle:
+            json.dump(manifest, handle)
+        check = self.statuses("v" + self.version)["versions-agree"]
+        self.assertEqual(check["status"], "fail")
+        self.assertIn("opencode/package.json", check["detail"])
+
+    def test_a_citation_file_with_another_version_is_named(self):
+        path = os.path.join(self.root, "CITATION.cff")
+        with open(path, encoding="utf-8") as handle:
+            text = handle.read()
+        with open(path, "w", encoding="utf-8") as handle:
+            handle.write(text.replace("version: " + self.version, "version: 9.9.9", 1))
+        check = self.statuses("v" + self.version)["versions-agree"]
+        self.assertEqual(check["status"], "fail")
+        self.assertIn("CITATION.cff", check["detail"])
+
+    def test_a_changelog_heading_for_another_version_fails(self):
+        path = os.path.join(self.root, "CHANGELOG.md")
+        with open(path, encoding="utf-8") as handle:
+            text = handle.read()
+        with open(path, "w", encoding="utf-8") as handle:
+            handle.write("## [9.9.9] - 2026-01-01\n\n" + text)
+        self.assertEqual(self.statuses("v" + self.version)["changelog-heading"]["status"], "fail")
+
+    def test_a_wrong_tag_fails_and_names_the_tag(self):
+        check = self.statuses("v0.0.1")["tag"]
+        self.assertEqual(check["status"], "fail")
+        self.assertIn("v0.0.1", check["detail"])
+
+    def test_no_tag_is_not_checked(self):
+        # the temp copy has no repository history, so no tag is found
+        self.assertEqual(self.statuses(None)["tag"]["status"], "not_checked")
+
+    def test_the_verdict_has_schema_version_1_and_passes_only_with_a_suite_run(self):
+        good = self.runner.release_verdict(self.root, "v" + self.version, {"passed": 5, "failed": 0})
+        self.assertEqual(good["schema_version"], 1)
+        self.assertEqual(good["kind"], "release-verdict")
+        self.assertEqual(good["written_by"], "tests/run_suite.py")
+        self.assertEqual(good["verdict"], "pass")
+        failing = self.runner.release_verdict(self.root, "v" + self.version, {"passed": 5, "failed": 1})
+        self.assertEqual(failing["verdict"], "fail")
+        no_tag = self.runner.release_verdict(self.root, None, {"passed": 5, "failed": 0})
+        self.assertEqual(no_tag["verdict"], "fail")
+
+    def test_a_skipped_suite_is_never_pass(self):
+        verdict = self.runner.release_verdict(self.root, "v" + self.version, "skipped")
+        self.assertEqual(verdict["suite"], "skipped")
+        self.assertEqual(verdict["verdict"], "fail")
+
+    def test_the_command_writes_the_file_and_exits_non_zero_on_a_skipped_suite(self):
+        out_path = os.path.join(self.root, "verdict.json")
+        proc = subprocess.run(
+            [sys.executable, RUNNER, "release", "--root", self.root, "--skip-suite",
+             "--tag", "v" + self.version, "--verdict", out_path],
+            stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        self.assertEqual(proc.returncode, 1, proc.stdout.decode())
+        with open(out_path, encoding="utf-8") as handle:
+            data = json.load(handle)
+        self.assertEqual(data["schema_version"], 1)
+        self.assertEqual(data["suite"], "skipped")
+        self.assertEqual(data["verdict"], "fail")
+
+    def test_list_shows_the_release_stage_and_all_does_not_run_it(self):
+        proc = subprocess.run([sys.executable, RUNNER, "--list"], stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        self.assertIn("release", proc.stdout.decode())
+        self.assertNotIn("release", self.runner.STAGES)
 
 
 if __name__ == "__main__":
