@@ -34,7 +34,7 @@ WIDTH = 46
 SCRIPT = re.compile(r"^(\d{2}[a-z]?_[^.]+)\.(?:marimo\.py|R|r|py|qmd|Rmd|rmd|ipynb|jl)$")
 OPEN_STATUS = ("todo", "in progress", "blocked")
 CLOSED_STATUS = ("done", "closed", "complete", "cancel", "drop", "reject", "wontfix", "wont", "won't", "resolved")
-LOOSE_OK = ("numbers.json",)  # a file Mycelium's register_value writes directly in outputs/
+LOOSE_OK = ("numbers.json", "numbers.json.lock", "access.json")  # Mycelium writes these directly in outputs/
 VERB = re.compile(r"^\s*where(?:\s+am\s+i)?(?:\s+(short|all))?\s*[?.!]?\s*$", re.IGNORECASE)
 
 
@@ -322,8 +322,8 @@ def numbers_leftovers(folder, entry):
 
 
 def loose_outputs(folder):
-    """Names of files directly in `outputs/` when `outputs/.layout` marks the steps layout (`numbers.json` is
-    Mycelium's own and is fine). Steps write `outputs/<stem>/`; Mycelium's habit is flat files here."""
+    """Names of files directly in `outputs/` when `outputs/.layout` marks the steps layout (Mycelium's own
+    `numbers.json`, its lock and `access.json` are fine). Steps write `outputs/<stem>/`; Mycelium's habit is flat files here."""
     top = os.path.join(folder, "outputs")
     if not ap.layout_marker(top):
         return []
