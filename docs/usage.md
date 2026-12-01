@@ -13,6 +13,20 @@
 
 Each tier builds on the previous one. These are workflow choices, not settings, prices or measures of research quality.
 
+## Jobs
+
+Five jobs, and the skills that serve each. The [jobs page](concepts/jobs.md) maps all 35 skills.
+
+| Job | Skills | Guide |
+|---|---|---|
+| Decide | `grill`, `plan-review`, `decision-status` | [Plan an analysis](guides/plan-an-analysis.md) |
+| Check | `verify`, `track-changes`, `plot-first` | [Verify and record provenance](guides/verify-and-provenance.md) |
+| Stay oriented | `where`, `focus`, `handoff` | [Stay oriented](guides/stay-oriented.md) |
+| Leave a record | `analysis-report`, `new-analysis`, `handoff` | [Hand off](guides/hand-off.md) |
+| Learn | `reflect`, `harden`, `glossary` | [Harden against repeats](guides/harden-against-repeats.md) |
+
+The tiers below are the order to adopt the tools in.
+
 ## Tier 1: Plan
 
 ```text
