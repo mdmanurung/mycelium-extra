@@ -14,8 +14,8 @@ import os
 import re
 import sys
 
-if sys.version_info < (3, 9):
-    sys.exit("{}: running Python {}.{}.{}; use Python 3.9 or later (for example python3.12).".format(
+if sys.version_info < (3, 12):
+    sys.exit("{}: running Python {}.{}.{}; use Python 3.12 or later (for example python3.12).".format(
         os.path.basename(__file__), *sys.version_info[:3]))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import harness
@@ -27,7 +27,7 @@ HEAD = """# A worked example
 
 [Back to the usage tiers](usage.md)
 
-One session on the fixture project (`tests/fixtures/mycelium-project`): plan, approve, run, verify. Every output block below is what the hooks and `verify` printed in a real run on {date}, at version {version}. The two exceptions are the plan, which is written by hand because the model writes it in a real session (the file is `tests/e2e/plans/baseline_plan.md`), and Mycelium's lineage manifest, which the test harness writes where Mycelium's own hook would. Regenerate with Python 3.9 or later (for example `python3.12 tests/e2e/make_example.py`; see the top of that file for the tools it needs) when an output format changes.
+One session on the fixture project (`tests/fixtures/mycelium-project`): plan, approve, run, verify. Every output block below is what the hooks and `verify` printed in a real run on {date}, at version {version}. The two exceptions are the plan, which is written by hand because the model writes it in a real session (the file is `tests/e2e/plans/baseline_plan.md`), and Mycelium's lineage manifest, which the test harness writes where Mycelium's own hook would. Regenerate with Python 3.12 or later (for example `python3.12 tests/e2e/make_example.py`; see the top of that file for the tools it needs) when an output format changes.
 
 """
 

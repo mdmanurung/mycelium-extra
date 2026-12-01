@@ -328,8 +328,8 @@ def find_tools():
 
 
 def main():
-    if sys.version_info < (3, 9):
-        print("FAILED at stage tools: run with python3.9 or later, not " + sys.version.split()[0])
+    if sys.version_info < (3, 12):
+        print("FAILED at stage tools: run with python3.12 or later, not " + sys.version.split()[0])
         return 1
     tools, missing = find_tools()
     if missing:

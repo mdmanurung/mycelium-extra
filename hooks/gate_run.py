@@ -290,7 +290,7 @@ def run(argv):
     except Exception:
         pass  # an unreadable event: gate.py fails open and says so
     # Everything up to here stays parseable by Python 3.6, so an old interpreter is reported, not a SyntaxError.
-    if sys.version_info < (3, 9):
+    if sys.version_info < (3, 12):
         try:
             decoded = json.loads(text)
         except Exception:
@@ -309,7 +309,7 @@ def run(argv):
             if child.returncode == 0:  # its reply stands, including its own report if py.sh found nothing newer
                 sys.stdout.write(child.stdout.decode("utf-8", "replace"))
                 return 0
-        raise RuntimeError("mycelium-extra needs Python 3.9 or later, but the hook ran {} {}; install python3.9 "
+        raise RuntimeError("mycelium-extra needs Python 3.12 or later, but the hook ran {} {}; install python3.12 "
                            "or later, or set MYCELIUM_EXTRA_PYTHON".format(sys.executable, sys.version.split()[0]))
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     # Host payload decoding belongs at the launcher boundary.
