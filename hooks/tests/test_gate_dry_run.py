@@ -47,6 +47,31 @@ DENIED = [
     "source analysis/x/run.sh -n",
     ". analysis/x/run.sh -n",
     "nohup bash analysis/x/run.sh -n",
+    # user decision 2026-12-01 ("close all of them"): only a true dry run passes with no plan
+    'SNAKEMAKE="python analysis/x.py" bash analysis/x/run.sh -n',  # run.sh execs ${SNAKEMAKE:-snakemake}
+    "FOO=1 bash analysis/x/run.sh -n",
+    "FOO=1 analysis/x/run.sh -n",
+    "PATH=/tmp/bin snakemake -n",
+    "env PATH=/tmp/bin snakemake -n",
+    "analysis/x/snakemake -n",  # a repo script that is named snakemake
+    "./snakemake -n",
+    "bash -s analysis/x/run.sh -n",  # bash reads stdin and does not run run.sh
+    "bash -xs analysis/x/run.sh -n",
+    "bash -c analysis/x/run.sh -n",
+    "bash -n analysis/x/run.sh -n",
+    "bash -o pipefail analysis/x/run.sh -n",
+    "snakemake -- -n",  # after `--` the token is a target
+    "bash $X/run.sh -n",  # unresolved expansions in a path or argument
+    "bash ${X}/run.sh -n",
+    "bash $(echo analysis/x)/run.sh -n",
+    "bash `echo analysis/x`/run.sh -n",
+    "bash analysis/*/run.sh -n",
+    "for f in analysis/*/; do bash $f/run.sh -n; done",
+    "snakemake -n -s $X/Snakefile",
+    "snakemake -n -s analysis/*/Snakefile",
+    "snakemake -n --config a=$X",
+    "snakemake -n $(cat targets)",
+    "cd $DIR && bash run.sh -n",
 ]
 # `bash -n run.sh` is bash's own no-exec flag, before the path. The base gate (0f2434e) denied it; pinned.
 BASE_DECISION_BASH_N = True  # denied
@@ -105,11 +130,13 @@ class DryRunTest(unittest.TestCase):
 
     def test_a_dry_run_passes_without_a_plan(self):
         for command in PASSES:
-            self.assertFalse(self.denied(self.bash(command)), command)
+            with self.subTest(command=command):
+                self.assertFalse(self.denied(self.bash(command)), command)
 
     def test_other_runs_stay_denied(self):
         for command in DENIED:
-            self.assertTrue(self.denied(self.bash(command)), command)
+            with self.subTest(command=command):
+                self.assertTrue(self.denied(self.bash(command)), command)
 
     def test_bash_own_n_flag_keeps_the_base_decision(self):
         self.assertEqual(self.denied(self.bash("bash -n analysis/x/run.sh")), BASE_DECISION_BASH_N)
