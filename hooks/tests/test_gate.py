@@ -87,8 +87,7 @@ class GateTest(unittest.TestCase):
             "python -W ignore analysis/x.py",
             "source analysis/env.sh",
             ". analysis/env.sh",
-            "snakemake -n",  # a Snakefile is Python: a dry run still runs its top-level code
-            "bash analysis/x/run.sh -n",
+            # `snakemake -n` and `bash analysis/x/run.sh -n` pass without a plan (UD-10): see test_gate_dry_run.py
             "python3 -c \"exec(open('analysis/x.py').read())\"",
             "python3 -c \"import sys; sys.path.insert(0, 'analysis/lib'); import fit\"",
             # a heredoc into a non-shell runner is that runner's inline code, as with -c (R2a F1)

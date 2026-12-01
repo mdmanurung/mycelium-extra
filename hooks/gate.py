@@ -954,6 +954,39 @@ def info_flag_only(head, args):
                 or head == "bash" and args in (["--version"], ["--help"]))
 
 
+DRY_RUN_TOKEN = re.compile(r"^-[pnrkqFfTa]*n[pnrkqFfTa]*$")  # the `-n` forms skills/new-analysis/templates/run.sh reads
+
+
+def dry_run_segment(label, paths, tokens, run_cwd, root, config):
+    """Whether a gated segment is a `-n` dry run the gate lets pass without a plan (UD-10): `snakemake` with a
+    dry-run token after its command word, or one `run.sh` (direct, or the first operand of `bash`/`sh`) with a
+    dry-run token after the script path. A wrapper's own `-n` (`srun -n 4 snakemake`) and bash's own `-n`
+    (`bash -n run.sh`) do not count. `--dry-run` and `--dryrun` are not dry-run tokens here."""
+    if isinstance(run_cwd, UnknownFolder):
+        return False
+    if label == "snakemake":
+        return any(DRY_RUN_TOKEN.match(t) for t in after_word(tokens, "snakemake"))
+    if len(paths) != 1 or os.path.basename(paths[0]) != "run.sh":
+        return False
+    plain = command_words(tokens)
+    if os.path.basename(plain[0]) == "run.sh":
+        rest = plain[1:]
+    elif os.path.basename(plain[0]) in ("bash", "sh") and label in ("bash", "sh"):
+        options = []
+        for k, token in enumerate(plain[1:], 1):
+            if not token.startswith("-"):
+                break
+            options.append(token)
+        else:
+            return False
+        if os.path.basename(token) != "run.sh" or not all(re.match(r"^-[a-bd-zA-Z]+$", o) for o in options):
+            return False  # `bash -c`, `bash -o pipefail run.sh`: not read
+        rest = plain[k + 1:]
+    else:
+        return False
+    return any(DRY_RUN_TOKEN.match(t) for t in rest)
+
+
 def single_shell_command(command, root, cwd, config):
     """Whether the shell's status and output belong to one command, including shell wrappers."""
     while True:
@@ -3714,6 +3747,8 @@ def on_tool(event, root, config):
         if wrapped:  # one plan must name sbatch and what its --wrap payload runs, as the receipt requires
             records = [r for r in records if names_all(root, r, wrapped)]
         if not records:
+            if dry_run_segment(label, paths, tokens, run_cwd, root, config):
+                continue  # a `-n` dry run needs no plan (UD-10); a covered one takes the path below
             blocked.append((label, paths))
             if wrapped:
                 wrap_blocked.append(wrapped)
