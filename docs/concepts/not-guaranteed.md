@@ -29,6 +29,8 @@ A run of this kind is not denied and leaves no receipt. The hooks fire only on t
 
 Runner operands that are a shell expansion (`python3 $f`, a loop variable, `$(...)`, find's `{}`) are denied rather than traced, so write script paths literally. The current list is in [Forms the gate does not trace](https://github.com/mdmanurung/mycelium-extra/blob/main/docs/reference/gate.md#forms-the-gate-does-not-trace).
 
+A `run.sh` that does real work when given `-n` runs without a plan and is not checked: a `-n` dry run passes the gate.
+
 State written in ways the gate cannot read is not caught. Some removals of the `.mycelium-extra/` folder (for example `git clean -fd` while it is untracked and not ignored, or a script that deletes it) are not seen. A gate whose `gate.json` is gone is off and says nothing; `verify` then reports the plan's runs as unrecorded, which is a gap.
 
 A host that never runs the hook cannot be controlled by it. A gate that fails open (the default) says so and logs it; set `"on_error": "deny"` if you prefer it to block.

@@ -1,7 +1,7 @@
 """mycelium-extra plan-approval gate for Claude Code, Codex, and OpenCode hooks.
 
 Usage (from hooks/hooks.json): gate.py stop | prompt | tool | post
-Reads the hook JSON on stdin. Stdlib-only; runs on Python 3.9+.
+Reads the hook JSON on stdin. Stdlib-only; runs on Python 3.12+.
 
 Active only in a repository with .mycelium-extra/gate.json. It never emits
 "allow": a command passes by the hook staying silent, so the user's own
