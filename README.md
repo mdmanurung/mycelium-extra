@@ -4,7 +4,11 @@ Docs site, three pages: [Start here](index.md), [Walkthrough](docs/walkthrough.m
 
 ## Introduction
 
-**Plan an analysis. Approve what runs. Check the execution record.**
+**Mycelium Extra keeps analysis decisions with the researcher.**
+
+Before a run it shows each consequential choice with its source. After a run it shows where the record departs from the approved plan, and it shows an unchecked item as a gap.
+
+Whether researchers decide better or faster with it was not tested.
 
 Mycelium Extra reads your repository, helps you make a sourced plan, and can
 check covered runs against that plan. The approval gate denies a covered run
@@ -53,7 +57,7 @@ read and say so.
 
 ## Installation
 
-Pick your host; full steps, updates, and requirements (Python 3.9 or later) are in
+Pick your host; full steps, updates, and requirements (Python 3.12 or later) are in
 [Installation](docs/installation.md).
 
 ```bash
@@ -88,7 +92,17 @@ a change before the run is reported.
 
 ## User Guide
 
-Each tier adds to the previous one; use only what your task needs.
+Five jobs, and the skills that serve each. The [jobs page](docs/concepts/jobs.md) maps all 35 skills.
+
+| Job | Skills | Guide |
+|---|---|---|
+| Decide | `grill`, `plan-review`, `decision-status` | [Plan an analysis](docs/guides/plan-an-analysis.md) |
+| Check | `verify`, `track-changes`, `plot-first` | [Verify and record provenance](docs/guides/verify-and-provenance.md) |
+| Stay oriented | `where`, `focus`, `handoff` | [Stay oriented](docs/guides/stay-oriented.md) |
+| Leave a record | `analysis-report`, `new-analysis`, `handoff` | [Hand off](docs/guides/hand-off.md) |
+| Learn | `reflect`, `harden`, `glossary` | [Harden against repeats](docs/guides/harden-against-repeats.md) |
+
+The tiers below are the order to adopt the tools in. Each tier adds to the previous one; use only what your task needs.
 
 | Tier | Tools | What you get |
 |---|---|---|
@@ -191,6 +205,14 @@ include a portable evidence-handoff JSON. See [Journal and checkpoints](docs/foc
 - **Development:** [Development](docs/development.md) (tests, release steps), and
   [Decisions](docs/decisions.md) (choices that still bind, and dead ends not to redo).
 - The [documentation website](https://mdmanurung.github.io/mycelium-extra/).
+
+## Citation
+
+Citation metadata is in `CITATION.cff`. DOI: `TODO-DOI`.
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## License
 

@@ -2,7 +2,7 @@
 
 This page follows one analysis from question to checked result. The data are **simulated with known truth**, so you can see whether the plugin and the analysis got it right. The fixture is `tests/fixtures/mycelium-project/`: 12 donors, vaccine against placebo, day 0 and day 28, 60 genes. One donor also has a rerun library. Eight interferon (IFN) genes are set to rise 4-fold in the vaccine arm, and nothing else changes (`tests/e2e/expected/truth.json`).
 
-Real tool output below comes from a replay of this session. Long output is trimmed with "…". New to the plugin? Start at [Start here](../index.md).
+The page shows what the plugin shows the researcher at each step. Whether researchers decide better or faster with it was not tested. Real tool output below comes from a replay of this session. Long output is trimmed with "…". New to the plugin? Start at [Start here](../index.md).
 
 ## The question
 
@@ -152,7 +152,7 @@ After the check, two commands record the work. `/mycelium-extra:analysis-report`
 
 ## Try it yourself
 
-Redraw every figure and number on this site from the fixture. It needs any Python 3.9 or later, here `python3.12`:
+Redraw every figure and number on this site from the fixture. It needs any Python 3.12 or later, here `python3.12`:
 
 ```bash
 git clone https://github.com/mdmanurung/mycelium-extra
@@ -162,7 +162,7 @@ python3.12 docs/scenario/make_figures.py
 
 In this replay R is hidden, so step 3 copies the expected summary instead of running R. That is why its lint shows as a gap.
 
-Regenerate the full real session on the fixture. It needs any Python 3.9 or later, scilintr and Rscript (see the top of the file):
+Regenerate the full real session on the fixture. It needs any Python 3.12 or later, scilintr and Rscript (see the top of the file):
 
 ```bash
 MX_E2E_SCILINTR=/path/to/scilintr MX_E2E_RSCRIPT=/path/to/Rscript \

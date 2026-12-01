@@ -2,6 +2,8 @@
 
 **Use an LLM for analysis without handing it your judgement.** The agent proposes and runs. You decide what the analysis is. The record shows whether it ran that way.
 
+Mycelium Extra keeps analysis decisions with the researcher. Before a run it shows each consequential choice with its source. After a run it shows where the record departs from the approved plan, and it shows an unchecked item as a gap. Whether researchers decide better or faster with it was not tested.
+
 Mycelium Extra is a plugin for Claude Code, Codex and OpenCode. It works alongside [Mycelium](https://github.com/arjunrajlaboratory/mycelium) or in an ordinary repository.
 
 ## What it does in three steps
@@ -47,7 +49,7 @@ OpenCode: point both settings at a checkout, in `~/.config/opencode/opencode.jso
 }
 ```
 
-All hosts need Python 3.9 or later. On RHEL 8, `python3` is 3.6, so set `MYCELIUM_EXTRA_PYTHON=python3.11` in your shell profile, before you start the host. You need it only when no Python 3.9 or later is on `PATH`; otherwise the hooks find the newest `python3.N` themselves. Restart the host after installing.
+All hosts need Python 3.12 or later. On RHEL 8, `python3` is 3.6, so set `MYCELIUM_EXTRA_PYTHON=python3.12` in your shell profile, before you start the host. You need it only when no Python 3.12 or later is on `PATH`; otherwise the hooks find the newest `python3.N` themselves. Restart the host after installing.
 
 ## Your first ten minutes
 
