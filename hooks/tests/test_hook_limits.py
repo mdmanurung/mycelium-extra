@@ -36,6 +36,9 @@ class HookLimitsTest(unittest.TestCase):
 
         gate_run.run, gate_run.LIMITS["stop"] = hang, 1
         self.addCleanup(setattr, gate_run, "run", old_run)
+        scale = os.environ.pop("MYCELIUM_EXTRA_TEST_HOOK_SCALE", None)  # this test times the real limit
+        if scale is not None:
+            self.addCleanup(os.environ.__setitem__, "MYCELIUM_EXTRA_TEST_HOOK_SCALE", scale)
         self.addCleanup(gate_run.LIMITS.update, old_limit)
         start = time.time()
         with open(os.devnull, "w") as sink:
@@ -46,6 +49,14 @@ class HookLimitsTest(unittest.TestCase):
                 sys.stdout = stdout
         self.assertEqual(code, 0)
         self.assertLess(time.time() - start, 3)
+
+    def test_the_test_scale_raises_the_limit_and_ignores_bad_values(self):
+        for value, expected in (("3", 24), ("1.5", 12), ("0.1", 8), ("x", 8)):
+            os.environ["MYCELIUM_EXTRA_TEST_HOOK_SCALE"] = value
+            self.addCleanup(os.environ.pop, "MYCELIUM_EXTRA_TEST_HOOK_SCALE", None)
+            self.assertEqual(gate_run.limit("tool"), expected, value)
+        del os.environ["MYCELIUM_EXTRA_TEST_HOOK_SCALE"]
+        self.assertEqual(gate_run.limit("tool"), 8)
 
     @unittest.skipUnless(hasattr(os, "mkfifo"), "needs mkfifo")
     def test_a_fifo_is_not_hashed(self):

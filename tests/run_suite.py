@@ -190,9 +190,12 @@ def write_timings(root, seen):
 
 def run_shard(name, argv, root, timeout):
     start = time.time()
+    # A loaded machine must not trip the hooks' watchdog in tests (hooks/gate_run.py limit()).
+    env = dict(os.environ)
+    env.setdefault("MYCELIUM_EXTRA_TEST_HOOK_SCALE", "3")
     # Own process group, so a timeout can kill the grandchildren too.
     proc = subprocess.Popen(
-        argv, cwd=root, env=dict(os.environ), stdin=subprocess.DEVNULL,
+        argv, cwd=root, env=env, stdin=subprocess.DEVNULL,
         stdout=subprocess.PIPE, stderr=subprocess.STDOUT, start_new_session=True,
     )
     try:
