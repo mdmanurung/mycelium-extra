@@ -9,6 +9,7 @@ both hosts: `disable-model-invocation: true` (Claude Code) and
 
 import glob
 import os
+import re
 import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -16,6 +17,12 @@ SKILLS = sorted(glob.glob(os.path.join(ROOT, "skills", "*", "SKILL.md")))
 USER_INVOKED = {"analysis-map", "analysis-report", "ask-extra", "check-first", "diagnose-result", "focus", "glossary", "grill-visual", "handoff", "handoff-resume", "harden", "idea-triage", "improve-structure", "init", "iterate", "new-analysis", "package-loop", "prototype-analysis", "questionnaire", "re-pitch", "reflect", "repo-setup", "research-note", "setup-wizard", "skill-style", "where"}
 MAX_WORDS = 60
 MAX_FIRST_SENTENCE = 150
+BOUNDARY = re.compile(r"(?i)\bnot for\b|\bnever\b|\bapproves (?:and runs )?nothing\b")
+
+
+def states_boundary(name, description):
+    """A model-invoked skill loads on its description alone: it must say what it is not for."""
+    return name in USER_INVOKED or bool(BOUNDARY.search(description))
 
 
 def frontmatter(path):
@@ -44,6 +51,18 @@ class SkillFrontmatterTest(unittest.TestCase):
             self.assertLessEqual(len(desc.split()), MAX_WORDS, name)
             first = desc.split(". ")[0]
             self.assertLessEqual(len(first), MAX_FIRST_SENTENCE, name + ": " + first)
+
+    def test_model_invoked_descriptions_state_a_boundary(self):
+        # red case: a planted description with no boundary fails; control: grill's passes
+        self.assertFalse(states_boundary("planted", "Does a thing. Use when the user asks."))
+        grill = description(frontmatter(os.path.join(ROOT, "skills", "grill", "SKILL.md")))
+        self.assertTrue(states_boundary("grill", grill))
+        failing = []
+        for path in SKILLS:
+            name = os.path.basename(os.path.dirname(path))
+            if not states_boundary(name, description(frontmatter(path))):
+                failing.append(name)
+        self.assertEqual(failing, [], "model-invoked descriptions with no boundary sentence")
 
     def test_user_invoked_skills_are_flagged_in_both_hosts(self):
         for path in SKILLS:
