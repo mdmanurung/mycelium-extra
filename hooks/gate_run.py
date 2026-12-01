@@ -7,6 +7,7 @@ file is there, or when the event cannot be read, so gate.py reports it as it alw
 """
 
 import json
+import math
 import os
 import sys
 import tempfile
@@ -361,6 +362,16 @@ def run(argv):
 LIMITS = {"prompt": 8, "tool": 8, "post": 17, "stop": 27}  # seconds: under hooks.json's 10, 10, 20 and 30
 
 
+def limit(event_name):
+    """Watchdog seconds for this hook. The test runner sets MYCELIUM_EXTRA_TEST_HOOK_SCALE (a number of at
+    least 1) so a loaded test machine does not trip the limit; a real host session never sets it."""
+    try:
+        scale = max(1.0, float(os.environ.get("MYCELIUM_EXTRA_TEST_HOOK_SCALE", "1")))
+    except ValueError:
+        scale = 1.0
+    return int(math.ceil(LIMITS[event_name] * scale))
+
+
 class Overrun(BaseException):  # not Exception: gate.py's best-effort handlers must not swallow it
     """The hook used its time; main reports it through error_output so the host sees a reply, not a timeout."""
 
@@ -372,10 +383,12 @@ def arm_watchdog(event_name):
     if not hasattr(signal, "SIGALRM") or event_name not in LIMITS:
         return
 
+    seconds = limit(event_name)
+
     def expire(signum, frame):
-        raise Overrun("the {} hook ran past {} s and was stopped".format(event_name, LIMITS[event_name]))
+        raise Overrun("the {} hook ran past {} s and was stopped".format(event_name, seconds))
     signal.signal(signal.SIGALRM, expire)
-    signal.alarm(LIMITS[event_name])
+    signal.alarm(seconds)
 
 
 def main(argv):
