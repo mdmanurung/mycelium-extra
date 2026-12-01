@@ -78,10 +78,10 @@ class VersionsTest(unittest.TestCase):
             versions, odd = find_version_mismatch(root)
             self.assertEqual(set(versions.values()), {"1.0.0-rc.1"}, versions)
             self.assertEqual(odd, [])
-            # red case: one file keeps the old version and is named
+            # red case: one file keeps an older version and is named
             path = os.path.join(root, "CITATION.cff")
             with open(path, "w", encoding="utf-8") as handle:
-                handle.write(read("CITATION.cff", REPO))
+                handle.write(read("CITATION.cff", REPO).replace(current, "0.39.1"))
             self.assertEqual(find_version_mismatch(root)[1], ["CITATION.cff"])
 
     def test_the_changelog_pattern_skips_an_unreleased_heading(self):

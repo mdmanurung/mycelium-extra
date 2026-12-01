@@ -2,7 +2,9 @@
 
 All notable changes to mycelium-extra are listed here, newest first. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions are the `version` in the four plugin manifests. Entries from 0.9.16 to 0.9.29 were rebuilt from `git log`.
 
-## [Unreleased]
+## [1.0.0-rc.1] - 2026-12-01
+
+First release candidate for 1.0.0. The human benefit of Extra is untested; the human study (claim C) comes before 1.0.0.
 
 First wave of the 1.0 plan: the rows that need no open user decision.
 

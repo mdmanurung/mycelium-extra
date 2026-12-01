@@ -7,7 +7,7 @@
   },
   "metadata": {
     "description": "Mycelium Extra keeps analysis decisions with the researcher. Before a run it shows each consequential choice with its source. After a run it shows where the record departs from the approved plan, and it shows an unchecked item as a gap.",
-    "version": "0.39.1"
+    "version": "1.0.0-rc.1"
   },
   "plugins": [
     {
