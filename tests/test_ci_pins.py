@@ -34,6 +34,33 @@ class WorkflowPinsTest(unittest.TestCase):
         self.assertTrue(base.startswith(pin), "{} pins {}, the oracle is {}".format(WORKFLOW, pin, base))
 
 
+class TagTriggerTest(unittest.TestCase):
+    """RC-18: a tag push must run the tests and the gate-diff job, so a release tag is never green by omission."""
+
+    @staticmethod
+    def problems(text):
+        found = []
+        push = re.search(r"^  push:\n((?:    .*\n)+)", text, re.M)
+        if not push or not re.search(r"^    tags: \[\"\*\*\"\]\s*$", push.group(1), re.M):
+            found.append("on.push has no tags: [\"**\"]")
+        gate = re.search(r"^  gate-diff:\n(?:.*\n)*?    if: (.*)\n", text, re.M)
+        if not gate or "startsWith(github.ref, 'refs/tags/')" not in gate.group(1):
+            found.append("the gate-diff `if:` has no tag clause")
+        return found
+
+    def test_the_workflow_runs_on_tags_and_gate_diff_runs_on_a_tag(self):
+        self.assertEqual(self.problems(read(WORKFLOW)), [])
+
+    def test_a_copy_without_the_tag_trigger_or_clause_fails(self):
+        text = read(WORKFLOW)
+        no_trigger = text.replace('    tags: ["**"]\n', "")
+        no_clause = text.replace(" || startsWith(github.ref, 'refs/tags/')", "")
+        self.assertNotEqual(no_trigger, text)
+        self.assertNotEqual(no_clause, text)
+        self.assertEqual(len(self.problems(no_trigger)), 1)
+        self.assertEqual(len(self.problems(no_clause)), 1)
+
+
 class H5adCoverageTest(unittest.TestCase):
     """RS-11 (R6-02): 21 `.h5ad` tests skipped on every CI leg because the images had no h5py. The `tests` job
     installs it, makes a missing h5py a failure, and prints those tests' own log so a skip cannot pass unseen."""
