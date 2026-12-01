@@ -86,6 +86,51 @@ class H5adCoverageTest(unittest.TestCase):
         for rel in ("tests/test_sc_conventions_eval.py", "tests/test_mycelium_integration.py"):
             for reason in re.findall(r"skipUnless\(.*?,\s*'([^']+)'\)", read(rel)):
                 self.assertTrue(reason.startswith("local-only:"), "{}: {}".format(rel, reason))
+class PlatformPageTest(unittest.TestCase):
+    """RC-16: docs/reference/platform.md states the Python floor, the CI images, the Node version and the tested
+    Mycelium versions. Each value is quoted from a file; the page is red when one of them moves and the page does not."""
+
+    PAGE = "docs/reference/platform.md"
+
+    @staticmethod
+    def problems(page, ci, mxpy, gate_run, gate_init):
+        found = []
+        floor = re.search(r"^\| Floor \| (\d+\.\d+) \|", page, re.M)
+        for name, text in (("hooks/mxpy", mxpy), ("hooks/gate_run.py", gate_run)):
+            code = re.search(r"version_info < \((\d+), (\d+)\)", text)
+            code_floor = "{}.{}".format(*code.groups()) if code else None
+            if not floor or code_floor != floor.group(1):
+                found.append("floor: page {}, {} {}".format(floor and floor.group(1), name, code_floor))
+        images = re.findall(r'image: "(python:[^"]+)"', ci)
+        paged = re.findall(r"^\| CI image \| `(python:[^`]+)` \|", page, re.M)
+        if images != paged:
+            found.append("CI images: page {}, ci.yml {}".format(paged, images))
+        node = re.search(r"node-version: (\S+)", ci)
+        paged_node = re.search(r"^\| Node \| (\S+) \|", page, re.M)
+        if not node or not paged_node or node.group(1) != paged_node.group(1):
+            found.append("Node: page {}, ci.yml {}".format(paged_node and paged_node.group(1), node and node.group(1)))
+        tested = re.search(r"^TESTED_MYCELIUM = (\(.*?\))", gate_init, re.M)
+        if not tested or "`TESTED_MYCELIUM = " + tested.group(1) + "`" not in page:
+            found.append("TESTED_MYCELIUM: gate_init.py {}".format(tested and tested.group(1)))
+        return found
+
+    def texts(self):
+        return [read(rel) for rel in (self.PAGE, WORKFLOW, "hooks/mxpy", "hooks/gate_run.py",
+                                      "skills/init/scripts/gate_init.py")]
+
+    def test_the_page_matches_the_files_it_quotes(self):
+        self.assertEqual(self.problems(*self.texts()), [])
+
+    def test_a_page_that_says_3_11_fails_and_the_real_one_is_the_control(self):
+        texts = self.texts()
+        self.assertEqual(self.problems(*texts), [])  # control
+        stale = texts[0].replace("| Floor | 3.12 |", "| Floor | 3.11 |")
+        self.assertNotEqual(stale, texts[0])
+        self.assertEqual(len(self.problems(stale, *texts[1:])), 2)  # mxpy and gate_run both disagree
+        wrong_images = texts[0].replace("python:3.14-bookworm", "python:3.13-bookworm")
+        self.assertEqual(len(self.problems(wrong_images, *texts[1:])), 1)
+
+
 class DevelopmentDocTest(unittest.TestCase):
     def test_no_hand_written_audit_count(self):
         # the audit's count changes with every contract added; the run prints it, so the doc must not
