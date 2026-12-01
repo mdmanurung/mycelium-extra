@@ -4,6 +4,29 @@ All notable changes to mycelium-extra are listed here, newest first. The format 
 
 ## [Unreleased]
 
+First wave of the 1.0 plan: the rows that need no open user decision.
+
+### Fixed
+
+- Gate: `.mycelium-extra` counts as the state folder only as a whole name, so inline code that writes `.mycelium-extra-artifacts/` is no longer denied.
+- Benchmark: sealed scoring prints totals only, with no per-family counts (UD-28). The card states six held-out looks, and the held-out path left the round-2 freeze manifest.
+- `verify disclose` cites the committed bundle files, but only when they hold the numbers it prints; after a later run or a new environment it cites `receipts.jsonl` as before.
+- Docs: the plan-review consent and handoff redaction claims are narrowed to what the code does.
+
+### Added
+
+- Eval scorer: one row per defect scenario (trials, detected, proportion, majority, ties shown as ties). A partly adjudicated split exits 2 with `INCOMPLETE`; `--counts-only` prints coverage only. Fifteen planted-fault cases prove each check bites.
+- A schema registry page (`docs/reference/schemas.md`) with a test, and a test that every `gate.json` key the code reads is documented.
+- Release checks fail on a planted version mismatch and on broken links; CI runs the tests and gate-diff on every tag push. `CONTRIBUTING.md` and `.mailmap` added.
+- `tests/test_docs_limits.py` keeps the three untraced-forms lists in step; `tests/test_reference_index.py` checks the reference index.
+
+### Changed
+
+- Walkthrough: the whole brief, the full approval card, the `Rscript` need and a report-and-handoff step. `make_figures.py` and `make_example.py` exit with a clear message on Python older than 3.9.
+- Untraced-forms lists add `pixi run`, `just` and `npm run` tasks, `at` and `batch`; Monitor is gated like Bash on Claude Code; the hook watchdog limits and the hourly fail-open message are described.
+- `new-analysis --panels` prints each panel's source-data table for the plan's `Outputs:` line; analysis-report labels a flat layout `run: not labelled (flat layout)`.
+- `resume.json` is in the state-files reference; check-first examples use `SEED`.
+
 ## [0.39.1] - 2026-11-30
 
 Two `xargs` gate fixes and a re-sealed round-2 benchmark freeze.
