@@ -55,6 +55,7 @@ from plantable import (  # noqa: F401
     plan_grants, plan_paths, plan_paths_in, plan_rows, plan_table, table_cells)
 
 STATE_DIR = ".mycelium-extra"
+SCHEMA_VERSION = 1  # integer marker on the frozen records this file writes (RC-23); readers never require it
 # the folder name as a whole word: `.mycelium-extra-artifacts/` (UD-08) and `.mycelium-extras` are other folders
 STATE_WORD = re.compile(re.escape(STATE_DIR) + r"(?![\w-])")
 DEFAULTS = {
@@ -1571,7 +1572,11 @@ def abandon_launch(folder, name, stamp):
     """Move a launch record that never reported back to launches/abandoned/: an incomplete attempt, kept."""
     kept = os.path.join(folder, "abandoned")
     os.makedirs(kept, exist_ok=True)
-    os.replace(os.path.join(folder, name), os.path.join(kept, "{}-{}".format(int(stamp), name)))
+    target = os.path.join(kept, "{}-{}".format(int(stamp), name))
+    os.replace(os.path.join(folder, name), target)
+    record = read_json(target, None)  # the kept copy carries the marker too; an unreadable one stays as it was
+    if isinstance(record, dict) and "schema_version" not in record:
+        write_json(target, dict(record, schema_version=SCHEMA_VERSION))
 
 
 def create_exclusive(path, data):
@@ -1613,7 +1618,7 @@ def write_launch(root, event, runs, attempt_id=None, pins_unchecked=None):
     now = time.time()
     attempt = {"ts": now, "started": now, "attempt_id": attempt_id or os.urandom(8).hex(), "call_id": call_id(event),
                "cwd": repo_relative(root, root, event.get("cwd") or root) or ".", "runs": runs,
-               "pins_unchecked": list(pins_unchecked or [])}
+               "pins_unchecked": list(pins_unchecked or []), "schema_version": SCHEMA_VERSION}
     focus = open_focus(root, event)
     if focus:  # what the session said at launch; the receipt copies it, never today's focus
         attempt.update(focus_id=focus[0], focus_folder=focus[1])
@@ -1622,7 +1627,8 @@ def write_launch(root, event, runs, attempt_id=None, pins_unchecked=None):
     if call_id(event) is None and not create_exclusive(path, attempt):
         existing = read_json(path, {})
         attempts = existing.get("attempts") if existing.get("ambiguous") else [existing]
-        write_json(path, {"ts": now, "ambiguous": True, "attempts": (attempts or []) + [attempt]})
+        write_json(path, {"ts": now, "ambiguous": True, "attempts": (attempts or []) + [attempt],
+                          "schema_version": SCHEMA_VERSION})
     elif call_id(event) is not None:
         write_json(path, attempt)
 
@@ -1712,14 +1718,15 @@ def take_attempt(root, event):
         folder = os.path.dirname(path)
         os.makedirs(os.path.join(folder, "abandoned"), exist_ok=True)
         write_json(os.path.join(folder, "abandoned", "{}-{}".format(int(record.get("ts", 0)), os.path.basename(path))),
-                   record)
+                   dict(record, schema_version=record.get("schema_version", SCHEMA_VERSION)))
         return {"match": "unmatched", "attempt": None, "candidates": [],
                 "note": "launch record older than {} h".format(LAUNCH_SECONDS // 3600)}
     if record.get("ambiguous"):
         attempts = [a for a in record.get("attempts") or [] if isinstance(a, dict)]
         ids = record.get("candidates") or [a.get("attempt_id") for a in attempts]
         if len(attempts) > 1:  # which attempt this Post belongs to is not known: one is consumed, never named
-            create_exclusive(path, dict(record, attempts=attempts[1:], candidates=ids))
+            create_exclusive(path, dict(record, attempts=attempts[1:], candidates=ids,
+                                        schema_version=record.get("schema_version", SCHEMA_VERSION)))
         return {"match": "ambiguous", "attempt": None, "candidates": ids,
                 "note": "{} identical launches without a call id".format(len(ids))}
     if not record.get("attempt_id"):
@@ -3327,7 +3334,8 @@ def set_planning_line(root, text, digest, approved_at, config):
         log = state_path(root, "gate-errors.jsonl")
         if os.path.isfile(log):
             try:
-                append_line(log, {"ts": time.time(), "event": "planning_line", "error": clean(repr(error), 200)})
+                append_line(log, {"ts": time.time(), "event": "planning_line", "schema_version": SCHEMA_VERSION,
+                                  "error": clean(repr(error), 200)})
             except OSError:
                 pass
 
@@ -3581,7 +3589,8 @@ def repin_scripts(root, repins, budget, session_id):
         notes += lines
         entries.append((record, {"ts": time.time(), "hash": record["hash"], "instance_id": record.get("instance_id"),
                                  "rel": rel, "pin": pin, "old": old.get("sha256"), "session_id": session_id,
-                                 "added": counts and counts[0], "removed": counts and counts[1]}))
+                                 "added": counts and counts[0], "removed": counts and counts[1],
+                                 "schema_version": SCHEMA_VERSION}))
     if entries:
         with state_lock(root, "repins"):
             for record, entry in entries:
@@ -3635,7 +3644,7 @@ def state_lock(root, name):
     except Exception as error:  # the update goes ahead unlocked; the journal says so
         guard = None
         try:
-            append_line(state_path(root, "gate-errors.jsonl"), {"ts": int(time.time()), "event": "state_lock",
+            append_line(state_path(root, "gate-errors.jsonl"), {"ts": int(time.time()), "event": "state_lock", "schema_version": SCHEMA_VERSION,
                         "error": "lock {} not taken ({}); the update went ahead without it".format(name, clean(str(error), 120)),
                         "decision": "allow"})
         except (OSError, ValueError):
@@ -4449,7 +4458,8 @@ def freeze_entry(root, config, digest):
             digest, " ({} deleted)".format(len(deleted)) if deleted else ""))
     card = freeze_card(root, config, record, scripts, changed, new, deleted)
     entry = {"hash": digest, "ts": time.time(), "text": record["plan"], "pins": record.get("pins") or {},
-             "scripts": scripts, "ready": True, "freeze": True, "card": {"full": card, "diff": card}}
+             "scripts": scripts, "ready": True, "freeze": True, "card": {"full": card, "diff": card},
+             "schema_version": SCHEMA_VERSION}
     entry.update((key, record[key]) for key in ("validation", "execution") if record.get(key))
     return entry, card
 
@@ -4710,7 +4720,7 @@ def prompt_commands(event, root, config):
         pins = plan.get("pins") or {}
         scripts = plan.get("scripts") or {}
         record = {"hash": wanted, "approved_at": time.time(), "session_id": event.get("session_id"),
-                  "plan": plan["text"], "pins": pins, "scripts": scripts}
+                  "plan": plan["text"], "pins": pins, "scripts": scripts, "schema_version": SCHEMA_VERSION}
         record.update((key, plan[key]) for key in ("validation", "execution") if plan.get(key))
         record["instance_id"] = write_instance(root, record, bool(plan.get("ready")))
         clear_scan_memo()
@@ -4756,7 +4766,8 @@ def on_stop(event, root, config):
             pending = [p for p in read_json(path, []) if isinstance(p, dict) and isinstance(p.get("hash"), str)]
             previous = next((p for p in pending if p["hash"] == digest and plan_ready(p)), None)
             pending = [p for p in pending if p["hash"] != digest]
-            entry = {"hash": digest, "ts": time.time(), "text": text, "pins": {}, "ready": False}
+            entry = {"hash": digest, "ts": time.time(), "text": text, "pins": {}, "ready": False,
+                     "schema_version": SCHEMA_VERSION}
             pending.append(entry)
             write_json(path, pending[-10:])  # a timeout while pinning keeps the text, but it is not approvable yet
         pins, outside = pin_inputs(root, text, config)
