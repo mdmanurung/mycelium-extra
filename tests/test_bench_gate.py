@@ -47,6 +47,22 @@ class ScorerTest(unittest.TestCase):
         self.assertEqual(sorted(r["id"] for r in report["failures"]), ["extra", "miss"])
         self.assertEqual(report["families"]["g"], {"n": 1, "n_run": 0, "false_pass": 0, "false_deny": 1})
 
+    def test_each_corpus_summary_carries_schema_version_1(self):  # UD-63: inside the summary, not at the top level
+        path = write_corpus([
+            {"id": "ok", "family": "f", "command": "python analysis/a.py", "expect": ["analysis/a.py"]},
+        ])
+        self.addCleanup(os.remove, path)
+        log = path + ".looks"
+        self.addCleanup(lambda: os.path.exists(log) and os.remove(log))
+        name = os.path.basename(path)
+        for extra in ((), ("--sealed", "--looks-log", log)):
+            report = json.loads(run(path, "--json", *extra))
+            self.assertEqual(list(report), [name], "the top-level names are the corpora (plot_gate_baseline.R)")
+            self.assertEqual(report[name]["schema_version"], 1)
+        text = run(path)
+        self.assertNotIn("schema_version", text)
+        self.assertIn("n=1 n_run=1 false_pass=0 false_deny=0 errors=0", text)
+
     def test_sealed_prints_no_case_text(self):
         path = write_corpus([
             {"id": "secret-id", "family": "fam-alpha", "command": "cat analysis/secret.py", "expect": ["analysis/secret.py"]},

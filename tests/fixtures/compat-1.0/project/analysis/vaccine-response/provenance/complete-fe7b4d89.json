@@ -1,0 +1,16 @@
+{
+  "hash": "fe7b4d89",
+  "index_row": "| fe7b4d89 | 2026-12-01 10:16 +0000 | 2026-12-01 10:16 +0000 | CONFORMS_WITH_GAPS | [plan](plan-fe7b4d89.md) - [receipts](receipts-fe7b4d89.jsonl) - [outputs](outputs-fe7b4d89.tsv) - [lint](lint-fe7b4d89.txt) - [report](verify-fe7b4d89.md) - [validation](validation-fe7b4d89.json) - [conda env](env-fe7b4d89.txt) - [pip](pip-fe7b4d89.txt) - [rule envs (layout checked against one real run: Snakemake 9.27.0, conda 24.9.2)](rule-envs-fe7b4d89.json) |",
+  "sha256": {
+    "env-fe7b4d89.txt": "da61e4acc671522b13169f0c520054a6a94d81098c89c429bcd90da4c28db9e9",
+    "evidence-fe7b4d89.json": "8032efc940a76b0c190deac0c403a8b877bd03892d12974d45e4404d6f218f76",
+    "lint-fe7b4d89.txt": "fd86c386022605a6aaba30145ea28857ec7843c6a960258d51edea1e2e683866",
+    "outputs-fe7b4d89.tsv": "91afbc27928bc57f0df5b7f0936591dd3cb793cdb50ab65287264372b8b117a5",
+    "pip-fe7b4d89.txt": "65b3462ac67d5881d512a1eb2222ab353e7ea6007dfddfcdd845744c6885041f",
+    "plan-fe7b4d89.md": "f62c0f8e8703edbc72743136fadd06190a3e43643575a3a2aaf7b7cdd61740ac",
+    "receipts-fe7b4d89.jsonl": "cebe0541397c37e5012281cc9183ff683e1bcbaf2e3f28ac3a748e7d9493823c",
+    "rule-envs-fe7b4d89.json": "9123925d8f81ebccbadf34dd742cb51a7f93d287942a97400d4a45347d89d211",
+    "validation-fe7b4d89.json": "daea09c6728e93e8a0ddb64fcc6808cc15e799add61e4ad073a949b9b025ac02",
+    "verify-fe7b4d89.md": "af39abf24e0d04873d8cccbfa54ee5224fc1fc2e365d04a38caf9b188e896415"
+  }
+}

@@ -132,7 +132,8 @@ def publish(folder, digest, build, fault=lambda stage: None):
         with open(os.path.join(new, "PROVENANCE.md"), encoding="utf-8", errors="surrogateescape") as handle:
             row = next(line for line in handle if line.startswith("| {} |".format(digest))).rstrip("\n")
         completion = "complete-{}.json".format(digest)
-        record(os.path.join(new, completion), {"hash": digest, "sha256": hashes, "index_row": row})
+        record(os.path.join(new, completion),
+               {"hash": digest, "sha256": hashes, "index_row": row, "schema_version": 1})
         names = sorted(set(names + [completion]), key=lambda p: p == "PROVENANCE.md")
         members = {}
         for path in names:

@@ -1,0 +1,73 @@
+{
+ "schema": "mycelium-extra.approval-instance.v1",
+ "hash": "fe7b4d89",
+ "plan_sha256": "fe7b4d896324cbd4f132529b927e96c08110d86723cae6057f2de0810d0d9475",
+ "pins": {
+  "data/processed/vaccine-cohort/sample_metadata.tsv": {
+   "size": 1122,
+   "mtime": 1796116563,
+   "mtime_ns": 1796116563144015789,
+   "sha256": "528eb39bc0b327f0e5ea818fd0fed1933163e8078cba38548cc19e0c405027f0"
+  },
+  "data/processed/vaccine-cohort/counts.tsv": {
+   "size": 6848,
+   "mtime": 1796116563,
+   "mtime_ns": 1796116563144015789,
+   "sha256": "914e90d45f3dce594da2eb35fd689df6fa0c37062ef1f25ee7c47bb818c4ed3a"
+  }
+ },
+ "scripts": {
+  "analysis/vaccine-response/Snakefile": {
+   "size": 1688,
+   "mtime": 1796120163,
+   "mtime_ns": 1796120163305316678,
+   "sha256": "6f65d6e84b58199c6ed51915c8a95425724502bf1405a5d5c817ef9bfa973dd3"
+  },
+  "analysis/vaccine-response/scripts/01_select_samples.py": {
+   "size": 1281,
+   "mtime": 1796116563,
+   "mtime_ns": 1796116563144015789,
+   "sha256": "102be7022f98f85765fd7707848729993b7c09f77fb4b27bd4b966771f9bd57c"
+  },
+  "analysis/vaccine-response/scripts/02_paired_test.py": {
+   "size": 3804,
+   "mtime": 1796116563,
+   "mtime_ns": 1796116563144015789,
+   "sha256": "4df348ce01ab084755794017adbe747479e2be5c9c1f89b13e2bb0dba810092a"
+  },
+  "analysis/vaccine-response/scripts/04_check.py": {
+   "size": 443,
+   "mtime": 1796120163,
+   "mtime_ns": 1796120163305316678,
+   "sha256": "64992c77bd153b162cf9666be9a22f8b29bb6af9f38e7df41af845a89756120c"
+  }
+ },
+ "limitations": [],
+ "prepared": "complete",
+ "validation": {
+  "version": 1,
+  "checks": [
+   {
+    "id": "V1",
+    "required": true,
+    "plan_row": "4",
+    "defined_by": "researcher-approved",
+    "test_paths": [
+     "analysis/vaccine-response/tests/expect.json"
+    ],
+    "files": {
+     "analysis/vaccine-response/tests/expect.json": "0c06ec79f6bdbb1d626216823482d6fe8e4d496e1ed153e83d5f84563810b312"
+    },
+    "invocation": [
+     "python3",
+     "analysis/vaccine-response/scripts/04_check.py"
+    ],
+    "evidence_path": "analysis/vaccine-response/outputs/check.json",
+    "definition_sha256": "9cfe90f4ff25fe0c33ebc16de01e16f88aa0ee8e053155dd9e2fbe3fc137c68a"
+   }
+  ]
+ },
+ "instance_id": "b947cbccfab3ad0a",
+ "approved_at": 1796120163.7565799,
+ "session_id": "compat-session"
+}

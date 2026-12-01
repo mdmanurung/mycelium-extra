@@ -1,0 +1,65 @@
+{
+ "ts": 1796120169.4787896,
+ "started": 1796120169.4787896,
+ "attempt_id": "de8da70dfb2bc8d4",
+ "call_id": null,
+ "cwd": ".",
+ "runs": {
+  "python3 analysis/vaccine-response/scripts/02_paired_test.py": [
+   {
+    "paths": [
+     "analysis/vaccine-response/scripts/02_paired_test.py"
+    ],
+    "plans": [
+     "fe7b4d89"
+    ],
+    "pins": {
+     "fe7b4d89": {
+      "data/processed/vaccine-cohort/sample_metadata.tsv": {
+       "size": 1122,
+       "mtime": 1796116563,
+       "mtime_ns": 1796116563144015789,
+       "sha256": "528eb39bc0b327f0e5ea818fd0fed1933163e8078cba38548cc19e0c405027f0"
+      },
+      "data/processed/vaccine-cohort/counts.tsv": {
+       "size": 6848,
+       "mtime": 1796116563,
+       "mtime_ns": 1796116563144015789,
+       "sha256": "914e90d45f3dce594da2eb35fd689df6fa0c37062ef1f25ee7c47bb818c4ed3a"
+      }
+     }
+    },
+    "instance_ids": {
+     "fe7b4d89": "b947cbccfab3ad0a"
+    },
+    "outputs_declared": [
+     "analysis/vaccine-response/outputs/samples_used.tsv",
+     "analysis/vaccine-response/outputs/de_results.tsv",
+     "analysis/vaccine-response/outputs/summary.tsv",
+     "analysis/vaccine-response/outputs/check.json"
+    ],
+    "outputs_before": {
+     "analysis/vaccine-response/outputs/samples_used.tsv": [
+      1072,
+      1796120170100440502
+     ],
+     "analysis/vaccine-response/outputs/de_results.tsv": [
+      1902,
+      1796120169344880819
+     ],
+     "analysis/vaccine-response/outputs/summary.tsv": [
+      47,
+      1796120169735596656
+     ],
+     "analysis/vaccine-response/outputs/check.json": [
+      282,
+      1796120170845315456
+     ]
+    }
+   }
+  ]
+ },
+ "pins_unchecked": [],
+ "focus_id": "d04a336dd2a7",
+ "focus_folder": "analysis/vaccine-response"
+}

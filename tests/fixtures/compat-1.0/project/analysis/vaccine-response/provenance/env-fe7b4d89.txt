@@ -1,0 +1,9 @@
+# Conda envs of plan fe7b4d89's runs, read 2026-12-01 10:16 +0000 from each env's conda-meta (the format of `conda list --explicit --md5`).
+# One block per env: copy a block from `@EXPLICIT` into its own file for `conda create -n <name> --file <file>`.
+
+# env: vaccine-env
+# prefix: /FIXTURE_ROOT/envs/vaccine-env
+# from: session `CONDA_PREFIX`
+@EXPLICIT
+https://conda.example/pkgs/numpy-1.26.4.conda#2ea9510c37f7f89e4941ff75f62f21cb
+https://conda.example/pkgs/pip-24.0.conda#62ad1c2a46c5298f3e2c95d3babf8d0c
