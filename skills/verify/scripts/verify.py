@@ -416,12 +416,48 @@ def lineage_actions(root, start, end):
     return actions
 
 
+REDACTED_WORD = "<v>"  # Mycelium 0.11's allowlist-v1 stand-in for one word of a committed command
+
+
+def command_matches(segment, command):
+    """The receipt's `command` equals the lineage `segment` after whitespace squash. A `<v>` in the segment (a word
+    Mycelium redacted before committing) stands for exactly one word of the command, which may be quoted."""
+    segment, command = squash(segment), squash(command)
+    if segment == command:
+        return True
+    if REDACTED_WORD not in segment:
+        return False
+    word = r"""(?:"[^"]*"|'[^']*'|\S+)"""
+    pattern = word.join(re.escape(part) for part in segment.split(REDACTED_WORD))
+    return re.fullmatch(pattern, command) is not None
+
+
+def observed_call(action):
+    """The host's tool_use_id in the action's `observation_id` (`<host>:<tool_use_id>`, Mycelium 0.11), or None."""
+    observation = action.get("observation_id")
+    if isinstance(observation, str) and ":" in observation:
+        return observation.split(":", 1)[1] or None
+    return None
+
+
 def lineage_join(root, action, receipts):
     """(receipt, how, why): the attempt a lineage action belongs to. `explicit` when the action carries the attempt id or
-    call id of exactly one recorded attempt (upstream writes none at this revision). Otherwise `inferred`: a matched
-    attempt with the same session id, the same command (a whole command, or one `&&`/`;`/`|` segment of it), the same
-    script and a launch-to-report window around the action's time, and only when exactly one attempt fits. Anything
-    less is (None, None, why not): no timestamp or output path ever joins an action to an attempt."""
+    call id of exactly one recorded attempt, or an `observation_id` whose tool_use_id part is the call id of exactly
+    one recorded attempt (Mycelium 0.11; an id no receipt has falls through, so an older receipt still joins by the
+    rules below). Otherwise `inferred`: a matched attempt with the same session id, the same command (a whole command,
+    or one `&&`/`;`/`|` segment of it, where a redacted `<v>` is any one word), the same script and a launch-to-report
+    window around the action's time, and only when exactly one attempt fits. Anything less is (None, None, why not):
+    no timestamp or output path ever joins an action to an attempt."""
+    call = observed_call(action)
+    if call:
+        found = [r for r in receipts if r.get("call_id") == call]
+        host_session = action.get("host_session_id")
+        if len(found) > 1 and isinstance(host_session, str) and host_session:
+            found = [r for r in found if r.get("session_id") == host_session]
+        if len(found) == 1:
+            return found[0], "explicit", None
+        if len(found) > 1:
+            return None, None, "its observation id `{}` names {} recorded attempts".format(action["observation_id"], len(found))
     for key, field in (("attempt_id", "attempt_id"), ("call_id", "call_id"), ("tool_use_id", "call_id")):
         want = action.get(key)
         if isinstance(want, str) and want:
@@ -432,10 +468,10 @@ def lineage_join(root, action, receipts):
     if not action["script"]:
         return None, None, "it names no script (inline code), so no script identity joins it to an attempt"
     session, rel = action.get("session"), rel_or_abs(root, action["script"])
-    commands = set(squash(part) for part in LINEAGE_SPLIT.split(action.get("bash_cmd") or "") if part.strip())
+    commands = [part for part in LINEAGE_SPLIT.split(action.get("bash_cmd") or "") if part.strip()]
     pool = [r for r in receipts if launch_kind(r) == "matched" and r.get("attempt_id")]
     for name, ok in (("session", lambda r: bool(session) and r.get("session_id") == session),
-                     ("command", lambda r: squash(r.get("command", "")) in commands),
+                     ("command", lambda r: any(command_matches(part, r.get("command", "")) for part in commands)),
                      ("script", lambda r: rel in ran_paths(root, r)),
                      ("time", lambda r: window(r)[0] - TOLERANCE <= action["epoch"] <= r["ts"] + TOLERANCE)):
         pool = [r for r in pool if ok(r)]

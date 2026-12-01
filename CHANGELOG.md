@@ -7,6 +7,7 @@ All notable changes to mycelium-extra are listed here, newest first. The format 
 ### Fixed
 
 - Tests: the test runner triples the hooks' watchdog limits through `MYCELIUM_EXTRA_TEST_HOOK_SCALE`, so `LauncherTest` and ablation A-10 no longer fail on a loaded machine. Real hook limits are unchanged.
+- Verify: receipts join to Mycelium 0.11 lineage by `observation_id` (its tool_use_id against the receipt's `call_id`), and a redacted `<v>` in `bash_cmd` matches one word, so the allowlist no longer drops the `lineage-record` join.
 
 ## [1.0.0-rc.1] - 2026-12-01
 
