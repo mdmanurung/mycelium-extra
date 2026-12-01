@@ -126,7 +126,7 @@ class PlatformPageTest(unittest.TestCase):
     def test_cited_installation_line_holds_the_quoted_text(self):
         for n in re.findall(r"`docs/installation\.md:(\d+)`", read(self.PAGE)):
             line = read("docs/installation.md").splitlines()[int(n) - 1]
-            self.assertIn("tested against Mycelium 0.9.x", line, "docs/installation.md:" + n)
+            self.assertIn("tested against Mycelium 0.9.3 and 0.11.0", line, "docs/installation.md:" + n)
 
     def test_a_page_that_says_3_11_fails_and_the_real_one_is_the_control(self):
         texts = self.texts()

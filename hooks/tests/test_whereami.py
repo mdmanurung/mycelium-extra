@@ -546,7 +546,9 @@ class WhereTest(unittest.TestCase):
     def test_loose_files_next_to_the_layout_marker_are_a_watch_out_line(self):
         touch(self.p("outputs", ".layout"), "layout: steps\nversion: 1\n")
         touch(self.p("outputs", "numbers.json"), "{}")
-        self.assertNotIn("loose file", self.card())  # numbers.json is Mycelium's own and fine
+        touch(self.p("outputs", "numbers.json.lock"))  # Mycelium 0.11 register_value keeps its lock file
+        touch(self.p("outputs", "access.json"), "{}")  # Mycelium 0.11 record_access
+        self.assertNotIn("loose file", self.card())  # Mycelium's own files are fine
         touch(self.p("outputs", "summary.tsv"))
         touch(self.p("outputs", "plot.png"))
         self.assertIn("2 loose files in outputs/ (plot.png, summary.tsv); steps write outputs/<stem>/", self.card())

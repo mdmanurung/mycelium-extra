@@ -177,6 +177,10 @@ RC-23 changed 24 of the 78 listed differences, all in one way. The gate's frozen
 
 The UD-10 dry-run allow (`2978df8`, narrowed in `91e7f29`) changed no case, because no fixed or fuzz case holds a `snakemake -n` or `run.sh -n` token. Its regression tests are in `hooks/tests/test_gate_dry_run.py`; the marker's are in `hooks/tests/test_gate_schema_version.py`.
 
+#### Oracle check for the Mycelium plugin-root pointer, 2026-12-01
+
+`mycelium_pointer` in `hooks/gate.py` resolves `$(cat .mycelium/plugin-root)/...` before the expansion check. `gate_diff.py` against the pinned base gives 95 of 173 identical and 78 listed differences, the same as before the change, and 173 of 173 against `HEAD`: no fixed or fuzz case holds the pointer form, so the oracle is unchanged. The regression test is `test_mycelium_plugin_root_pointer_is_read_like_a_plugin_variable` in `hooks/tests/test_gate.py`.
+
 ## Gate module map
 
 `hooks/gate.py` is the entry point and holds the decisions. Two stdlib-only modules beside it hold code that has no decision in it. `gate.py` imports every public name from both, so `gate.tokenize` and the rest still work for tests and other modules.

@@ -22,7 +22,7 @@ CONTAINERS = {"apptainer", "singularity", "docker", "podman"}  # `exec IMAGE CMD
 PLUGIN_ROOT_VAR = re.compile(
     r"^\$\{?(?!\w*(?:PROJECT|REPO|WORKSPACE))(MYC\w*|MYCELIUM\w*|CLAUDE_\w+|\w*PLUGIN_ROOT|\w*SKILL_DIR)\}?/")
 SHELL_C = re.compile(r"^-[A-Za-z]*c[A-Za-z]*$")  # `-c`, `-lc`, `-ec`, `-ce`: the shell runs inline code
-# Mycelium >= 0.8.2 opens its post-action cycle for these runners (tested with the 0.9.x line); `./run.sh` is
+# Mycelium >= 0.8.2 opens its post-action cycle for these runners (tested with 0.9.3 and 0.11.0); `./run.sh` is
 # labelled by its path.
 MYCELIUM_SEES = re.compile(r"^(python[\d.]*|Rscript|R|jupyter|bash|sh|zsh|dash|ksh|snakemake|sbatch|nextflow|.*\.sh)$")
 SCRIPT_EXT = re.compile(r"(\.(py|R|r|sh|ipynb|qmd|Rmd|rmd|jl|smk|pl)$|(^|/)Snakefile$)")

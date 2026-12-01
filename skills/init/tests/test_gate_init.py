@@ -47,7 +47,7 @@ class GateInitTest(unittest.TestCase):
             handle.write(plugin + "\n")
 
     def test_tested_mycelium_versions_add_no_notice(self):
-        for version in ("0.6.0", "0.7.2"):
+        for version in ("0.9.3", "0.11.0"):
             shutil.rmtree(os.path.join(self.root, ".mycelium"), ignore_errors=True)
             self.mycelium(version)
             self.assertNotIn("Mycelium", run(self.root, "--dry-run"), version)
@@ -56,7 +56,7 @@ class GateInitTest(unittest.TestCase):
         self.mycelium("0.8.1")
         out = run(self.root)
         self.assertEqual(out.count("note: Mycelium 0.8.1 is installed here; mycelium-extra was tested with "
-                                   "0.6.0, 0.7.2."), 1, out)
+                                   "0.9.3, 0.11.0."), 1, out)
         self.assertIn("note: Mycelium 0.8.1", run(self.root), "also when the gate is already on")
 
     def test_no_mycelium_says_nothing(self):
@@ -464,11 +464,11 @@ class DiagnoseTest(unittest.TestCase):
         self.addCleanup(shutil.rmtree, plugin)
         os.mkdir(os.path.join(plugin, ".claude-plugin"))
         with open(os.path.join(plugin, ".claude-plugin", "plugin.json"), "w") as handle:
-            json.dump({"version": "0.7.2"}, handle)
+            json.dump({"version": "0.11.0"}, handle)
         os.mkdir(os.path.join(self.root, ".mycelium"))
         with open(os.path.join(self.root, ".mycelium", "plugin-root"), "w") as handle:
             handle.write(plugin)
-        self.assertIn("mycelium: 0.7.2 at " + plugin + " (tested)", self.diagnose())
+        self.assertIn("mycelium: 0.11.0 at " + plugin + " (tested)", self.diagnose())
 
     def test_missing_plugin_root_is_said_and_the_caveat_always_printed(self):
         with open(SCRIPT) as source:
