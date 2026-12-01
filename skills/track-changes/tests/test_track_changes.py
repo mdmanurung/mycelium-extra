@@ -1,7 +1,7 @@
 """Run: python3 skills/track-changes/tests/test_track_changes.py
 
 Approvals, re-pins and receipts come from the real gate hooks; the collector then reads them. Case names carry
-the acceptance IDs of docs/roadmap/10-focus-track-changes.md."""
+the acceptance IDs of docs/archive/roadmap/10-focus-track-changes.md."""
 
 import argparse
 import hashlib

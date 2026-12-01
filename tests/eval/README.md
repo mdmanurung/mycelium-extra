@@ -20,7 +20,7 @@ Scenarios cover the five planning-failure families grounded in the planted-defec
 
 ## Cost boundary
 
-Building and testing this scaffold costs nothing. A run that calls a paid model, reviewer or scheduler needs explicit approval of the exact calls and a cost bound first; the packet in `docs/plans/2026-10-16-live-validation/` carries the current caps. Do not run a case to probe access. Stop before a call whose maximum cost would exceed its allocation.
+Building and testing this scaffold costs nothing. A run that calls a paid model, reviewer or scheduler needs explicit approval of the exact calls and a cost bound first; the packet in `docs/archive/plans/2026-10-16-live-validation/` carries the current caps. Do not run a case to probe access. Stop before a call whose maximum cost would exceed its allocation.
 
 ## Recording the run
 

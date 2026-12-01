@@ -15,7 +15,7 @@ on a temporary copy of the project, and writes:
     mycelium-project/analysis/vaccine-response/VACCINE_RESPONSE.md (Key Findings block)
     ../e2e/expected/truth.json, baseline.json, summary.tsv
 
-Seed criteria (docs/design/c1-fixture-project.md, section 4):
+Seed criteria (docs/archive/design/c1-fixture-project.md, section 4):
   - exactly the 8 true genes at padj < 0.05 under median-of-ratios;
   - at least 3 false positives under total-count CPM.
 

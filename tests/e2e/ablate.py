@@ -1,4 +1,4 @@
-"""Guard ablations (docs/design/c1-fixture-project.md, section 10).
+"""Guard ablations (docs/archive/design/c1-fixture-project.md, section 10).
 
 Each ablation disables one guard in a patched copy of verify or the gate, outside the repository,
 and runs the defect case that depends on that guard. The case must pass against the real source

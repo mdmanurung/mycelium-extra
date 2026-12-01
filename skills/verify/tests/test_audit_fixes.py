@@ -1,6 +1,6 @@
 """Run: python3 skills/verify/tests/test_audit_fixes.py
 
-Regression tests for the verify findings in docs/roadmap/13-function-audit.md: a gap must never
+Regression tests for the verify findings in docs/archive/roadmap/13-function-audit.md: a gap must never
 read as a pass, and a bad input must say so instead of silently dropping a check.
 """
 

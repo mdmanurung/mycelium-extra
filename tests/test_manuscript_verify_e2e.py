@@ -1,5 +1,5 @@
 """Simulated-host oracle for the manuscript-audit `verify` scenarios
-(docs/design/2026-10-26-manuscript-native-verify.md).
+(docs/archive/design/2026-10-26-manuscript-native-verify.md).
 
 Run: python3 tests/test_manuscript_verify_e2e.py
      python3 tests/test_manuscript_verify_e2e.py --record OUT.json   (writes the observed outcomes)

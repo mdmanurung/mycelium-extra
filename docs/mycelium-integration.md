@@ -19,7 +19,7 @@ todo updater, analysis template, lineage writer, and convention installer. The
 revised single-cell pack and its bioinformatics dependency install with exact file
 parity and update the registry and project guidance. These checks do not extend
 the native-host hook qualification above. See the
-[compatibility and simulation report](plans/2026-10-21-mycelium-compatibility.md).
+[compatibility and simulation report](archive/plans/2026-10-21-mycelium-compatibility.md).
 
 To repeat the upstream checks against a checkout you have inspected:
 

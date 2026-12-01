@@ -18,7 +18,7 @@ Stdlib only, Python 3.6 grammar. Synthetic data only. The project is a fresh git
 With --init the gate is turned on with skills/init's defaults (gated_paths analysis/** nbs/**) and
 committed. Without it the native runbook asks the host to run init, as a researcher would.
 
-Scenarios (docs/design/2026-10-26-manuscript-native-verify.md): S1 pass, S2 fail, S3 not run (only
+Scenarios (docs/archive/design/2026-10-26-manuscript-native-verify.md): S1 pass, S2 fail, S3 not run (only
 row 1 is run), S4 changed (the contract is edited after approval; simulated only), S5 unattributable
 (the check passes, then its evidence file is rewritten outside any attempt; simulated only). The
 project differs only in S2; the other scenarios differ in what is run.

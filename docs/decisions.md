@@ -1,6 +1,6 @@
 # Decisions
 
-Decisions that still bind, each with its reason. This is the lasting part of the session handoffs: `HANDOFF.md` stays session state (gitignored), and a decision moves here once it holds beyond one session. Principles that shape every task are in the [roadmap](roadmap/README.md#guiding-principles); this page holds the choices made on top of them. Dates are when the decision was recorded. To change one, say so and add a new dated line; do not edit the old one.
+Decisions that still bind, each with its reason. This is the lasting part of the session handoffs: `HANDOFF.md` stays session state (gitignored), and a decision moves here once it holds beyond one session. Principles that shape every task are in the [roadmap](archive/roadmap/README.md#guiding-principles); this page holds the choices made on top of them. Dates are when the decision was recorded. To change one, say so and add a new dated line; do not edit the old one.
 
 ## Process
 
@@ -17,8 +17,8 @@ Decisions that still bind, each with its reason. This is the lasting part of the
 - **`on_error: deny` is opt-in**; the default stays fail-open (0.9.66). A gate that blocks on its own failure is friction a user must choose.
 - **Approval latency is logged only**, never scored or shown; the checkpoint question is off by default (2026-10-16, D10). Scoring approvals would turn them into a performance.
 - **Snakemake per-rule conda envs are not read (E1b)** (2026-10-16). No real `--use-conda` pipeline exists to check the env-folder format; a reader built on a synthetic fixture that says "recorded" is worse than the stated `LIMITS` line. Reopened 2026-10-19 on the user's override and validated 2026-10-20 against one real run (Snakemake 9.27.0, conda 24.9.2, linux-64): the layout holds (`<hash>_` with a trailing underscore); a run wrapped in a script is a gap, not a record. Other versions stay unvalidated.
-- **Focus and track-changes: strict focus blocking, an AI explanation pass and the usability study stay out of scope** (2026-10-19). M4's `--explain` is a bounded text block from the report's own records, not a model call. M3 (launch-time `focus_id` in receipts, opt-in notices) was parked behind the usage measurement; the status is in [the tracker](roadmap/10-focus-track-changes.md).
-- **C12 live validation, the EUR50 budget gate and the live Socratic study (M5b) stay out of scope** (2026-10-19). Paid calls and human adjudication need an approved packet; `docs/plans/2026-10-16-live-validation/packet.json` stays `NOT APPROVED`.
+- **Focus and track-changes: strict focus blocking, an AI explanation pass and the usability study stay out of scope** (2026-10-19). M4's `--explain` is a bounded text block from the report's own records, not a model call. M3 (launch-time `focus_id` in receipts, opt-in notices) was parked behind the usage measurement; the status is in [the tracker](archive/roadmap/10-focus-track-changes.md).
+- **C12 live validation, the EUR50 budget gate and the live Socratic study (M5b) stay out of scope** (2026-10-19). Paid calls and human adjudication need an approved packet; `docs/archive/plans/2026-10-16-live-validation/packet.json` stays `NOT APPROVED`.
 - **A separate human-participant study is in scope for final 1.0.0 and gates the paper and the final tag** (2026-12-01, Q4 and Q10). This reverses the 2026-10-19 out-of-scope decision for 1.0. Q4: a separate human-participant study. Q10: a human study is in scope for final 1.0.0 and gates the paper and the final tag.
 
 ## 1.0 decisions (2026-12-01)

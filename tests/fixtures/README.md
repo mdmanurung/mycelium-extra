@@ -1,7 +1,7 @@
 # Test fixtures
 
 `mycelium-project/` is a small, SIMULATED Mycelium project used by the end-to-end tests
-(`tests/test_end_to_end.py`, design in `docs/design/c1-fixture-project.md`). It follows the layout
+(`tests/test_end_to_end.py`, design in `docs/archive/design/c1-fixture-project.md`). It follows the layout
 of Mycelium 0.8.1 (`skills/core/references/folder-structure.md`).
 
 The repository commits only the project's content. File times, git history, approvals, receipts,
