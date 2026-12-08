@@ -42,6 +42,7 @@ The `.jsonl` logs and `explore.log` only grow. Nothing trims them.
 | `tools.json` | `init --tools` | gate, `verify` | where `scilintr` and an `Rscript` with scilintr are | Yes |
 | `focus/<session>.json` | gate, on your `focus` commands | gate, `track-changes` | which analysis a session declared, with its history (`mycelium-extra.focus.v1`) | Yes |
 | `resume.json` | `resume_run.py` (`request`, `arm`, `cancel`; the `handoff-resume` skill and its hooks) | `resume_run.py` (Stop and prompt hooks, `status`) | the marker that makes the next session read `HANDOFF.md` first; set by `arm`, fires once in a different session | Yes |
+| `tasks/` | the [task tracker](task-tracker.md) hooks | the same hooks | per task its state and evidence log, per session which task it is on, and the `off` switch. Created in any git or Mycelium project, with or without `gate.json`. | No |
 | `locks/` | gate, focus | the same writers | write locks | No |
 | `review-packets/<digest>/` | `plan-review`'s `review_packet.py prepare` | `review_packet.py preview` and `verify` | the immutable packet, selected attachments and a manifest of hashes | Yes |
 | `review-consent/<digest>.json` | gate, on your `send packet` | `review_packet.py verify` | your consent to send one prepared packet (`mycelium-extra.review-consent.v1`) | Yes (v1) |

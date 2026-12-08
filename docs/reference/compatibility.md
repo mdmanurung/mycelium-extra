@@ -174,6 +174,8 @@ Each table below is headed "1.x status: not decided (TODO-UD-62-SURFACES)". It l
 | `hooks/hooks.json` | `PostToolUse` | `Bash` |
 | `hooks/hooks.json` | `PostToolUseFailure` | `Bash\|Monitor` |
 | `hooks/hooks.json` | `Stop` | (none) |
+| `hooks/hooks.json` | `SessionStart` | (none) |
+| `hooks/hooks.json` | `SessionEnd` | (none) |
 | `hooks/codex.json` | `UserPromptSubmit` | (none) |
 | `hooks/codex.json` | `PreToolUse` | `Bash\|apply_patch\|exec_command\|shell_command\|shell` |
 | `hooks/codex.json` | `PostToolUse` | `Bash\|exec_command\|shell_command\|shell` |

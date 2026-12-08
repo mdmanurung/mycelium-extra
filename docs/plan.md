@@ -8,7 +8,7 @@ You give `grill` your question. It reads your repository, asks only what you mus
 
 ## What it asks you
 
-First, your question and the claim you hope to make, in your own words. Then questions in rounds for the choices that are yours, at most five in all. A choice that could change a headline result, such as a filter, a threshold, a model, a covariate or a seed, is always asked, even past five. Its recommended answer is the package's own default, with the version, where one exists; a seed has none, so you pick it.
+The plan opens by quoting your question from what you already typed. The claim you hope to make is an optional line that is never drafted for you. Then questions in rounds for the choices that are yours, at most five in all. A choice that could change a headline result, such as a filter, a threshold, a model, a covariate or a seed, is always asked, even past five. Its recommended answer is the package's own default, with the version, where one exists; a seed has none, so you pick it.
 
 It does not ask what your repository already settled. It cites the file instead.
 

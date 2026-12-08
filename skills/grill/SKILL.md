@@ -7,9 +7,9 @@ description: "Planning: turn a research, analysis, or software task into a sourc
 
 Turn a proposed task into a sourced, step-by-step plan before anything runs. Ask for the user's question first, retrieve, decide what the evidence supports, ask the user only what remains, then stop and wait for approval. Make no edits during this skill. The one exception is `gate off`, where the plan runs without waiting (section 4).
 
-## 0. Ask for the question first
+## 0. Take the question from the user's words
 
-Before reading any file or data (except the Purpose of the target analysis doc, when the task names an analysis folder), and before proposing anything, ask the user in one free-text message, opening with a one- or two-sentence reminder of what the task is (restate only what the invocation, the handoff, or the user has already said, with no goal, claim, or result drafted for them), for the question in their own words and the claim they hope to make (for a software task, the goal and the result they hope for). Offer no drafted options or examples: a drafted answer anchors the user to it. If the invocation, or the Purpose of the target analysis doc (where new-analysis records the user's words tagged `[human-stated]`), already states either part in the user's own words, quote it and ask only for the missing part; if it states both, skip the question. This question does not count toward the cap in section 3. If the user declines, go on.
+Do not stop to ask for the question or the claim. Quote the question, or for a software task the goal, verbatim from the invocation, the handoff, the user's messages, or the Purpose of the target analysis doc (where new-analysis records the user's words tagged `[human-stated]`). For a scientific task, also quote the claim the user hopes to make when they stated it. When they did not, write `> Hoped-for claim: not stated (optional)` and add one line under the plan: type the claim to add it. Never draft a claim, a hoped-for result or example claims: a drafted answer anchors the user to it. A claim the user does not give blocks nothing and is not asked again.
 
 ## 1. Retrieve before asking
 
@@ -80,14 +80,14 @@ Before writing the brief, check the frontier: walk every consequential branch of
 - `READY_WITH_ASSUMPTIONS`: the plan is stable, and some decisions rest on labeled, reversible defaults the user can override at approval without re-planning.
 - `DECISION_REQUIRED`: one user-owned choice leads to materially different plans (estimand, data, or deliverable), and no default is defensible without the user's intent. Give the options, a recommendation, and the consequence of each. Do not pretend the question cap resolves a blocker.
 
-Write a brief of at most 150 words. The plan table, the quoted question, the `Inputs:`, `Outputs:`, `Facts:`, `Frontier:` and `Plan status:` lines, a `<!-- plan-evidence -->` block, and the guards [references/llm-failure-modes.md](references/llm-failure-modes.md) asks for do not count, and are never cut to meet the limit: the gate pins and verify checks from them. Open it with the user's answer from section 0, quoted verbatim:
+Write a brief of at most 150 words. The plan table, the quoted question, the `Inputs:`, `Outputs:`, `Facts:`, `Frontier:` and `Plan status:` lines, a `<!-- plan-evidence -->` block, and the guards [references/llm-failure-modes.md](references/llm-failure-modes.md) asks for do not count, and are never cut to meet the limit: the gate pins and verify checks from them. Open it with the user's own words from section 0, quoted verbatim:
 
 ```
 > Question (user's words): "<answer>"
 > Hoped-for claim: "<answer>"
 ```
 
-If the user declined, write `> Question: not stated (the user declined).` instead.
+A software task has no claim line. If no message states a question or goal, write `> Question: not stated.` instead.
 
 Then the sections below, in order. The rules for each (what qualifies, how to cite, how the approval card quotes a row, what the gate and verify read) are in [references/brief-format.md](references/brief-format.md); follow it when writing the brief.
 

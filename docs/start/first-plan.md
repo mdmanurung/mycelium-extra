@@ -31,7 +31,7 @@ Follow [Installation](../installation.md) for your host, then restart it. Check 
 /mycelium-extra:grill Test whether the day 28 minus day 0 change differs between the vaccine and placebo arms.
 ```
 
-`grill` first asks for your question and the claim you hope to make, in your own words. It then reads the repository, asks only what you must decide (five questions, not counting impactful choices, which it always asks), and ends with a brief and one status line: `Plan status: READY`, `READY_WITH_ASSUMPTIONS` or `DECISION_REQUIRED`. It runs nothing.
+`grill` quotes your question from what you typed, with an optional line for the claim you hope to make. It reads the repository, asks only what you must decide (five questions, not counting impactful choices, which it always asks), and ends with a brief and one status line: `Plan status: READY`, `READY_WITH_ASSUMPTIONS` or `DECISION_REQUIRED`. It runs nothing.
 
 Read the plan table. Only its **Step** column grants a run, so check that it names every script.
 

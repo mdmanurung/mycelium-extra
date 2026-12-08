@@ -14,6 +14,8 @@ Decisions that still bind, each with its reason. This is the lasting part of the
 
 - **Handoffs go to the root `HANDOFF.md`, not `.mycelium/last-session.md`** (roadmap `02-docs-hygiene.md`, handoff item). Mycelium owns the second file.
 - **`HANDOFF.md` is gitignored session state** (2026-10-16, roadmap `02-docs-hygiene.md`). Its dated status goes stale; lasting decisions live on this page.
+- **The task tracker and lab notebook are on by default in every git or Mycelium project** (2026-12-08, the user's choice). It reverses the earlier rule that added friction is opt-in. `tracker off` stops it in one project. Do not make it opt-in without asking.
+- **`grill` no longer asks for the question and claim first** (2026-12-08, the user's choice, from their logs: 41 of 47 `skip` replies answered it). The claim stays an optional line that is never drafted.
 - **`on_error: deny` is opt-in**; the default stays fail-open (0.9.66). A gate that blocks on its own failure is friction a user must choose.
 - **Approval latency is logged only**, never scored or shown; the checkpoint question is off by default (2026-10-16, D10). Scoring approvals would turn them into a performance.
 - **Snakemake per-rule conda envs are not read (E1b)** (2026-10-16). No real `--use-conda` pipeline exists to check the env-folder format; a reader built on a synthetic fixture that says "recorded" is worse than the stated `LIMITS` line. Reopened 2026-10-19 on the user's override and validated 2026-10-20 against one real run (Snakemake 9.27.0, conda 24.9.2, linux-64): the layout holds (`<hash>_` with a trailing underscore); a run wrapped in a script is a gap, not a record. Other versions stay unvalidated.

@@ -6,10 +6,12 @@ All notable changes to mycelium-extra are listed here, newest first. The format 
 
 ### Added
 
+- Task tracker and lab notebook (Claude Code, on in every git or Mycelium project): the first file change after a request files `todo/<date>-<slug>.md`, commands and edits are logged as evidence, a ticked line must cite a successful one, and finished tasks go to `labbook/`. Typed words: `accept`, `note:`, `tracker off`.
 - `engine-loop` (user-invoked): drives `tusoskill`, `auto-optimize-code`, or one after the other on a package, asks the plan rows once, and brings the winner back through an approved re-run and `verify`. `--ultracode` adds a Workflow review of the winner and an arena of siblings.
 
 ### Changed
 
+- `grill` no longer stops to ask for your question and claim. It quotes your question from what you typed; the claim is an optional line it never drafts.
 - `data-contract-check` runs Mycelium's checker when `.mycelium/plugin-root` names Mycelium 0.11 or later, and the bundled one otherwise or for Extra-only kinds and `--result-json`; one stderr line says which ran and why.
 
 ### Fixed

@@ -22,7 +22,7 @@ None of this is malice. It is what fluent text generation does when nobody stops
 
 | # | Habit | With Mycelium Extra | Without it |
 |---|---|---|---|
-| 1 | **State the question and the claim you hope for, in your own words, before any code.** | `grill` asks first | Write two lines at the top of `PLAN.md` |
+| 1 | **State the question and the claim you hope for, in your own words, before any code.** | `grill` quotes your question and leaves the claim line for you | Write two lines at the top of `PLAN.md` |
 | 2 | **Make every consequential choice visible, with its source.** Mark each as yours, the repository's, or a default. | The plan table's Choice column | A table: step, choice, who decided, why |
 | 3 | **Approve explicitly, and name what may run.** Approval is something you do, not something the agent infers. | `approve plan <hash>`; the gate denies other runs | Commit the plan with a sign-off line; run only the listed scripts |
 | 4 | **Keep exploration apart from reportable runs.** Quick tries are fine; they are never results. | `allow explore`; explore runs are flagged | A `scratch/` folder whose outputs you never cite |

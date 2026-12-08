@@ -57,14 +57,16 @@ class GrillReferenceContractTest(unittest.TestCase):
         self.assertIn("names a guard", skill)
         self.assertIn("never claims a `planned:` check already runs", skill)
 
-    def test_skill_asks_for_the_question_before_retrieving(self):
+    def test_skill_quotes_the_question_and_never_drafts_a_claim(self):
         skill = read(os.path.join(SKILL, "SKILL.md"))
-        self.assertLess(skill.index("## 0. Ask for the question first"),
+        self.assertLess(skill.index("## 0. Take the question from the user's words"),
                         skill.index("## 1. Retrieve before asking"))
-        self.assertIn("reminder of what the task is", skill)
+        self.assertIn("Do not stop to ask for the question or the claim", skill)
+        self.assertIn("Never draft a claim", skill)
+        self.assertIn("> Hoped-for claim: not stated (optional)", skill)
         self.assertIn("> Question (user's words):", skill)
         self.assertIn("> Hoped-for claim:", skill)
-        self.assertIn("> Question: not stated (the user declined).", skill)
+        self.assertIn("> Question: not stated.", skill)
 
     def test_brief_evidence_carries_provenance_tags(self):
         skill = read(os.path.join(SKILL, "SKILL.md"))
@@ -276,7 +278,7 @@ class GrillReferenceContractTest(unittest.TestCase):
         science = read(os.path.join(SKILL, "references", "scientific-conventions.md"))
         self.assertIn("references/scientific-conventions.md", skill)
         self.assertIn("scientific-conventions.md", mycelium)
-        self.assertLess(skill.index("## 0. Ask for the question first"),
+        self.assertLess(skill.index("## 0. Take the question from the user's words"),
                         skill.index("references/scientific-conventions.md"))
         for required in ("ACTIVE_CONVENTIONS.yaml", "does **not** activate",
                          "read selectively", "replicate-aware-inference.md",

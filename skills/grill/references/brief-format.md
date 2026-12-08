@@ -8,14 +8,14 @@ At most 150 words, and scale down further for a simple task. Outside the limit, 
 
 ## Quoted question
 
-The first lines are the user's section-0 answer, verbatim:
+The first lines are the user's own words, verbatim (section 0):
 
 ```
 > Question (user's words): "<answer>"
 > Hoped-for claim: "<answer>"
 ```
 
-If the user declined, write `> Question: not stated (the user declined).` instead. The gate reads the `> Question` line for the approval card.
+A scientific task with no stated claim writes `> Hoped-for claim: not stated (optional)`; never draft one. A software task has no claim line. If no message states a question or goal, write `> Question: not stated.` instead. The gate reads the `> Question` line for the approval card.
 
 ## Objective
 
