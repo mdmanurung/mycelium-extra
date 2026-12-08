@@ -57,6 +57,7 @@ Claude Code and OpenCode: `/mycelium-extra:<skill>`. Codex: `$mycelium-extra:<sk
 | `glossary` (you) | Fixes an analysis's terms and logs exploratory loops. |
 | `iterate` (you) | Runs a tree of experiments on one fixed command, with a stop rule you approve. |
 | `package-loop` (you) | Develops a package one verifiable unit at a time, with its own check as the readout. |
+| `engine-loop` (you) | Drives a tusoskill or auto-optimize-code search on a package and brings the winner back through a plan. |
 | `prototype-analysis` (you) | Builds a throwaway prototype that answers one analytic question before a plan row commits to it. |
 | `reflect` (you) | Proposes learnings and skill edits from a finished stretch of work and records the ones you accept in `.living/learnings.md`. |
 | `research-note` (you) | Sends a sourced question to a background agent that writes one cited note. |

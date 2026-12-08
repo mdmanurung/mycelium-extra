@@ -29,6 +29,7 @@ Every skill is a slash command in Claude Code (`/mycelium-extra:<name>`), a `$` 
 | [harden](skills/harden.md) | Ship a learning's check as a test | a test file and one `.living/learnings.md` entry, after you confirm |
 | [iterate](skills/iterate.md) | Run a tree of experiments on one fixed command until a stop rule you chose is met | `plans/tree.jsonl`, `exp/<slug>` git branches |
 | [package-loop](skills/package-loop.md) | Develop a package as a loop of small units, each ending on a green check | nodes of an `iterate` tree |
+| [engine-loop](skills/engine-loop.md) | Improve a package's method or speed with an outside search skill | `tusoskill/` run folder, `engine/<name>/plans/tree.jsonl`, `exp/<winner>` branch |
 | [where](skills/where.md) | Show a short card for one analysis | `.mycelium-extra/now/` card |
 | [re-pitch](skills/re-pitch.md) | Rewrite the last message in short plain sentences | nothing |
 | [handoff-resume](skills/handoff-resume.md) | Write the handoff and arm the next session to read it first | `HANDOFF.md`, `.mycelium-extra/resume.json` |

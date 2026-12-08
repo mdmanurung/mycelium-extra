@@ -39,6 +39,7 @@ All 35 skills, one row each. "control-only" means the skill is part of the mecha
 | `analysis-map` | Decide | Charts a large program as decision tickets and resolves them one at a time. |
 | `iterate` | Decide | Runs a tree of experiments on one fixed command until the stop rule you chose is met. `--mode method` adds a frozen evaluator and a sealed test split row. |
 | `package-loop` | Decide, Check | Develops a package as small units, each ending on a green check. |
+| `engine-loop` | Decide | Drives an outside search skill on a package and brings the winner back through a plan. |
 | `verify` | Check, Leave a record | Opens with five summary rows. Reports `CONFORMS`, `CONFORMS_WITH_GAPS` or `DOES_NOT_CONFORM`. Writes provenance after you confirm. `disclose` prints sourced sentences and `crate` exports an RO-Crate. |
 | `plot-first` | Check | Makes every conclusion cite an inspected figure. |
 | `track-changes` | Check, Stay oriented | Shows what changed against the approved plan. `--explain <item_id>` explains one item. |
