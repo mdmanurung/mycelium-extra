@@ -27,7 +27,7 @@ GROUPS = [
         ["new-analysis", "grill", "grill-visual", "analysis-map", "research-note", "glossary", "questionnaire", "setup-wizard", "repo-setup", "init", "idea-triage"],
     ),
     ("I am exploring", ["prototype-analysis", "iterate", "package-loop", "engine-loop", "plot-first", "check-first"]),
-    ("Something looks wrong", ["diagnose-result", "verify", "track-changes"]),
+    ("Something looks wrong", ["diagnose-result", "verify", "track-changes", "decision-status"]),
     ("I want to report", ["analysis-report", "verify", "manuscript-audit"]),
     ("I want the structure cleaner", ["improve-structure", "skill-style", "harden", "reflect"]),
 ]

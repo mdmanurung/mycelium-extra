@@ -47,11 +47,6 @@ def section(text, name):
     return rest[: n.start()] if n else rest
 
 
-def bullets(body):
-    body = re.sub(r"<!--.*?-->", "", body or "", flags=re.S)
-    return [ln.strip()[2:].strip() for ln in body.splitlines() if re.match(r"^\s*[-*]\s+\S", ln)]
-
-
 def items(body):
     """Count entries in a section: each bullet is one; a block of plain lines is one."""
     body = re.sub(r"<!--.*?-->", "", body or "", flags=re.S)

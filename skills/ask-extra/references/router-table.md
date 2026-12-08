@@ -44,6 +44,7 @@
 | `/mycelium-extra:diagnose-result` | Find why an analysis result looks wrong, unstable or slow, or why a step fails, with a feedback loop, ranked hypotheses and one probe each. |
 | `/mycelium-extra:verify` | After an approved grill plan has run, check what ran against the plan and, once the user confirms, write provenance. |
 | `/mycelium-extra:track-changes` | Show what changed in one analysis against its approved plan: plan, scripts, recorded runs, and off-focus edits. |
+| `/mycelium-extra:decision-status` | Work out which past entry in .living/decisions.md still binds a choice when several cover it, and record the resolution after the user confirms. |
 
 ## I want to report
 

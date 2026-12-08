@@ -4,6 +4,10 @@ All notable changes to mycelium-extra are listed here, newest first. The format 
 
 ## [Unreleased]
 
+### Removed
+
+- `docs/day.md`, two unused screenshots, and the tracked copy of the generated Journal demo.
+
 ### Added
 
 - Task tracker and lab notebook (Claude Code, on in every git or Mycelium project): the first file change after a request files `todo/<date>-<slug>.md`, commands and edits are logged as evidence, a ticked line must cite a successful one, and finished tasks go to `labbook/`. Typed words: `accept`, `note:`, `tracker off`.
@@ -11,6 +15,9 @@ All notable changes to mycelium-extra are listed here, newest first. The format 
 
 ### Changed
 
+- `decision-status` is typed only; skills that used it read its file.
+- A new session does not list open tasks while a handoff is armed.
+- Task tracker: an interrupted or backgrounded command no longer counts as evidence.
 - `grill` no longer stops to ask for your question and claim. It quotes your question from what you typed; the claim is an optional line it never drafts.
 - `data-contract-check` runs Mycelium's checker when `.mycelium/plugin-root` names Mycelium 0.11 or later, and the bundled one otherwise or for Extra-only kinds and `--result-json`; one stderr line says which ran and why.
 

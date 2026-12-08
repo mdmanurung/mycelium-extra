@@ -474,10 +474,6 @@ def fill(text, mapping):
     return text
 
 
-def sha256_bytes(raw):
-    return hashlib.sha256(raw).hexdigest()
-
-
 def sha256_file(path):
     digest = hashlib.sha256()
     with open(path, "rb") as handle:

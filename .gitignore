@@ -12,3 +12,4 @@ docs/archive/plans/evidence/
 
 # test runner timings (written by tests/run_suite.py)
 tests/.suite_timings.json
+/docs/examples/journal-demo/

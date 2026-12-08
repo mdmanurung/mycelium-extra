@@ -14,7 +14,7 @@ import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SKILLS = sorted(glob.glob(os.path.join(ROOT, "skills", "*", "SKILL.md")))
-USER_INVOKED = {"analysis-map", "analysis-report", "ask-extra", "check-first", "diagnose-result", "engine-loop", "focus", "glossary", "grill-visual", "handoff", "handoff-resume", "harden", "idea-triage", "improve-structure", "init", "iterate", "new-analysis", "package-loop", "prototype-analysis", "questionnaire", "re-pitch", "reflect", "repo-setup", "research-note", "setup-wizard", "skill-style", "where"}
+USER_INVOKED = {"analysis-map", "analysis-report", "ask-extra", "check-first", "decision-status", "diagnose-result", "engine-loop", "focus", "glossary", "grill-visual", "handoff", "handoff-resume", "harden", "idea-triage", "improve-structure", "init", "iterate", "new-analysis", "package-loop", "prototype-analysis", "questionnaire", "re-pitch", "reflect", "repo-setup", "research-note", "setup-wizard", "skill-style", "where"}
 MAX_WORDS = 60
 MAX_FIRST_SENTENCE = 150
 BOUNDARY = re.compile(r"(?i)\bnot for\b|\bnever\b|\bapproves (?:and runs )?nothing\b")

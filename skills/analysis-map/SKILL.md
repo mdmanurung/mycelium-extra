@@ -17,7 +17,7 @@ For analysis `analysis/<name>/`, both are Extra's own, written only by this skil
 - `plans/MAP.md`: the index. Sections: Destination, Notes, Decisions so far, Not yet specified, Out of scope. Template: `<skill-dir>/templates/MAP.md`.
 - `plans/map/NN-<slug>.md`: one ticket each. Template: `<skill-dir>/templates/ticket.md`.
 
-Never write `todo/` or `.living/`. A decision that must bind later goes through `decision-status` after the user confirms.
+Never write `todo/` or `.living/`. A decision that must bind later goes through [decision-status](../decision-status/SKILL.md) (read the file and follow it) after the user confirms.
 
 The map holds a one-line gist and a link per decision. The detail lives once, in the ticket. In text for the user, name a ticket by its title, never by its number.
 

@@ -2,6 +2,7 @@
 
 hooks/analysis_paths.py: the one resolver for an analysis's runs, current run, numbers, figures and doc."""
 
+import hashlib
 import os
 import shutil
 import subprocess
@@ -388,7 +389,7 @@ class Small(Base):
     def test_fill_read_sha(self):
         touch(self.path("t.txt"), "a @@X@@ b")
         self.assertEqual(ap.fill(ap.read(self.path("t.txt")), {"X": "1"}), "a 1 b")
-        self.assertEqual(ap.sha256_file(self.path("t.txt")), ap.sha256_bytes(b"a @@X@@ b"))
+        self.assertEqual(ap.sha256_file(self.path("t.txt")), hashlib.sha256(b"a @@X@@ b").hexdigest())
 
 
 if __name__ == "__main__":

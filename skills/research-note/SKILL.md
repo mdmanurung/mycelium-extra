@@ -46,7 +46,7 @@ With no plan hash, run `check_note.py <note> --ids` and look up each id with the
 Give the two-line answer, the note path, the format result and each unresolved or mismatched reference. List every `unsupported: no source` row. Done when the user can tell what to trust.
 
 - A fact that implies a different impactful choice (a filter, normalisation, model, threshold, reference release) goes to the user as a decision with the evidence beside it. Do not apply it and do not edit the plan.
-- A finding enters `.living/` only when the user confirms it and `decision-status` writes it. This skill never writes there.
+- A finding enters `.living/` only when the user confirms it and it is written by following [decision-status](../decision-status/SKILL.md). This skill never writes there.
 - If the gate blocks the note's write, report that. Do not route around it.
 
 Detail: `references/note-format.md` (the format and an example), `references/sources.md` (what counts as a source, which tool for which question), `references/lit-policy.md` (paper retrieval: difficulty budget, one window, dedupe, rank then read, retrieval log). The agent reads both.

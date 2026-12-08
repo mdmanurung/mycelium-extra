@@ -41,7 +41,7 @@ Keep a decision out of the glossary. A decision is worth keeping when both hold:
 1. An alternative would change a headline estimate, ranking, selection or conclusion (the lab's impactful-choice rule).
 2. It is a real trade-off and would surprise a reader who lacks the context.
 
-Offer it to the user in one line. After they confirm, record it through `/mycelium-extra:decision-status` and its confirm step, in the user's words. Never append to `.living/decisions.md` any other way and never create `docs/adr/`.
+Offer it to the user in one line. After they confirm, record it by reading [decision-status](../decision-status/SKILL.md) and following it, with its confirm step, in the user's words. Never append to `.living/decisions.md` any other way and never create `docs/adr/`.
 
 A rejected alternative with a load-bearing reason (it was tried and failed, or it would break a stated rule) is a dead end. Offer to record it the same way, as an entry whose status is `rejected for cause` with the reason. Dead ends stop the next session re-trying it.
 

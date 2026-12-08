@@ -1,5 +1,6 @@
 ---
 name: decision-status
+disable-model-invocation: true
 description: Work out which past entry in .living/decisions.md still binds a choice when several cover it, and record the resolution after the user confirms. Use when a decision is contested or grill finds two entries on one choice; not for logging a new decision.
 ---
 

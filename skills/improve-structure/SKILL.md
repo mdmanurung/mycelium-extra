@@ -71,6 +71,6 @@ The change itself runs through the approved plan. This skill ends at the handove
 
 ## 5. Keep what is worth keeping
 
-- A card the user rejects for a load-bearing reason ("these two steps look alike but must stay apart because ...") can go to `/mycelium-extra:decision-status` after the user confirms. Offer it once. Skip passing reasons such as "not now".
+- A card the user rejects for a load-bearing reason ("these two steps look alike but must stay apart because ...") can be recorded by following [decision-status](../decision-status/SKILL.md) after the user confirms. Offer it once. Skip passing reasons such as "not now".
 - A term the user settles while choosing goes to the `glossary` skill when it is present. Otherwise name it in the grill brief's Terms to record.
 - Write nothing to `.living/` yourself.

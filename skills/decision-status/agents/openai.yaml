@@ -1,3 +1,5 @@
+policy:
+  allow_implicit_invocation: false
 interface:
   display_name: "Mycelium Extra Decision Status"
   short_description: "Settle which past decision binds a task"

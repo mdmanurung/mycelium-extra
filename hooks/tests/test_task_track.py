@@ -124,6 +124,25 @@ class TrackerTest(unittest.TestCase):
         self.assertIn("print(a)'`, ok\n", text)
         self.assertIn("tail -3`, ok (pipeline", text)
 
+    def test_an_interrupted_or_backgrounded_command_proves_nothing(self):
+        self.say("make the downloader retry on errors")
+        self.edit("src/a.py")
+        bash = {"tool_name": "Bash", "hook_event_name": "PostToolUse", "tool_input": {"command": "pytest -q"}}
+        for response in ({"interrupted": True}, {"backgroundTaskId": "b1"}, {"exit_code": 2}):
+            reply = self.hook("post", tool_response=response, **bash)
+            self.assertNotIn("(recorded)", reply["hookSpecificOutput"]["additionalContext"], response)
+        self.fill("1. [x] Retry (E2)\n2. [x] More (E3)\n3. [x] Last (E4)")
+        reason = self.hook("stop")["reason"]
+        for number in "123":
+            self.assertIn("box " + number, reason)
+
+    def test_an_armed_handoff_silences_the_task_list(self):
+        self.say("make the downloader retry on errors")
+        self.edit("src/a.py")
+        self.assertIn("Open tasks", self.hook("start", session_id="s2")["hookSpecificOutput"]["additionalContext"])
+        self.put(".mycelium-extra/resume.json", json.dumps({"state": "armed"}))
+        self.assertEqual(self.hook("start", session_id="s2"), {})
+
     def test_changes_in_the_trackers_own_folders_file_nothing(self):
         self.say("park this idea for later please")
         self.edit("todo/idea.md")

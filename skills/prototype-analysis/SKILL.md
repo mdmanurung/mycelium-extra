@@ -63,5 +63,5 @@ Done when the verdict line exists and the user has chosen delete or keep. After 
 ## Boundaries
 
 - A prototype that works is not a step. A kept idea becomes a plan row (`grill`) whose script is written fresh under `analysis/`, then run through the gate.
-- Never write `.living/` or `todo/`. A settled decision goes through `decision-status`, after the user confirms.
+- Never write `.living/` or `todo/`. A settled decision goes through [decision-status](../decision-status/SKILL.md) (read the file and follow it), after the user confirms.
 - To check a real step against known truth, use `check-first`. To chase a surprising result, use `diagnose-result`.

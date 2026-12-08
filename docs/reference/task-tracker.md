@@ -33,7 +33,8 @@ The agent is stopped once, then let go, when: the task has no checklist; a ticke
 ## Limits
 
 - A hook checks that cited commands succeeded. It cannot check that they prove the line.
-- A pipeline or `;` chain can hide a failure; the log says so beside it. A background command has no known result.
+- A pipeline or `;` chain can hide a failure; the log says so beside it. A background command has no known result, and an interrupted one counts as failed.
+- While a handoff is armed, a new session does not list open tasks.
 - Files changed by shell commands are found through git. Ignored files are not seen.
 - Two sessions in one project get separate tasks if both were active in the last 30 minutes; their file lists can overlap.
 - Common secret forms are redacted. Check task files before you commit them.

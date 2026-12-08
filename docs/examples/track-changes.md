@@ -21,10 +21,10 @@ To regenerate the file, run `python3 tests/e2e/make_track_changes_example.py`.
 
 Open [the multi-session Journal](analysis-journal.html) or
 [its missing-source view](analysis-journal-missing.html). Both are generated,
-self-contained offline reports. The synthetic portable records live under
-`docs/examples/journal-demo/`; no real research data or scheduler was used.
-The HTML was regenerated for 0.23.0 from a fresh run of the same script, so its
-hashes and times differ from the files in `journal-demo/`. The two screenshots
+self-contained offline reports. No real research data or scheduler was used.
+The synthetic portable records are generated into `docs/examples/journal-demo/`
+(not tracked) by the script below. The HTML was last regenerated for 0.23.0, so
+its hashes and times differ from a fresh run. The two screenshots
 below show the viewer before 0.23.0 and are due for a retake.
 
 The overview shows three concerns at most; all six concerns and 167 loaded
@@ -37,7 +37,7 @@ when the selected period has no new events.
 
 ![Selected record with evidence expanded in Firefox](analysis-journal-evidence.png)
 
-Regenerate the fixture with:
+Generate the fixture with (this also rewrites the two HTML reports):
 
 ```bash
 python3.12 tests/e2e/make_journal_example.py

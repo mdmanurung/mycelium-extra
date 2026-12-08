@@ -334,6 +334,18 @@ def append_log(root, slug, kind, what, ok, masked=False):
     return entry["id"]
 
 
+def succeeded(event, failed):
+    """True, False, or None when unknown. A command that was cut off or only started proves nothing."""
+    response = event.get("tool_response")
+    response = response if isinstance(response, dict) else {}
+    if failed or response.get("interrupted") is True or event.get("is_interrupt") is True:
+        return False
+    if (event.get("tool_input") or {}).get("run_in_background") or response.get("backgroundTaskId"):
+        return None
+    codes = [response.get(k) for k in ("exit_code", "exitCode", "return_code", "returncode")]
+    return not any(isinstance(c, int) and c != 0 for c in codes)
+
+
 def log_line(entry):
     result = {True: "ok", False: "FAILED", None: "result unknown"}[entry.get("ok")]
     hidden = " (pipeline or chain: this status can hide a failure)" if entry.get("masked") else ""
@@ -650,13 +662,14 @@ def on_post(root, event):
     save_meta(root, slug, info)
     if name == "Bash":
         command = data.get("command") or ""
-        ok = None if data.get("run_in_background") else not failed
+        ok = succeeded(event, failed)
         bare = re.sub(r"'[^']*'|\"(?:\\.|[^\"\\])*\"", "q", command.strip())  # a ; inside quotes chains nothing
         masked = bool(re.search(r"[|;\n]", bare))
         number = append_log(root, slug, "command", command, ok, masked)
     else:
         number = append_log(root, slug, "edit", name + " " + path, True)
-    message = "Task log {} ({}).".format(number, "FAILED" if failed else "recorded")
+    proof = name != "Bash" or ok is True
+    message = "Task log {} ({}).".format(number, "recorded" if proof else "FAILED" if ok is False else "result unknown")
     if created:
         message += (" A task file was filed: todo/{}.md. Fill in Why and a numbered ## Checklist now. Tick a line only "
                     "with a successful log id, as in `1. [x] Retry on 503 (E4)`. Before you finish, fill **Result:** "
@@ -697,7 +710,8 @@ def on_start(root, event):
     if not os.path.isdir(state_path(root)):
         return None
     lines = []
-    for slug in reversed(slugs(root)):
+    handoff = read_json(os.path.join(root, ".mycelium-extra", "resume.json"), {}).get("state") == "armed"
+    for slug in [] if handoff else reversed(slugs(root)):  # an armed HANDOFF.md already says what is next
         text = read(task_path(root, slug))
         if not text or status_of(text) not in ("open", "waiting", "blocked"):
             continue
