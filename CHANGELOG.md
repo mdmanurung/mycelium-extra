@@ -4,6 +4,8 @@ All notable changes to mycelium-extra are listed here, newest first. The format 
 
 ## [Unreleased]
 
+The 1.0.0 release is tagged from `release/1.0`; what follows is for 1.1.0.
+
 ### Removed
 
 - `docs/day.md`, two unused screenshots, and the tracked copy of the generated Journal demo.

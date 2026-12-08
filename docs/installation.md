@@ -115,9 +115,22 @@ Keep the Extra marker in the record. Use the lucid-writer marker only in the del
 
 ## With Mycelium
 
-Mycelium is optional. Extra is tested against Mycelium 0.9.3 and 0.11.0 and complements it: it writes no file under `.living/` and none of Mycelium's own files.
+Mycelium is optional. Extra is tested against Mycelium 0.9.3 and 0.11.0 and complements it: it writes no file under `.living/` without your confirmation; of Mycelium's own files, it only adds rows to `todo/TODO_REGISTRY.md` (task tracker and `idea`).
 
 Mycelium 0.9.x adopted four skills that began in Extra: grill planning, decision-status, harden and data-contract-check. Extra's versions are the gated ones, because they tie to the approval gate and its plan hash. Use Extra's when you want the gate to check the result. See [Mycelium integration](mycelium-integration.md).
+
+## The task tracker is on after install
+
+On Claude Code, a task tracker runs in every git or Mycelium project, with or without `init`. At your first file change it writes `todo/`, `labbook/` and `.mycelium-extra/tasks/`. Type `tracker off` to stop it in a project. See [task tracker](reference/task-tracker.md) for what it writes and how to remove it.
+
+## The 1.0.0 release candidate
+
+The plugin you install from GitHub is the development version. To use the 1.0.0 release candidate, clone the tag and add that folder as the marketplace:
+
+```bash
+git clone --branch v1.0.0-rc.1 https://github.com/mdmanurung/mycelium-extra mycelium-extra-rc1
+claude plugin marketplace add ./mycelium-extra-rc1
+```
 
 ## Host compatibility
 
@@ -131,6 +144,7 @@ Mycelium 0.9.x adopted four skills that began in Extra: grill planning, decision
 | `init`, approval gate, pinned inputs, exploration | Supported | Needs enabled and trusted hooks | Supported |
 | Receipts and verification | Exit status from hook events | Exit status `unknown`: a verification gap | Exit status from the shell result |
 | Gate state protection | Shell and file-edit tools | Shell and `apply_patch` | `shell`, `edit`, `write`, `patch` |
+| Task tracker and lab notebook | On by default | Not available | Not available |
 
 Codex's post hook gives the command's output without an exit code. The gate records `unknown` and never infers success from output. Standalone skill copies have no hooks.
 

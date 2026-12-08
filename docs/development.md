@@ -204,6 +204,7 @@ A skill only a human types is user-invoked in both hosts, and the two flags stay
 3. One feature, two commits: the change, then the version bump. Bump `version` in the four manifests and `CITATION.cff` together and add the `CHANGELOG.md` entry in the same commit; `python3.12 tests/test_versions.py` checks they agree.
 4. Run `python3.12 tests/run_suite.py release --verdict release-verdict.json --tag vX.Y.Z` on the commit to tag. It runs every stage, checks versions and the tag, and writes the verdict file; quote it in the release notes.
 5. Push and tag only on request. The installed plugin follows `origin/main`, so a push is a release.
+6. 1.0.0 is tagged from branch `release/1.0` (at `v1.0.0-rc.1`), where `hooks/`, `skills/` and `opencode/` must match the study tag. `main` heads to 1.1.0.
 
 ## Python compatibility and versions
 

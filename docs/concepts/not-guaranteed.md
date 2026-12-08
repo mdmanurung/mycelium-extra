@@ -37,9 +37,14 @@ A host that never runs the hook cannot be controlled by it. A gate that fails op
 
 ## A switched-off gate records nothing
 
-While `gate off` is set, or a `/goal` pause holds, the gate checks nothing and writes no receipts. `verify` then sees those runs as missing, never as conforming, so a plan whose runs all happened in that window reports gaps. Mycelium's own hooks are separate: its Stop check can still ask for `.living/` updates after real work. The `/goal` pause reads Claude Code 2.1.316's `goal_status` transcript lines; another version may write them differently, and the pause then lasts until `/goal clear` or `gate on`.
+While `gate off` is set, or a `/goal` pause holds, the gate checks nothing and writes no receipts. The [task tracker](https://github.com/mdmanurung/mycelium-extra/blob/main/docs/reference/task-tracker.md) is separate and keeps recording until `tracker off`. `verify` then sees those runs as missing, never as conforming, so a plan whose runs all happened in that window reports gaps. Mycelium's own hooks are separate: its Stop check can still ask for `.living/` updates after real work. The `/goal` pause reads Claude Code 2.1.316's `goal_status` transcript lines; another version may write them differently, and the pause then lasts until `/goal clear` or `gate on`.
+
+## The task tracker copies what you type
+
+On Claude Code, the [task tracker](https://github.com/mdmanurung/mycelium-extra/blob/main/docs/reference/task-tracker.md) copies your request and its commands into `todo/` and `labbook/`. It redacts common secret forms only. In a Mycelium project these folders are not excluded from git, so read them before you commit or share.
 
 ## Edits after approval
+
 
 An edit to a script the plan lists is re-pinned with a notice, not blocked. A covered run can therefore execute code newer than the code you approved. Your approval is for the plan and its pins as shown. `freeze` and `verify` show what changed, and a reportable run of code no approval froze is a gap.
 

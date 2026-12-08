@@ -1,6 +1,6 @@
 # decision-status
 
-Works out which past decision still binds a task when `.living/decisions.md` holds several entries on the same choice. Guide: [With Mycelium or in a plain repo](../../guides/with-mycelium-or-plain-repo.md). Usually called by [grill](grill.md) when a plan depends on prior decisions.
+Works out which past decision still binds a task when `.living/decisions.md` holds several entries on the same choice. Guide: [With Mycelium or in a plain repo](../../guides/with-mycelium-or-plain-repo.md). You type it; [grill](grill.md) only reads its rules when a plan depends on prior decisions.
 
 ## Synopsis
 
@@ -48,4 +48,4 @@ On when invoked. The gate suggests it after `hints on`, on prompts about which d
 | Asking you before appending, and writing nothing for an inferred resolution | The agent's instruction: nothing stops the agent from appending |
 | The three-question cap; append-only edits | The agent's instruction |
 
-A Mycelium hook may then ask for post-action `.living/` updates; follow it. When called from grill, the skill writes nothing: a resolution you confirm goes in the brief's "Decisions to record".
+A Mycelium hook may then ask for post-action `.living/` updates; follow it. When grill applies these rules, it writes nothing: a resolution you confirm goes in the brief's "Decisions to record".

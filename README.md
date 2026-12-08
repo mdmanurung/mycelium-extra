@@ -40,6 +40,8 @@ codex plugin add mycelium-extra@mycelium-extra
 
 OpenCode points its `skills` and `plugins` settings at a checkout. Updates, OpenCode and older systems are in [Installation](docs/installation.md).
 
+On Claude Code, a [task tracker](docs/reference/task-tracker.md) is on in every git or Mycelium project: it files requests that change files into `todo/` and keeps a lab notebook in `labbook/`. Type `tracker off` to stop it in a project. For the 1.0.0 release candidate, see [installation](docs/installation.md#the-100-release-candidate).
+
 ## Learn more
 
 - [Documentation site](https://mdmanurung.github.io/mycelium-extra/): the loop, one page per step.

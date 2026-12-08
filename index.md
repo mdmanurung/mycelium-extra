@@ -63,6 +63,8 @@ OpenCode: point both settings at a checkout, in `~/.config/opencode/opencode.jso
 
 Every host needs Python 3.12 or later. If your system `python3` is older (on RHEL 8 it is 3.6), set `MYCELIUM_EXTRA_PYTHON=python3.12` in your shell profile before you start the host. Restart the host after installing.
 
+On Claude Code, a task tracker is on from the start. In any git or Mycelium project it files requests that change files into `todo/` and keeps a lab notebook in `labbook/`. Type `tracker off` to stop it in a project.
+
 ## Your first ten minutes
 
 Claude Code and OpenCode use `/mycelium-extra:<skill>`. Codex uses `$mycelium-extra:<skill>`.

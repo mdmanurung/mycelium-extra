@@ -28,7 +28,7 @@ All 36 skills, one row each. "control-only" means the skill is part of the mecha
 
 | Skill | Job | What it shows or does |
 |---|---|---|
-| `grill` | Decide | Asks for your question and the claim you hope to make. Writes a plan whose rows say who made each choice: `user`, `repo` or `default`. Its evidence lookup, `socratic`, `explain row N` and `challenge row N` are read-only. |
+| `grill` | Decide | Quotes your question from what you typed, with an optional claim line it never drafts. Writes a plan whose rows say who made each choice: `user`, `repo` or `default`. Its evidence lookup, `socratic`, `explain row N` and `challenge row N` are read-only. |
 | `grill-visual` | Decide | Shows a grill's open decisions as one slide deck with figures and per-option consequences. Needs Claude Code's Artifact tool. |
 | `plan-review` | Decide | Challenges a plan before approval. `review_packet.py` sends nothing without your typed `send packet <digest>`. |
 | `data-contract-check` | Decide | Checks a plan's data assumptions against the sample table, read-only. |

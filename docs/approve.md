@@ -42,7 +42,7 @@ Only the exact words count. "approve it" or "sounds good" approves nothing. To d
 |---|---|
 | `freeze <hash>` | Shows every script changed since approval, with diffs. Approve it to make the reviewed code the pinned code. |
 | `allow explore` | Lets the agent try things this session. Explore runs are marked, so they never pass as results. |
-| `gate off` | Switches the gate off in this repository. Nothing is checked or recorded until `gate on`. |
+| `gate off` | Switches the gate off in this repository. The gate checks and records nothing until `gate on`. The task tracker keeps running. |
 
 ## What it does not do
 

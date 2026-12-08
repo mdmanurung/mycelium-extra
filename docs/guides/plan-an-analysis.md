@@ -1,6 +1,6 @@
 # Plan an analysis
 
-`grill` turns your question into a sourced plan before anything runs. It reads and asks; it writes nothing.
+`grill` turns your question into a sourced plan before anything runs. It reads and asks; `grill` itself writes nothing.
 
 **Method habits 1 and 2** ([the method](../start/method.md)). Without the plugin: write the question and claim in your own words, then a table of steps with who decided each choice and why.
 
@@ -10,7 +10,7 @@ The source tag explains where a choice came from, not whether it is right. Nothi
 
 ## What you control here
 
-- **Your typed word:** your question and the claim you hope to make (asked first, in your words), and an answer to each consequential question. `grill` approves nothing.
+- **Your typed word:** your question (quoted from what you typed), the claim you hope to make if you care to add it, and an answer to each consequential question. `grill` approves nothing.
 - **Shown to you:** the evidence it found, each choice tagged `repo:`, `user` or `default: <reason>`, and the plan table.
 - **To say no:** reject or edit the plan, or say "good enough" to stop questions. `socratic` and the evidence lookup stay off unless you ask.
 

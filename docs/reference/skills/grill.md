@@ -1,6 +1,6 @@
 # grill
 
-Read-only planning before anything runs. Asks for your question in your words, searches what the repository already knows, asks only what you must decide, and returns a plan in which each consequential choice is sourced. Then it stops and waits, except under `gate off`, where it runs the plan. Guide: [Plan an analysis](../../guides/plan-an-analysis.md).
+Read-only planning before anything runs. Quotes your question from what you typed, searches what the repository already knows, asks only what you must decide, and returns a plan in which each consequential choice is sourced. Then it stops and waits, except under `gate off`, where it runs the plan. Guide: [Plan an analysis](../../guides/plan-an-analysis.md).
 
 ## Synopsis
 
@@ -10,7 +10,7 @@ Read-only planning before anything runs. Asks for your question in your words, s
 
 | You type or ask | Meaning |
 |---|---|
-| the task | The skill first asks, in one free-text message, for your question and the claim you hope to make. It offers no drafted answers. If you decline, it goes on and records that. |
+| the task | The skill does not stop to ask. It quotes your question or goal from what you typed. For scientific work the claim is an optional line, never drafted for you. |
 | `explain row N` | Ordinary prompt (the hook does not act on it), available any time after the plan is shown. The agent answers in at most six lines: what the step does, the choice and its source, the assumption, one alternative, and what the check would show. Read-only. |
 | `explain plan` | The same prompt widened to the whole table in row order: each step, what it assumes about the rows it consumes, one alternative, and what its check would show, quoting the plan's recorded evidence verbatim. It closes with the two or three rows to check first. Read-only. |
 | `challenge row N` | Same, for the strongest reason that row could be wrong and the cheapest check that would settle it; or `no strong objection found`. Read-only; a real plan change ends in an amendment draft, never an edit. |
@@ -47,7 +47,7 @@ A status describes the plan. None grants permission to run.
 
 | Part | Notes |
 |---|---|
-| quoted question and hoped-for claim | verbatim from you, or `> Question: not stated (the user declined).` |
+| quoted question and hoped-for claim | verbatim from you, or `> Question: not stated.` |
 | Objective, Evidence | each Evidence bullet ends in `[human-stated]`, `[agent-derived: <path>]` or `[agent-asserted: <source>]`; a `Facts:` count line follows |
 | `Inputs:` | files the plan's validity rests on; the gate pins them when it shows the hash |
 | `Outputs:` | files the runs will write; `verify` checks each was written after the approval by a run of this plan |

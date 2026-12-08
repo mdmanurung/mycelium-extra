@@ -44,7 +44,7 @@ To see the effective values, with invalid ones flagged, run `init --diagnose` ([
 - **`card_coverage`.** The shipped default changed from off to on in 0.14.0. Add `"card_coverage": false` to get the old card back.
 - **`lint_*` keys and `card_lint`.** They call scilintr when it is installed. When scilintr cannot check something, the gate says so and does not report a clean result. Paths of the linters come from `.mycelium-extra/tools.json` when `init --tools` recorded them, else `PATH`.
 - **`pin_hash_mb` and verify.** `verify` has its own budgets, `--hash-mb` (default 2000) and `--seconds` (default 120). They are command-line options of `verify`, not keys of `gate.json` ([verify](skills/verify.md)).
-- **Friction is opt-in.** `lint_before_run`, `lint_before_stop`, `loops`, `checkpoint_steps`, `max_runs_per_approval`, `focus_notices`, `confirm_writes` and `on_error: "deny"` are all off or unset by default.
+- **Friction is opt-in.** `lint_before_run`, `lint_before_stop`, `loops`, `checkpoint_steps`, `max_runs_per_approval`, `focus_notices`, `confirm_writes` and `on_error: "deny"` are all off or unset by default. The [task tracker](task-tracker.md) is the exception: it is on by default and can stop a turn once; `tracker off` stops it in a project.
 
 ### What the gate itself validates
 

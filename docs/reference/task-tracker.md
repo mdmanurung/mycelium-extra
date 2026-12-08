@@ -30,6 +30,14 @@ A task is filed at the first file change after your request. Later requests join
 
 The agent is stopped once, then let go, when: the task has no checklist; a ticked line has no successful id; a finished task has no result; or you accepted the checklist and a line is still open. Setting Status to `waiting` or `blocked` ends the last case.
 
+## Turn it off or remove it
+
+- One project: type `tracker off`. `tracker on` resumes it.
+- Every project: uninstall the plugin. There is no global switch.
+- What stays behind: `todo/` task files, `labbook/`, `.mycelium-extra/`, and the lines it added to `.git/info/exclude` and `.Rbuildignore`. Delete them yourself.
+
+With Mycelium, each task also gets a row in `todo/TODO_REGISTRY.md`.
+
 ## Limits
 
 - A hook checks that cited commands succeeded. It cannot check that they prove the line.

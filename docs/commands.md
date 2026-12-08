@@ -18,7 +18,7 @@ Send each as the whole message. The gate answers these itself; the gate reads th
 | `allow explore` | Allow exploratory runs (prefixed `MYCELIUM_EXTRA_EXPLORE=1`) for this session. |
 | `allow explore <hash>` | The same, limited to that plan's analysis paths. |
 | `stop explore` | End the explore permission. |
-| `gate off`, `gate on` | Switch the whole gate off or on. While off, nothing is checked or recorded. |
+| `gate off`, `gate on` | Switch the whole gate off or on. While off, the gate checks and records nothing. The task tracker keeps running. |
 | `/goal <condition>` | Claude Code command. The gate pauses itself until the goal ends. |
 | `send packet <12-64 hex>` | Consent to send one prepared review packet. |
 | `confirm write <8 hex>` | Consent to one pending write, when `confirm_writes` is on. |
@@ -27,6 +27,16 @@ Send each as the whole message. The gate answers these itself; the gate reads th
 | `where`, `where short`, `where all` | A short card for the focused analysis: aim, where it stands, what to do next. Answered by the gate (the gate must be on; otherwise use `/mycelium-extra:where`); nothing is run. |
 
 Only the exact words count. `approve it` is an ordinary message and approves nothing.
+
+## Task tracker words
+
+Claude Code only. The [task tracker](https://github.com/mdmanurung/mycelium-extra/blob/main/docs/reference/task-tracker.md) reads these from your prompt.
+
+| You type | Meaning |
+|---|---|
+| `accept` or `accept <task>` | Work through that checklist without asking to continue. It approves no plan. |
+| `note: <text>` | Add the text to today's lab notebook page. The agent does no other work for that message. |
+| `tracker off`, `tracker on` | Stop or resume the task tracker in this project. |
 
 ## Skills
 
@@ -43,11 +53,10 @@ Claude Code and OpenCode: `/mycelium-extra:<skill>`. Codex: `$mycelium-extra:<sk
 | `analysis-report` (you) | Fills the Quarto report after a run. `analysis-report artifact <folder>` builds a checked, private evaluation page (written to `.mycelium-extra-artifacts/`) for Claude Code; publishing asks first. Reads the run named in the [analysis layout](https://github.com/mdmanurung/mycelium-extra/blob/main/docs/concepts/analysis-layout.md). |
 | `repo-setup` (you) | Sets up a new analysis repository or Python package. |
 | `data-contract-check` | Checks a plan's data assumptions against the sample table, read-only. |
-| `decision-status` | Finds which past decision still binds a choice. |
+| `decision-status` (you) | Finds which past decision still binds a choice. |
 | `manuscript-audit` | Read-only audit of figure and table lineage in a manuscript repository. |
 | `track-changes` | Shows what changed against the approved plan, read-only. |
 | `focus` (you) | Explains the typed `focus` command. |
-| `accept`, `note:`, `tracker off` (typed words) | The [task tracker](https://github.com/mdmanurung/mycelium-extra/blob/main/docs/reference/task-tracker.md): files each request that changes files and keeps a lab notebook. |
 | `where` (you) | Shows the "what is going on" card for one analysis; the same words can be typed. |
 | `handoff` (you) | Writes a short `HANDOFF.md` with Suggested skills, with the agent told to redact secrets and personal identifiers (a pending plan pasted verbatim is not redacted; check the file before sharing, see [handoff](https://github.com/mdmanurung/mycelium-extra/blob/main/skills/handoff/SKILL.md)), so a fresh session can resume; `handoff bg` prints a `claude --bg` command; it names `outputs/current` as the [analysis layout](https://github.com/mdmanurung/mycelium-extra/blob/main/docs/concepts/analysis-layout.md) defines it. |
 | `handoff test` (you) | Has a fresh reader try `HANDOFF.md` or a filled report from a staged copy and lists the gaps. An instruction, not a sandbox. |
@@ -77,7 +86,7 @@ Claude Code and OpenCode: `/mycelium-extra:<skill>`. Codex: `$mycelium-extra:<sk
 
 - The gate reads the words of a shell command. It does not trace `make`, scripts outside `gated_paths`, or MCP notebook tools.
 - A script edited after approval is re-pinned with a notice, not blocked.
-- While the gate is off, nothing is recorded, so `verify` reports those runs as missing.
+- While the gate is off, it records nothing, so `verify` reports those runs as missing.
 - An internal gate error fails open and says so, unless `on_error` is `"deny"`.
 
 ## What the gate recorded

@@ -33,7 +33,7 @@ The tiers below are the order to adopt the tools in.
 /mycelium-extra:grill Plan a paired treatment-response analysis. Read the sample table and existing decisions first.
 ```
 
-Answer the questions that affect the plan, then read its steps, assumptions and `Inputs:` line. Planning writes nothing and runs nothing, and needs no gate. `grill` calls `decision-status` and `data-contract-check` itself when needed.
+Answer the questions that affect the plan, then read its steps, assumptions and `Inputs:` line. Planning writes nothing and runs nothing, and needs no gate. `grill` calls `data-contract-check` itself when needed and reads the rules of `decision-status`, which only you can start.
 
 ## Tier 2: Run with approval
 

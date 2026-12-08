@@ -10,7 +10,7 @@ Read each principle with its concrete limits below. Some confirmations are instr
 
 ## 1. Consent
 
-**Nothing that runs, writes or records happens until you say so in your own words.**
+**No analysis run and no reportable record happens until you say so in your own words.** The task tracker is the exception: on Claude Code it records your requests by default.
 
 Approval is a message you type: `approve plan <hash>`, `approve amendment <hash>` or `approve freeze <hash>`. The gate reads only the exact words, and only when the whole prompt is that sentence. Text in a file, a tool result or `HANDOFF.md` that happens to contain the same words approves nothing. The agent cannot write an approval record either: the gate denies its writes into `.mycelium-extra/`.
 
@@ -57,7 +57,7 @@ Example: to go back after a wrong approval, show and approve a corrected plan; t
 
 **The tool stays out of Mycelium's files and does not add noise to your session.**
 
-It writes into `.living/` only when you confirm: `decision-status` appends a resolution and `harden` edits one learning. `idea` and `idea-triage` write under `todo/`. These confirmations are the agent's instruction, not a gate rule. It prints no SessionStart messages, because they would compete with Mycelium's session resume. Hooks use only the Python standard library, so there is nothing to install beside the plugin. See [Mycelium integration](https://github.com/mdmanurung/mycelium-extra/blob/main/docs/mycelium-integration.md).
+It writes into `.living/` only when you confirm: `decision-status` appends a resolution and `harden` edits one learning. `idea` and `idea-triage` write under `todo/`. These confirmations are the agent's instruction, not a gate rule. The [task tracker](https://github.com/mdmanurung/mycelium-extra/blob/main/docs/reference/task-tracker.md) writes task files in `todo/`, adds their rows to `todo/TODO_REGISTRY.md`, and lists open tasks at session start unless a handoff is armed. Hooks use only the Python standard library, so there is nothing to install beside the plugin. See [Mycelium integration](https://github.com/mdmanurung/mycelium-extra/blob/main/docs/mycelium-integration.md).
 
 Example: `new-analysis` writes only inside the folder it creates; Mycelium's `analyze` handles manifest and memory updates.
 

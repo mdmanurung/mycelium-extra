@@ -17,6 +17,6 @@ Read [docs/development.md](docs/development.md) before you change anything. It h
 
 1. **One feature, two commits.** The first commit is the change. The second bumps the version across the four manifests and `CITATION.cff`.
 2. **Work in a worktree.** Real sessions run the hooks from the main tree, so a half-edited hook runs in someone's analysis.
-3. **Push and tag only on request.** The installed plugin follows `origin/main`, so a push is a release.
+3. **Push and tag only on request.** The installed plugin follows `origin/main`, so a push is a release. 1.0.0 is tagged from `release/1.0`, never from `main`.
 
 The reasons and the other standing choices are in [docs/decisions.md](docs/decisions.md).
