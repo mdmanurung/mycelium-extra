@@ -768,6 +768,15 @@ class FocusAndTranscriptTest(Base):
         self.assertEqual([i["id"] for i in a["items"]], [i["id"] for i in b["items"]])
 
 
+class DamagedApprovalTest(Base):
+    def test_a_damaged_approval_record_is_reported_not_skipped_silently(self):
+        digest = self.approve("Plan\n\n| 1 | run `{}` | x | repo | check |\n\nPlan status: READY".format(FIT))
+        self.write(".mycelium-extra/approval-instances/{}/000.json".format(digest), "{not json")
+        snap = self.collect(analysis="analysis/a")
+        lines = snap["coverage"]["limitations"]
+        self.assertTrue(any("damaged" in l and "000.json" in l for l in lines), lines)
+
+
 class SafetyTest(Base):
     def test_the_report_changes_nothing_but_its_own_folder(self):  # F25
         first, second = self.two_plans()

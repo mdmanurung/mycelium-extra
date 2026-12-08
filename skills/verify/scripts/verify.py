@@ -2376,6 +2376,20 @@ def load_instance(root, digest, instance_id):
     return record
 
 
+def instance_records(root, digest):
+    """(well formed records, names of damaged files) among a plan's approval instances."""
+    folder = gate.state_path(root, "approval-instances", digest)
+    good, bad = [], []
+    for name in sorted(os.listdir(folder)) if os.path.isdir(folder) else []:
+        if name.endswith(".json"):
+            record = load_instance(root, digest, name[:-5])
+            if record is None:
+                bad.append(name)
+            else:
+                good.append(record)
+    return good, bad
+
+
 def pick_instance(root, digest, plan, wanted):
     """(instance id, record) for `--instance`: an exact id or a unique prefix of this plan's instances.
     The record must hold this plan's text (by its sha256), pins that parse, and the id it is filed under."""
@@ -5545,12 +5559,12 @@ def multiplicity(root, digest):
     selected = approvals[digest]
     receipts = [r for r in read_jsonl(gate.state_path(root, "receipts.jsonl"))
                 if is_run(root, r, config["gated_commands"])]
+    damaged = []
+
     def first_freeze(h, record):  # re-approving rewrites approvals/<h>.json, but an instance is never rewritten
-        folder = gate.state_path(root, "approval-instances", h)
-        times = [t for t in (gate.read_json(os.path.join(folder, n), {}).get("approved_at")
-                             for n in sorted(os.listdir(folder)) if n.endswith(".json"))
-                 if isinstance(t, (int, float)) and not isinstance(t, bool)] if os.path.isdir(folder) else []
-        return min(times or [record.get("approved_at", 0)])
+        good, bad = instance_records(root, h)
+        damaged.extend("{}/{}".format(h, name) for name in bad)
+        return min([r["approved_at"] for r in good] or [record.get("approved_at", 0)])
 
     froze = {h: first_freeze(h, r) for h, r in approvals.items()}
     mine, start = plan_runs(receipts, digest, froze[digest])
@@ -5623,7 +5637,7 @@ def multiplicity(root, digest):
                      "exit": shown})
     rows.sort(key=lambda row: row["ts"])
     return {"plan": digest, "analysis_dir": analysis_dir, "revisions": len(revisions),
-            "counts": dict(counts), "rows": rows}
+            "counts": dict(counts), "rows": rows, "damaged_instances": sorted(damaged)}
 
 
 def earlier_tries(root, digest):
@@ -5659,6 +5673,9 @@ def render_multiplicity(result):
     if result["revisions"]:
         line += " {} of {} plan change(s) edited a Choice cell.".format(c.get("choice changed", 0),
                                                                        result["revisions"])
+    if result["damaged_instances"]:
+        line += " {} damaged approval record(s) not read: {} (gap).".format(
+            len(result["damaged_instances"]), ", ".join("`{}`".format(n) for n in result["damaged_instances"][:5]))
     lines = ["# Multiplicity: plan {}".format(result["plan"]), "", line, "",
              "| When | What | Detail | Exit |", "|---|---|---|---|"]
     lines += ["| {} | {} | {} | {} |".format(when(r["ts"]), r["what"], cell(r["detail"]), r["exit"])

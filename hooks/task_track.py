@@ -37,6 +37,8 @@ TOGGLE = re.compile(r"^\s*tracker\s+(off|on)\s*[.!]?\s*$", re.IGNORECASE)
 ITEM = re.compile(r"^\s*(\d+)\.\s+\[([ xX])\]\s+(.*)$")
 CITED = re.compile(r"\(((?:E\d+)(?:\s*,\s*E\d+)*)\)")
 STATUS_LINE = re.compile(r"^Status:\s*(\w+).*$", re.MULTILINE)
+# a lone `&` (not `&&`, `2>&1`, `&>` or `|&`), or a leading `!`
+UNPROVEN = re.compile(r"(?<![&<>|])&(?![&>])|(?:^|[;&|\n(])\s*!\s")
 # one command that only reads: no need to ask git whether it changed a file
 READ_ONLY = re.compile(r"^\s*(?:ls|cat|grep|rg|head|tail|wc|pwd|echo|squeue|sacct|git\s+(?:status|log|diff|show))\b(?!.*(?:[>;&\n]|\btee\b))")
 SECRETS = (
@@ -334,16 +336,11 @@ def append_log(root, slug, kind, what, ok, masked=False):
     return entry["id"]
 
 
-def succeeded(event, failed):
-    """True, False, or None when unknown. A command that was cut off or only started proves nothing."""
-    response = event.get("tool_response")
-    response = response if isinstance(response, dict) else {}
-    if failed or response.get("interrupted") is True or event.get("is_interrupt") is True:
-        return False
-    if (event.get("tool_input") or {}).get("run_in_background") or response.get("backgroundTaskId"):
-        return None
-    codes = [response.get(k) for k in ("exit_code", "exitCode", "return_code", "returncode")]
-    return not any(isinstance(c, int) and c != 0 for c in codes)
+def succeeded(event):
+    """True, False, or None when unknown, by the same rule as the gate's receipts (hooks/exitrule.py)."""
+    import exitrule
+    status = exitrule.exit_status(event)[0]
+    return True if status == 0 else None if status == "unknown" else False
 
 
 def log_line(entry):
@@ -662,9 +659,11 @@ def on_post(root, event):
     save_meta(root, slug, info)
     if name == "Bash":
         command = data.get("command") or ""
-        ok = succeeded(event, failed)
+        ok = succeeded(event)
         bare = re.sub(r"'[^']*'|\"(?:\\.|[^\"\\])*\"", "q", command.strip())  # a ; inside quotes chains nothing
         masked = bool(re.search(r"[|;\n]", bare))
+        if ok and UNPROVEN.search(bare):  # `cmd &` only starts it; `! cmd` succeeds when it fails
+            ok = None
         number = append_log(root, slug, "command", command, ok, masked)
     else:
         number = append_log(root, slug, "edit", name + " " + path, True)

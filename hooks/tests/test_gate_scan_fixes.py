@@ -750,6 +750,14 @@ class ScanFixTest(unittest.TestCase):
         self.assertIsNone(self.launcher("tool", {"tool_name": "Monitor", "tool_input": {  # a socket source has no command
             "ws": {"url": "wss://x"}, "description": "d", "timeout_ms": 60000}}))
 
+    def test_a_monitor_start_is_not_recorded_as_a_finished_run(self):
+        # Monitor only starts the command, so its receipt can name no exit status
+        done = dict(self.monitor("python3 analysis/x.py"), hook_event_name="PostToolUse", tool_response={})
+        self.launcher("post", done)
+        with open(os.path.join(self.root, ".mycelium-extra", "receipts.jsonl"), encoding="utf-8") as handle:
+            receipt = json.loads(handle.readline())
+        self.assertEqual((receipt["exit_status"], receipt.get("background")), ("unknown", True))
+
     def test_rs02_every_bash_matcher_also_lists_monitor_and_the_loop_guard_reads_it(self):
         with open(os.path.join(HERE, "..", "hooks.json")) as handle:
             hooks = json.load(handle)["hooks"]

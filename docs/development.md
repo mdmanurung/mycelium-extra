@@ -186,6 +186,7 @@ The UD-10 dry-run allow (`2978df8`, narrowed in `91e7f29`) changed no case, beca
 `hooks/gate.py` is the entry point and holds the decisions. Two stdlib-only modules beside it hold code that has no decision in it. `gate.py` imports every public name from both, so `gate.tokenize` and the rest still work for tests and other modules.
 
 - `hooks/shellwords.py`: the shell tokenizer (`tokenize`, `segments`, `scoped_segments`), folder moves (`move_folder`, `cd_target`, `UnknownFolder`), the word tables (`RUNNERS`, `SHELLS`, `WRAPPERS`, `WRAPPER_OPTIONS`, `MYCELIUM_SEES`) and the helpers that turn a word into a repository path (`repo_relative`, `gated_rel`, `paths_in_text`). `classify` stays in `gate.py`.
+- `hooks/exitrule.py`: whether a Bash call succeeded (`exit_status`, `is_background`), for the gate receipts and the task tracker; imported on first use.
 - `hooks/plantable.py`: the plan table's grant cells (`plan_table`), the paths and commands they name (`plan_paths_in`, `path_in_plan`, `plan_grants`), the rows (`plan_rows`, `table_cells`) and `covered_scripts`.
 
 Keep both modules free of imports that cost time: `gate_run.py` loads `gate` on every hook call, and `hooks/tests/test_hook_limits.py` holds the latency. Their tests are `hooks/tests/test_shellwords.py` and `hooks/tests/test_plantable.py`.

@@ -143,6 +143,14 @@ class TrackerTest(unittest.TestCase):
         self.put(".mycelium-extra/resume.json", json.dumps({"state": "armed"}))
         self.assertEqual(self.hook("start", session_id="s2"), {})
 
+    def test_a_background_ampersand_or_a_negation_proves_nothing(self):
+        self.say("make the downloader retry on errors")
+        self.edit("src/a.py")
+        for command in ("pytest -q &", "! pytest -q"):
+            self.assertIn("result unknown", self.ran(command)["hookSpecificOutput"]["additionalContext"], command)
+        for command in ("pytest -q 2>&1", "make && pytest", "pytest &> log.txt", "echo 'a & b'"):
+            self.assertIn("(recorded)", self.ran(command)["hookSpecificOutput"]["additionalContext"], command)
+
     def test_changes_in_the_trackers_own_folders_file_nothing(self):
         self.say("park this idea for later please")
         self.edit("todo/idea.md")

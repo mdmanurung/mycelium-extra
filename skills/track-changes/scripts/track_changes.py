@@ -124,12 +124,11 @@ def session_episode(root, focus, session_id):
         return None
 
 
-def first_instance(root, digest):
-    """The earliest approval instance of a plan: what its first approval froze (None for a legacy approval)."""
-    folder = os.path.join(root, ".mycelium-extra", "approval-instances", digest)
-    found = [r for r in (read_json(os.path.join(folder, n)) for n in sorted(os.listdir(folder)) if n.endswith(".json"))
-             if isinstance(r, dict)] if os.path.isdir(folder) else []
-    return min(found, key=lambda r: r.get("approved_at", 0)) if found else None
+def first_instance(verify, root, digest):
+    """(the earliest well formed approval instance, or None; names of damaged instance files): what the plan's
+    first approval froze."""
+    good, bad = verify.instance_records(root, digest)
+    return (min(good, key=lambda r: r["approved_at"]) if good else None), bad
 
 
 def choose_baselines(gate, focus, verify, root, rel, episode, args, approvals, snap):
@@ -263,7 +262,10 @@ def code_items(gate, verify, snap, root, config, original, current, redact, budg
         return {}
     budget = gate.hash_budget(config)
     approved_at = current.get("approved_at", 0)
-    orig_inst = first_instance(root, original["hash"]) if original else None
+    orig_inst, damaged = first_instance(verify, root, original["hash"]) if original else (None, [])
+    if damaged:  # skipping it silently would let a later approval pass as the first one
+        snap.limitations.append("original plan {}: damaged approval record(s) not read: {}; the baseline may come "
+                                "from a later approval".format(original["hash"], ", ".join(damaged[:5])))
     orig_scripts = (orig_inst or {}).get("scripts") if orig_inst else (original or {}).get("scripts")
     cur_pins = dict(gate.read_script_pins(root, current["hash"]))
     cur_pins.update(current.get("scripts") or {})

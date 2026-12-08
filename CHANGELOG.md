@@ -15,6 +15,8 @@ All notable changes to mycelium-extra are listed here, newest first. The format 
 
 ### Changed
 
+- One rule decides whether a command succeeded, for receipts and task evidence: a zero exit code counts only when nothing says the call failed, was interrupted or only started. A `Monitor` start is recorded as `unknown`. In the task tracker, `cmd &` and `! cmd` no longer prove a line.
+- `verify multiplicity` and `track-changes` report a damaged approval record instead of skipping it silently.
 - `decision-status` is typed only; skills that used it read its file.
 - A new session does not list open tasks while a handoff is armed.
 - Task tracker: an interrupted or backgrounded command no longer counts as evidence.

@@ -1194,6 +1194,14 @@ class VerifyTest(unittest.TestCase):
         self.assertEqual((data["revisions"], data["counts"]["explore before"]), (2, 3))
         self.assertIn("no approved plan", self.verify("multiplicity", "0" * 8, fails=True))
 
+    def test_multiplicity_reports_a_damaged_approval_record(self):
+        digest = self.approve(plan("run `{}`".format(FIT)))
+        self.write(".mycelium-extra/approval-instances/{}/zzz.json".format(digest), "{not json")
+        out = self.verify("multiplicity", digest)
+        self.assertIn("1 damaged approval record(s) not read: `{}/zzz.json`".format(digest), out)
+        data = json.loads(self.verify("multiplicity", digest, "--json"))
+        self.assertEqual(data["damaged_instances"], [digest + "/zzz.json"])
+
     def test_multiplicity_orders_by_first_freeze_and_marks_overlapping_runs(self):
         def choice(value):
             return plan("run `{}`".format(FIT)).replace("| x |", "| {} |".format(value))
