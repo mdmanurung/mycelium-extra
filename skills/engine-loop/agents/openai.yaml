@@ -1,0 +1,6 @@
+interface:
+  display_name: "Mycelium Extra Engine Loop"
+  short_description: "Drive tusoskill and auto-optimize-code searches on a package"
+  default_prompt: "Use $mycelium-extra:engine-loop to improve this package's method or speed, with the plan rows I approve."
+policy:
+  allow_implicit_invocation: false

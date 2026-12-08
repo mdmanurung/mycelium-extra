@@ -29,6 +29,7 @@ This is a task map, not a list of commands to execute in sequence. Read the skil
 | Test a method or panel before a plan commits to it | `/mycelium-extra:prototype-analysis` |
 | Try variants on one fixed command and keep or drop each | `/mycelium-extra:iterate` |
 | Develop a package in small units, each ending on a green check | `/mycelium-extra:package-loop` |
+| Improve a package's method or speed with a long search | `/mycelium-extra:engine-loop` |
 | Get a sourced answer in the background | `/mycelium-extra:research-note` |
 | Turn a finished stretch of work into approved learnings | `/mycelium-extra:reflect` |
 | Chart a program too big for one session | `/mycelium-extra:analysis-map` |
@@ -145,6 +146,10 @@ Runs a tree of experiments on one fixed command: a git branch per node, frozen o
 ## package-loop
 
 `iterate` for a package: the check (`R CMD check`, `devtools::check()`, `pytest`, `ruff`) is the readout, each node is one unit that ends green, and a blast-radius step runs before a release. `check_summary.py` turns check output into one readout line. See [package-loop](https://github.com/mdmanurung/mycelium-extra/blob/main/docs/reference/skills/package-loop.md).
+
+## engine-loop
+
+Drives tusoskill (a better score), auto-optimize-code (faster or smaller code), or one after the other on a package. The plan rows are asked once, and the winner comes back through a plan and `verify`. See [engine-loop](https://github.com/mdmanurung/mycelium-extra/blob/main/docs/reference/skills/engine-loop.md).
 
 ## reflect
 

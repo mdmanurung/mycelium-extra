@@ -4,6 +4,10 @@ All notable changes to mycelium-extra are listed here, newest first. The format 
 
 ## [Unreleased]
 
+### Added
+
+- `engine-loop` (user-invoked): drives `tusoskill`, `auto-optimize-code`, or one after the other on a package, asks the plan rows once, and brings the winner back through an approved re-run and `verify`. `--ultracode` adds a Workflow review of the winner and an arena of siblings.
+
 ### Changed
 
 - `data-contract-check` runs Mycelium's checker when `.mycelium/plugin-root` names Mycelium 0.11 or later, and the bundled one otherwise or for Extra-only kinds and `--result-json`; one stderr line says which ran and why.

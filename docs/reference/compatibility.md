@@ -120,7 +120,7 @@ Each table below is headed "1.x status: not decided (TODO-UD-62-SURFACES)". It l
 
 ### (g) Skill names
 
-1.x status: not decided (TODO-UD-62-SURFACES). Source: the folders under `skills/`. There are 35.
+1.x status: not decided (TODO-UD-62-SURFACES). Source: the folders under `skills/`. There are 36.
 
 | Skill |
 |---|
@@ -131,6 +131,7 @@ Each table below is headed "1.x status: not decided (TODO-UD-62-SURFACES)". It l
 | `data-contract-check` |
 | `decision-status` |
 | `diagnose-result` |
+| `engine-loop` |
 | `focus` |
 | `glossary` |
 | `grill` |

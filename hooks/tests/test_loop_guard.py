@@ -81,6 +81,18 @@ class LoopGuardTest(unittest.TestCase):
         self.git("checkout", "-q", "-b", "exp/b")
         self.assertEqual(self.bash("git commit -m x"), {})
 
+    def test_block_leaves_a_search_folder_outside_the_repository_alone(self):
+        # engine-loop keeps auto-optimize-code's WORK outside the repository: its commits there are not the loop's,
+        # because they are on autoopt/NNN branches. The guard follows -C and matches by branch name, in any repository.
+        self.freeze_a()
+        work = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, work)
+        subprocess.run(["git", "-C", work, "init", "-q", "-b", "autoopt/001"], check=True, stdout=subprocess.PIPE)
+        self.assertEqual(self.bash("python3 autoopt.py new {}".format(work)), {})
+        self.assertEqual(self.bash("git -C {} commit -m x".format(work)), {})
+        self.assertEqual(self.bash("cd {} && git commit -m x".format(work)), {})
+        self.assertTrue(self.denied(self.bash("git commit -m x")))  # control: the repository itself is still guarded
+
     def test_warn_notes_and_allows(self):
         self.freeze_a()
         self.loops("warn")
