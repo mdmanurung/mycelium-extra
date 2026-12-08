@@ -27,6 +27,7 @@ The 1.0.0 release is tagged from `release/1.0`; what follows is for 1.1.0.
 
 ### Fixed
 
+- Task tracker: its `git status` could leave a stale `.git/index.lock` when killed on timeout; it no longer takes the lock. Reading its log with a redirect such as `2>/dev/null` is no longer refused.
 - Gate: Mycelium 0.10+ runs its helpers as `python3 "$(cat .mycelium/plugin-root)/skills/..."`. The gate reads that pointer and treats a plugin folder outside the repository like `${CLAUDE_PLUGIN_ROOT}`, so Mycelium's once-per-session `setup_workflow.py status` is no longer denied. A missing, relative or in-repository pointer is still read as an unresolved expansion.
 - `where` no longer lists Mycelium 0.11's `numbers.json.lock` and `outputs/access.json` as loose files.
 - Tested Mycelium versions are now 0.9.3 and 0.11.0 (`TESTED_MYCELIUM`, installation and integration docs); the coexistence test uses Mycelium 0.11's `last-session.md` headings.

@@ -81,7 +81,7 @@ def read_json(path, default):
 def git(root, *args):
     try:
         done = subprocess.run(["git", "-C", root] + list(args), stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
-                              timeout=5)
+                              timeout=5, env=dict(os.environ, GIT_OPTIONAL_LOCKS="0"))  # never take index.lock
     except (OSError, subprocess.TimeoutExpired):
         return None
     return done.stdout.decode("utf-8", "replace") if done.returncode == 0 else None
@@ -618,7 +618,10 @@ def on_pre(root, event):
         hit = marker in os.path.realpath(os.path.join(root, path)).replace(os.sep, "/")
     else:
         command = data.get("command") or ""
-        hit = marker in command and re.search(r"(?:^|[|;&]\s*)(?:rm|mv|cp|tee|truncate|dd)\b|>|\bsed\s+-i", command)
+        folder = re.escape(marker)
+        writes = re.compile(r"^\s*(?:(?:sudo|env)\s+)?(?:rm|mv|cp|tee|truncate|dd|sed\s+-i)\b")
+        hit = bool(re.search(r">>?\s*[\"']?[^\s\"';|&]*" + folder, command)) or any(
+            marker in part and writes.search(part) for part in re.split(r"[;&|\n]+", command))
     if not hit:
         return None
     return {"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny",

@@ -151,6 +151,28 @@ class TrackerTest(unittest.TestCase):
         for command in ("pytest -q 2>&1", "make && pytest", "pytest &> log.txt", "echo 'a & b'"):
             self.assertIn("(recorded)", self.ran(command)["hookSpecificOutput"]["additionalContext"], command)
 
+    def test_the_tracker_never_rewrites_the_git_index(self):
+        # a `git status` that refreshes the index holds .git/index.lock; killed on timeout it leaves the lock behind
+        path = self.put("a.txt", "a\n")
+        self.git("add", "a.txt")
+        self.git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "a")
+        os.utime(path, (1, 1))  # same content, other time: a locking status would rewrite the index
+        index = os.path.join(self.root, ".git", "index")
+        before = os.stat(index).st_mtime_ns
+        self.say("make the downloader retry on errors")
+        self.edit("src/a.py")
+        self.hook("stop")
+        self.assertEqual(os.stat(index).st_mtime_ns, before)
+
+    def test_reading_the_log_with_a_redirect_is_allowed(self):
+        for command in ("ls .mycelium-extra/tasks 2>/dev/null", "cat .mycelium-extra/tasks/a.log.jsonl > /tmp/copy",
+                        "grep -c ok .mycelium-extra/tasks/a.log.jsonl 2>&1", "rm x; ls .mycelium-extra/tasks"):
+            self.assertEqual(self.hook("pre", tool_name="Bash", tool_input={"command": command}), {}, command)
+        for command in ("echo x >.mycelium-extra/tasks/off", "sed -i s/a/b/ .mycelium-extra/tasks/a.log.jsonl",
+                        "true && tee -a .mycelium-extra/tasks/a.log.jsonl"):
+            reply = self.hook("pre", tool_name="Bash", tool_input={"command": command})
+            self.assertEqual(reply["hookSpecificOutput"]["permissionDecision"], "deny", command)
+
     def test_changes_in_the_trackers_own_folders_file_nothing(self):
         self.say("park this idea for later please")
         self.edit("todo/idea.md")
